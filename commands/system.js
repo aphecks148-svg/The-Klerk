@@ -86,4 +86,49 @@ module.exports = [
       else await ctx.reply(text);
     },
   },
+  {
+    name: 'energy', aliases: ['nrj'], category: 'System', cooldown: 3,
+    description: 'Your current energy and HP with the regen rate', usage: 'energy',
+    async execute(ctx) {
+      const u = ctx.user;
+      ctx.svc.economy.regen(u); // apply passive regen since last action
+      const maxHp = ctx.svc.economy.maxHp(u);
+      await ctx.reply(
+        `⚡ Energy: ${Math.floor(u.energy || 0)}/100 (regens ${ctx.config.tuning.energyRegenPerMin}/min)\n` +
+        `❤️ HP: ${Math.floor(u.hp || maxHp)}/${maxHp}\n` +
+        `Energy is spent on hunt/fish/mine, battles, jobs and crime. Rest to refill.`
+      );
+    },
+  },
+  {
+    name: 'skills', aliases: ['skill'], category: 'System', cooldown: 3,
+    description: 'Your skill levels (hunt, fish, mine, farm, gta, rpg)', usage: 'skills',
+    async execute(ctx) {
+      const u = ctx.user;
+      const lines = ['🎯 Your skills:'];
+      let any = false;
+      for (const [skill, xp] of Object.entries(u.skills || {})) {
+        const lvl = ctx.svc.economy.skillLevel(xp);
+        lines.push(`  ${skill}: Lv.${lvl} (${(xp || 0).toLocaleString('en-US')} XP)`);
+        any = true;
+      }
+      if (!any) lines.push('  None yet — hunt, fish, mine, farm, do GTA jobs or battle to gain XP.');
+      lines.push('💡 Each gathering level gives +1% lucky rare chance (cap 20%).');
+      await ctx.reply(lines.join('\n'));
+    },
+  },
+  {
+    name: 'bank', aliases: ['balance-bank'], category: 'Economy', cooldown: 3,
+    description: 'Bank balance and daily interest', usage: 'bank',
+    async execute(ctx) {
+      const u = ctx.user;
+      const interest = Math.floor((u.bank || 0) * ctx.config.tuning.bankInterestRate);
+      await ctx.reply(
+        `🏦 Bank: $${(u.bank || 0).toLocaleString('en-US')}\n` +
+        `💵 Wallet: $${(u.money || 0).toLocaleString('en-US')}\n` +
+        `📈 Daily interest (on !daily): $${interest} at ${(ctx.config.tuning.bankInterestRate * 100)}%\n` +
+        `Move cash with ${ctx.prefix}deposit <amt> / ${ctx.prefix}withdraw <amt>.`
+      );
+    },
+  },
 ];
