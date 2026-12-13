@@ -6,7 +6,7 @@ try { require('dotenv').config(); } catch { /* env already set by host */ }
 const list = (v) => (v || '').split(',').map((s) => s.trim()).filter(Boolean);
 
 module.exports = {
-  botName: process.env.BOT_NAME || 'The Klerk',
+  botName: process.env.BOT_NAME || 'iKON',
   prefix: process.env.BOT_PREFIX || '!',
   port: Number(process.env.PORT || 3000),
   // APPSTATE may be a JSON string (Render env) or a path to appstate.json (local).
