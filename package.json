@@ -7,7 +7,7 @@
   "engines": { "node": "22.x" },
   "scripts": {
     "start": "node index.js",
-    "test": "node test/core.test.js && node test/services.test.js && node test/dispatch.test.js",
+    "test": "node test/core.test.js && node test/services.test.js && node test/dispatch.test.js && node test/quests-tools.test.js",
     "check": "node -e \"const {loadCommands}=require('./src/core/loader');const r=loadCommands('./commands');console.log(r.size+' commands loaded');for(const c of r.values())console.log(c.name)\""
   },
   "keywords": ["facebook", "messenger", "bot", "rpg", "economy", "pets", "ws3-fca"],

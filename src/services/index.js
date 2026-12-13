@@ -9,6 +9,8 @@ const rpg = require('./rpg');
 const games = require('./games');
 const social = require('./social');
 const ai = require('./ai');
+const tools = require('./tools');
+const quests = require('./quests');
 
 /**
  * createServices wires the pure service functions to this bot's rng, clock
@@ -16,13 +18,20 @@ const ai = require('./ai');
  * ctx.svc.economy.daily(user) — never raw Math.random/Date.now. Tests build
  * services with a seeded rng and a frozen clock, so every system is
  * deterministic under test.
+ *
+ * This factory is also where quest progress is fed: after a successful
+ * action, wrappers call quests.bump(user, metric, amount). Services stay
+ * decoupled from quests (no circular requires) — the factory orchestrates.
  */
 function createServices({ config = {}, rng = Math.random, nowFn = Date.now } = {}) {
   const tuning = { ...economy.DEFAULT_TUNING, ...((config && config.tuning) || {}) };
   const env = () => ({ rng, tuning, now: nowFn() });
+  const track = (user, metric, amount = 1) => {
+    try { quests.bump(user, metric, amount, { now: nowFn() }); } catch { /* quests never break actions */ }
+  };
 
   return {
-    raw: { economy, items, pets, farming, gathering, gta, rpg, games, social, ai },
+    raw: { economy, items, pets, farming, gathering, gta, rpg, games, social, ai, tools, quests },
     economy: {
       // pure, no env needed
       addMoney: economy.addMoney, spendMoney: economy.spendMoney,
@@ -30,34 +39,42 @@ function createServices({ config = {}, rng = Math.random, nowFn = Date.now } = {
       addXP: economy.addXP, addSkillXp: economy.addSkillXp,
       levelFromXp: economy.levelFromXp, xpThreshold: economy.xpThreshold,
       maxHp: economy.maxHp, ensureHp: economy.ensureHp, skillLevel: economy.skillLevel,
-      // env-bound
+      // env-bound (+ quest tracking)
       regen: (u) => economy.regen(u, env()),
       spendEnergy: (u, amt) => economy.spendEnergy(u, amt, env()),
-      daily: (u) => economy.daily(u, env()),
-      work: (u) => economy.work(u, env()),
+      daily: (u) => { const r = economy.daily(u, env()); track(u, 'daily'); return r; },
+      work: (u) => { const r = economy.work(u, env()); track(u, 'work'); track(u, 'earn', r.pay); return r; },
     },
-    items,
+    items: {
+      ...items,
+      sellItem: (u, item, qty) => { const r = items.sellItem(u, item, qty); track(u, 'earn', r.total); return r; },
+      sellAll: (u) => { const r = items.sellAll(u); track(u, 'earn', r.total); return r; },
+    },
     pets: {
       petStats: pets.petStats, activePet: pets.activePet, addPetXp: pets.addPetXp,
-      adopt: (u, species, name) => pets.adopt(u, species, name, env()),
+      adopt: (u, species, name) => { const p = pets.adopt(u, species, name, env()); track(u, 'adopt'); return p; },
       setActive: pets.setActive,
-      feed: pets.feed,
-      train: (u) => pets.train(u, env()),
-      battleWild: (u) => pets.battleWild(u, env()),
+      feed: (u) => { const p = pets.feed(u); track(u, 'feed'); return p; },
+      train: (u) => { const r = pets.train(u, env()); track(u, 'train'); return r; },
+      battleWild: (u) => { const r = pets.battleWild(u, env()); track(u, 'petbattle'); return r; },
     },
     farming: {
       maxPlots: farming.maxPlots,
-      plant: (u, crop) => farming.plant(u, crop, env()),
-      harvest: (u) => farming.harvest(u, env()),
+      plant: (u, crop) => { const p = farming.plant(u, crop, env()); track(u, 'plant'); return p; },
+      harvest: (u) => { const r = farming.harvest(u, env()); track(u, 'harvest', r.harvested.length); return r; },
       status: (u) => farming.status(u, env()),
     },
     gathering: {
-      doGather: (u, kind) => gathering.doGather(u, kind, env()),
+      doGather: (u, kind) => {
+        const r = gathering.doGather(u, kind, env());
+        track(u, kind); track(u, 'gather');
+        return r;
+      },
     },
     gta: {
-      doJob: (u, job) => gta.doJob(u, job, env()),
-      crime: (u) => gta.crime(u, env()),
-      heist: (u) => gta.heist(u, env()),
+      doJob: (u, job) => { const r = gta.doJob(u, job, env()); track(u, 'job'); track(u, 'earn', r.pay); return r; },
+      crime: (u) => { const r = gta.crime(u, env()); if (r.success) { track(u, 'crime'); track(u, 'earn', r.pay); } return r; },
+      heist: (u) => { const r = gta.heist(u, env()); if (r.success) { track(u, 'heist'); track(u, 'earn', r.pay); } return r; },
       race: (u) => gta.race(u, env()),
       bribe: (u) => gta.bribe(u, env()),
       buyCar: gta.buyCar, buyWeapon: gta.buyWeapon,
@@ -66,21 +83,31 @@ function createServices({ config = {}, rng = Math.random, nowFn = Date.now } = {
     },
     rpg: {
       playerStats: rpg.playerStats,
-      battle: (u, opts = {}) => rpg.battle(u, { ...env(), ...opts }),
-      boss: (u) => rpg.battle(u, { ...env(), boss: true }),
+      battle: (u, opts = {}) => { const r = rpg.battle(u, { ...env(), ...opts }); track(u, 'battle'); return r; },
+      boss: (u) => { const r = rpg.battle(u, { ...env(), boss: true }); track(u, 'battle'); if (r.win) track(u, 'boss'); return r; },
       heal: rpg.heal,
     },
     games: {
-      slots: (u, bet) => games.slots(u, bet, env()),
-      dice: (u, bet, guess) => games.dice(u, bet, guess, env()),
-      coinflip: (u, bet, choice) => games.coinflip(u, bet, choice, env()),
-      rps: (u, bet, choice) => games.rps(u, bet, choice, env()),
+      slots: (u, bet) => { const r = games.slots(u, bet, env()); track(u, 'gamble'); return r; },
+      dice: (u, bet, guess) => { const r = games.dice(u, bet, guess, env()); track(u, 'gamble'); return r; },
+      coinflip: (u, bet, choice) => { const r = games.coinflip(u, bet, choice, env()); track(u, 'gamble'); return r; },
+      rps: (u, bet, choice) => { const r = games.rps(u, bet, choice, env()); track(u, 'gamble'); return r; },
     },
     social: {
       interact: social.interact, gift: social.gift,
       marry: (u, target) => social.marry(u, target, nowFn()),
       divorce: social.divorce,
       setBestie: (u, target) => social.setBestie(u, target, nowFn()),
+    },
+    tools: {
+      toolOf: tools.toolOf, toolBonus: tools.toolBonus, toolList: tools.toolList,
+      upgrade: tools.upgrade, ensureTools: tools.ensureTools,
+    },
+    quests: {
+      boardStatus: (u) => quests.boardStatus(u, env()),
+      claim: (u, ref) => quests.claim(u, ref, env()),
+      claimBonus: (u) => quests.claimBonus(u, env()),
+      bump: (u, metric, amt) => quests.bump(u, metric, amt, env()),
     },
     ai: ai.create({
       apiKey: config.groqApiKey,
@@ -90,4 +117,4 @@ function createServices({ config = {}, rng = Math.random, nowFn = Date.now } = {
   };
 }
 
-module.exports = { createServices, economy, items, pets, farming, gathering, gta, rpg, games, social, ai };
+module.exports = { createServices, economy, items, pets, farming, gathering, gta, rpg, games, social, ai, tools, quests };

@@ -16,7 +16,9 @@ module.exports = Object.keys(gathering.KINDS).map((kind) => ({
     const f = FLAVOR[kind];
     const r = ctx.svc.gathering.doGather(ctx.user, kind);
     const lines = [`${f.emoji} ${f.verb}... ${f.find} ${r.name}!${r.rare ? ' ✨ RARE FIND!' : ''}`];
+    if (r.lucky) lines.push('🍀 Lucky! Your skill turned that drop into a rare find!');
     lines.push(`🧰 +1 ${r.name} (sells $${formatMoney(r.sellPrice)}) — !sell ${r.item} when ready.`);
+    if (r.bonusLoot) lines.push(`🔧 ${r.tool.tierLabel} bonus: +1 ${r.bonusLoot.name}${r.bonusLoot.rare ? ' ✨ RARE!' : ''}! Upgrade with !upgrade.`);
     lines.push(`🎯 ${kind} Lv.${r.skillLevel}${r.skillGained ? ' 🎉 LEVEL UP!' : ''} • ⚡ ${r.energyLeft}/100`);
     await ctx.reply(lines.join('\n'));
   },

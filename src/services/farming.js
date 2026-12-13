@@ -1,6 +1,7 @@
 'use strict';
 const economy = require('./economy');
 const items = require('./items');
+const tools = require('./tools');
 const { duration } = require('../core/helpers');
 
 /**
@@ -45,11 +46,16 @@ function harvest(user, opts = {}) {
     const nearest = Math.min(...user.farm.plots.map((p) => p.readyAt));
     throw new Error(`Nothing ready yet — your nearest crop is ready in ${duration(nearest - now)}.`);
   }
+  const rng = opts.rng || Math.random;
+  const hoeBonus = tools.toolBonus(user, 'farm');
   const harvested = [];
   for (const plot of ready) {
     const crop = CROPS[plot.crop];
-    items.addItem(user, plot.crop, crop.yieldQty);
-    harvested.push({ crop: plot.crop, label: crop.label, qty: crop.yieldQty });
+    let qty = crop.yieldQty;
+    let bonus = false;
+    if (hoeBonus > 0 && rng() < hoeBonus / 100) { qty += 1; bonus = true; }
+    items.addItem(user, plot.crop, qty);
+    harvested.push({ crop: plot.crop, label: crop.label, qty, bonus });
   }
   user.farm.plots = user.farm.plots.filter((p) => p.readyAt > now);
   economy.addSkillXp(user, 'farm', ready.length * 6);

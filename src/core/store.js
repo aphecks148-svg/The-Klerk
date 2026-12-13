@@ -38,6 +38,8 @@ function defaultUser(id, name = 'User', defaults = DEFAULTS, now = Date.now()) {
     stats: {},
     partner: null, // {id, name, since}
     bestie: null,
+    tools: { rod: 'basic', pickaxe: 'basic', bow: 'basic', hoe: 'basic' },
+    quests: null, // {date, active:[...], bonusClaimed} — built lazily by quests service
     jailUntil: 0,
     wanted: 0,
     car: null,

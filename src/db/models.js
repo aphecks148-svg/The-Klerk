@@ -42,6 +42,8 @@ function buildModels() {
     stats: { type: mongoose.Schema.Types.Mixed, default: {} },
     partner: { type: mongoose.Schema.Types.Mixed, default: null },
     bestie: { type: mongoose.Schema.Types.Mixed, default: null },
+    tools: { type: mongoose.Schema.Types.Mixed, default: {} },
+    quests: { type: mongoose.Schema.Types.Mixed, default: null },
     jailUntil: { type: Number, default: 0 },
     wanted: { type: Number, default: 0 },
     car: { type: String, default: null },

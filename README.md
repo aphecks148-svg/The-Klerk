@@ -12,9 +12,11 @@ system feeds the same wallet, inventory, XP and energy:
 - ⚔️ **RPG** — turn-based monster battles, daily boss for gems, persistent HP + healing, canvas profile cards
 - 👯 **Social** — hug/kiss/slap/pat/poke, marry/divorce, bestie, couples
 - 🌾 **Farming** — buy seeds, grow in real time, harvest, sell (more plots as you level)
-- 🏹 **Hunting · 🎣 Fishing · ⛏️ Mining** — energy-based gathering with weighted loot tables incl. rares
+- 🏹 **Hunting · 🎣 Fishing · ⛏️ Mining** — energy-based gathering with weighted loot tables incl. rares, skill-up luck, and tool tiers
+- 📜 **Daily quests** — 3 seeded missions a day that track real gameplay, claim rewards, plus an all-done bonus chest
+- 🔧 **Tool upgrades** — rod/bow/pickaxe/hoe (4 tiers each): bonus-loot chance, the main cash sink balancing daily/work/crime income
 
-68 commands across 11 domains. Full design rationale: [ARCHITECTURE.md](ARCHITECTURE.md).
+73 commands across 13 domains. Full design rationale: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Quick start (local)
 
@@ -68,6 +70,8 @@ In Messenger, prefix commands with `!` (default): `!daily`, `!adopt fox`,
 | Social | `gift`, `hug`, `kiss`, `slap`, `pat`, `poke`, `marry`, `divorce`, `bestie`, `couple` |
 | Farming | `farm`, `plant`, `harvest`, `crops` |
 | Gathering | `hunt`, `fish`, `mine` |
+| Quests | `quests`, `claim`, `claimbonus` |
+| Tools | `tools`, `upgrade` |
 
 Amounts accept suffixes: `!deposit 10k`, `!slots 2.5k`.
 

@@ -62,7 +62,7 @@ test('farming: seeds cost cash, harvest only when ready, yields land in inventor
   assert.throws(() => svc.farming.harvest(u), /Nothing ready/);
   setNow(T0 + 61000);
   const r = svc.farming.harvest(u);
-  assert.deepEqual(r.harvested, [{ crop: 'carrot', label: 'Carrot', qty: 2 }]);
+  assert.deepEqual(r.harvested, [{ crop: 'carrot', label: 'Carrot', qty: 2, bonus: false }]);
   assert.equal(svc.items.countItem(u, 'carrot'), 2);
 });
 

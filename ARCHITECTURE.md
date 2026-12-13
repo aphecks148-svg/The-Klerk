@@ -27,7 +27,9 @@ The-Klerk/
 │   ├── rpg.js                stats, battle, daily boss, heal
 │   ├── social.js             gift, hug/kiss/slap/pat/poke, marry/divorce, bestie, couple
 │   ├── farming.js            farm, plant, harvest, crops
-│   └── gathering.js          hunt, fish, mine  (one loop, three loot tables)
+│   ├── gathering.js          hunt, fish, mine  (one loop, three loot tables)
+│   ├── quests.js             quests, claim, claimbonus (daily board UI)
+│   └── tools.js              tools, upgrade (tool tier UI)
 ├── src/
 │   ├── core/                 framework — zero game logic, fully unit-tested
 │   │   ├── router.js         "!bank deposit 500" -> {name, args, rawArgs}
@@ -47,6 +49,8 @@ The-Klerk/
 │   │   ├── games.js          slots/dice/coinflip/rps — stakes go through spendMoney
 │   │   ├── social.js         gifts (same transfer path), marry/bestie, interactions
 │   │   ├── ai.js             Groq chat via global fetch, key from env, friendly errors
+│   │   ├── tools.js          rod/bow/pickaxe/hoe tiers — bonus-loot %, bought with the wallet
+│   │   ├── quests.js         seeded daily board (3/day), bump() progress, claim + bonus chest
 │   │   └── index.js          createServices(): binds rng + clock + tuning once (DI)
 │   ├── cards.js              @napi-rs/canvas profile & pet cards (optional, text fallback)
 │   ├── db/
@@ -83,6 +87,8 @@ Messenger event
 | HP (persists, regens slowly) | `economy.maxHp/ensureHp` + `rpg.heal` | RPG battles, profile card |
 | Inventory + prices | `items` (one `PRICES` table) | farm crops, hunt/fish/mine loot, pet food |
 | Skills (hunt/fish/mine/farm/gta/rpg xp) | `economy.addSkillXp` | gathering, farming, gta, rpg, profile card |
+| Tools (rod/bow/pickaxe/hoe tiers) | `tools.toolBonus` | gathering bonus loot, farming hoe yield, `!upgrade` cash sink |
+| Daily quests (progress hooks in factory wrappers) | `quests.bump/claim` | every action feeds today's board; rewards pay via economy/items |
 | Pets / farm plots / car / weapon / wanted / jail / partner | user doc fields | pets, farming, gta, rpg (weapon atk), social |
 
 Consequences that fall out for free: crops sell into the same wallet that

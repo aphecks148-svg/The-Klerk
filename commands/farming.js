@@ -34,7 +34,7 @@ module.exports = [
     description: 'Harvest anything that is ready', usage: 'harvest',
     async execute(ctx) {
       const r = ctx.svc.farming.harvest(ctx.user);
-      const lines = r.harvested.map((h) => `• ${h.label} x${h.qty}`);
+      const lines = r.harvested.map((h) => `• ${h.label} x${h.qty}${h.bonus ? ' (hoe bonus +1 🔧)' : ''}`);
       await ctx.reply(`🧺 Harvested:\n${lines.join('\n')}\nSell them with ${ctx.prefix}sell <item> or ${ctx.prefix}sellall.`);
     },
   },
