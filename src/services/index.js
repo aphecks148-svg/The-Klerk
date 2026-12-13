@@ -11,6 +11,7 @@ const social = require('./social');
 const ai = require('./ai');
 const tools = require('./tools');
 const quests = require('./quests');
+const pokemon = require('./pokemon');
 
 /**
  * createServices wires the pure service functions to this bot's rng, clock
@@ -31,7 +32,7 @@ function createServices({ config = {}, rng = Math.random, nowFn = Date.now } = {
   };
 
   return {
-    raw: { economy, items, pets, farming, gathering, gta, rpg, games, social, ai, tools, quests },
+    raw: { economy, items, pets, farming, gathering, gta, rpg, games, social, ai, tools, quests, pokemon },
     economy: {
       // pure, no env needed
       addMoney: economy.addMoney, spendMoney: economy.spendMoney,
@@ -170,6 +171,13 @@ function createServices({ config = {}, rng = Math.random, nowFn = Date.now } = {
       claim: (u, ref) => quests.claim(u, ref, env()),
       claimBonus: (u) => quests.claimBonus(u, env()),
       bump: (u, metric, amt) => quests.bump(u, metric, amt, env()),
+    },
+    pokemon: {
+      spawn: (group, rng, now) => pokemon.spawnPokemon(group, rng, now),
+      tryCatch: (group, user, guess, rng, now) => pokemon.tryCatch(group, user, guess, rng, now),
+      release: (user, name) => pokemon.releasePokemon(user, name),
+      stats: (user) => pokemon.pokemonStats(user),
+      list: () => pokemon.POKEMON,
     },
     ai: ai.create({
       apiKey: config.groqApiKey,

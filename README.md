@@ -5,6 +5,7 @@ system feeds the same wallet, inventory, XP and energy:
 
 - 💰 **Economy** — wallet, bank with interest, daily rewards + streaks, work, pay/gift, richest leaderboard
 - 🐾 **Pets** — 9 adoptable species + 6 evolutions, needs system (hunger/thirst/mood/pet-energy, sickness), traits & tricks, breeding, evolution, rebirth prestige, fusion, gifting/trading, PvP arena, daily pet quest, contests/shows, legendary encounters, rescues, a species dex, pet shop with toys/medicine/costumes, canvas pet cards
+- 🐣 **Pokemon** — wild pokemon spawn every 15 minutes in chat; reply with the real name to catch (catch rate by rarity); build your collection, view stats, release duplicates, leaderboard; admin-controlled with `!pokespawn` / `!pokestop`
 - 🚗 **GTA street life** — jobs (taxi/courier/delivery/racer), crime & heists with wanted levels and jail, street races, cars, weapons, bribes
 - 🎰 **Games** — slots, dice guessing, coinflip, rock-paper-scissors
 - 🛠️ **Admin** — per-chat prefix, maintenance mode, command disable/enable, ban/unban, kick, group admins, owner tier
@@ -16,7 +17,7 @@ system feeds the same wallet, inventory, XP and energy:
 - 📜 **Daily quests** — 3 seeded missions a day that track real gameplay, claim rewards, plus an all-done bonus chest
 - 🔧 **Tool upgrades** — rod/bow/pickaxe/hoe (4 tiers each): bonus-loot chance, the main cash sink balancing daily/work/crime income
 
-262 commands across 13 domains. Full design rationale: [ARCHITECTURE.md](ARCHITECTURE.md).
+269 commands across 14 domains. Full design rationale: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Quick start (local)
 
@@ -67,6 +68,7 @@ In Messenger, prefix commands with `!` (default): `!daily`, `!adopt fox`,
 | Gathering | `hunt`, `fish`, `mine` |
 | GTA | `job`, `crime`, `heist`, `race`, `dragrace`, `drift`, `drive`, `bribe`, `buycar`, `carsell`, `buyweapon`, `weaponshop`, `garage`, `armor`, `health`, `wanted`, `jail`, `police`, `racing`, `racestats`, `vehicleinfo`, `vehiclecollection`, `criminalrecord`, `missions` |
 | Pets | `pets`, `adopt`, `pet`, `feed`, `water`, `play`, `train`, `petbattle`, `petset`, `petcare`, `petname`, `petshop`, `petbuy`, `petgift`, `petbreed`, `petheal`, `petwalk`, `pettrick`, `pettoy`, `pettrade`, `petinventory`, `petquest`, `petrank`, `petrescue`, `petrelease`, `petdex`, `petfusion`, `petevolve`, `petrebirth`, `petcostume`, `petequip`, `pethunt`, `petadventure`, `petlegend`, `petarena`, `petcompetition`, `petshow`, `pethotel` (+ aliases: petfeed, pettrain, petstats, petdoctor…) |
+| Pokemon | `pokemon`, `pokestats`, `pokestop`, `pokespawn`, `pokerelease`, `poketop`, `pokedex` |
 | Quests | `quests`, `claim`, `claimbonus` |
 | RPG | `stats`, `battle`, `boss`, `heal`, `usepotion`, `duel`, `arena`, `monsterhunt`, `summon`, `raid`, `guildcreate`, `guildjoin`, `guildleave`, `guildinfo`, `monsterdex`, `worldboss` |
 | Settings | `setlang`, `settz`, `setcurrency`, `setcurrpos`, `setnotif`, `setdatefmt`, `settimefmt`, `setmaxdisplay`, `setdefaultcat`, `showxp`, `setenergynotify`, `setdailyremind`, `settheme`, `setfooter`, `setlevelup`, `setspam`, `setanti`, `setreaction` |

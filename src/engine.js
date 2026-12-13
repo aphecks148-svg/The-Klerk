@@ -6,6 +6,7 @@ const { Cooldowns } = require('./core/cooldown');
 const permissions = require('./core/permissions');
 const helpers = require('./core/helpers');
 const { createServices } = require('./services');
+const pokemon = require('./services/pokemon');
 
 /**
  * The dispatcher: event -> prefix -> command -> permission -> cooldown ->
@@ -53,13 +54,41 @@ function createEngine({ config = {}, registry, store, services, cooldowns } = {}
 
       const threadID = event.threadID != null ? String(event.threadID) : senderID;
       const group = store.getGroup(threadID);
-      const prefix = group.settings.prefix || config.prefix || '!';
-      const parsed = parseCommand(event.body, prefix);
-      if (!parsed) return false;
-
       const user = store.getUser(senderID, event.senderName || 'User');
+      const prefix = group.settings.prefix || config.prefix || '!';
       const io = helpers.makeIo(api, event);
       const reply = io.reply;
+
+      // Auto-spawn a pokemon every 15 minutes in chats where enabled
+      // (requires at least one manual !pokespawn to start the cycle)
+      if (group.settings.pokemonAutoSpawn !== false && !group.pokemonSpawn) {
+        const lastSpawn = group.pokemonLastSpawnAt || 0;
+        if (lastSpawn > 0 && Date.now() - lastSpawn > pokemon.SPAWN_INTERVAL_MIN * 60000) {
+          pokemon.spawnPokemon(group, Math.random, Date.now());
+        }
+      }
+
+      const parsed = parseCommand(event.body, prefix);
+
+      // Non-command message: check for a pokemon catch attempt
+      if (!parsed) {
+        const spawn = group.pokemonSpawn;
+        if (spawn && spawn.active && Date.now() < spawn.expiresAt) {
+          const guess = String(event.body).trim();
+          const result = pokemon.tryCatch(group, user, guess, Math.random, Date.now());
+          if (result.error) {
+            await reply(`❓ ${result.error}`);
+            return true;
+          }
+          if (result.caught) {
+            await reply(`🎯 You caught ${result.emoji} ${result.name} (${result.rarity})! CP ${result.cp}.`);
+          } else {
+            await reply(`😞 ${result.error}`);
+          }
+          return true;
+        }
+        return false;
+      }
 
       const cmd = registry.byName.get(parsed.name);
       if (!cmd) {

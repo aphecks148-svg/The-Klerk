@@ -48,6 +48,8 @@ function defaultUser(id, name = 'User', defaults = DEFAULTS, now = Date.now()) {
     arenaRating: 1000, // ranked PvP rating
     duelsWon: 0,
     duelsLost: 0,
+    pokemon: [],      // {name, emoji, type, cp, caughtAt}
+    pokemonCaught: 0, // total caught
     settings: {   // per-user preferences
       language: 'en', timezone: 'UTC', currency: '$', currencyPosition: 'before',
       notifications: true, dateFormat: 'YYYY-MM-DD', timeFormat: '12',
@@ -70,9 +72,11 @@ function defaultGroup(id, name = '') {
   return {
     id: String(id),
     name: name || '',
-    settings: { prefix: null, maintenance: false },
+    settings: { prefix: null, maintenance: false, pokemonAutoSpawn: true },
     disabled: [], // command names turned off in this chat
     banned: {},   // uid -> true
+    pokemonSpawn: null, // {active, name, emoji, type, rarity, catchRate, cp, spawnAt, expiresAt}
+    pokemonLastSpawnAt: 0,
   };
 }
 
