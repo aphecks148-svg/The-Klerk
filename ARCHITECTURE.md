@@ -19,7 +19,7 @@ The-Klerk/
 ├── commands/                 ONE FILE PER DOMAIN (not cmds_1..10 monoliths)
 │   ├── system.js             ping, help, uptime, id, profile (canvas card)
 │   ├── economy.js            balance, daily, work, bank, pay, top, sell, inventory, buy
-│   ├── pets.js               adopt, feed, train, petbattle, petset
+│   ├── pets.js               38 pet commands: care/needs, shop, breed/evolve/rebirth/fusion, arena/legend/contests, dex
 │   ├── gta.js                job, crime, heist, race, bribe, buycar/buyweapon, garage
 │   ├── games.js              slots, dice, coinflip, rps
 │   ├── admin.js              setprefix, maintenance, disable/enable, ban/unban, kick
@@ -41,7 +41,7 @@ The-Klerk/
 │   ├── services/             ALL game logic lives here, pure + deterministic in tests
 │   │   ├── economy.js        wallet, bank+interest, gems, XP/levels, energy, HP, daily, work
 │   │   ├── items.js          price table, inventory, sell/sellall, hunt/fish/mine loot tables
-│   │   ├── pets.js           species, adopt/feed/train, wild pet battles
+│   │   ├── pets.js           advanced pet life: needs/sickness, traits/tricks, dex, breed/evolve/rebirth/fusion, arena/contests/legend, pet quests, shop items/costumes
 │   │   ├── farming.js        crops, seed costs, grow timers, harvest (level = more plots)
 │   │   ├── gathering.js      hunt/fish/mine loop: energy cost, loot, skill xp
 │   │   ├── gta.js            jobs, crime/heist (wanted + jail), races, cars, weapons, bribe

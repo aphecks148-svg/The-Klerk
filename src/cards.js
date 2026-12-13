@@ -111,7 +111,9 @@ function renderPet(user) {
   ctx.font = '170px sans-serif';
   ctx.fillText(sp.emoji, 60, 300);
   text(ctx, pet.name, 340, 110, 52, '#ffd166');
-  text(ctx, `${sp.label} • ${sp.tier} • Lv.${pet.level}`, 340, 162, 30, '#8ecae6');
+  const costumeBit = pet.costume && pets.PET_ITEMS[pet.costume] ? ` • ${pets.PET_ITEMS[pet.costume].emoji} ${pet.costume}` : '';
+  const sickBit = pet.sick ? ' • 🤒 SICK' : '';
+  text(ctx, `${sp.label} • ${sp.tier} • Lv.${pet.level} • ${pet.trait || ''}${costumeBit}${sickBit}`, 340, 162, 28, '#8ecae6');
 
   const stats = [
     ['HP', `${st.maxHp}`, st.maxHp / 150, '#ef476f'],

@@ -3,9 +3,18 @@ const economy = require('./economy');
 const items = require('./items');
 
 /**
- * Pets: adopt, feed, train, battle wilds. Pets are stored on the user doc
- * (user.pets[]) so a pet is part of the same shared state as the wallet.
- * Stats are derived from species + level — never stored stale.
+ * Advanced pet life. A pet is much more than a stat block now:
+ *  - needs: hunger, thirst, mood, pet energy (regen 1/min), bond — actions
+ *    spend them; hitting 0 hunger/thirst makes the pet SICK until healed.
+ *  - growth: xp/levels, evolutions, rebirth (prestige), fusion (consume a
+ *    pet for permanent bonuses), breeding (inherit a parent's species/trait).
+ *  - social: gift/trade with other players, PvP arena, contests/shows,
+ *    rescues, a species dex that tracks everything you've ever owned.
+ *  - economy: pet shop (food/water/toys/medicine/costumes), hotel stays,
+ *    vet bills, release fees — pets are a real money sink.
+ * Stats are derived (species + level + fusion/rebirth bonuses), never
+ * stored stale. Every field is lazily defaulted by ensurePet(), so pets
+ * saved by older versions keep working.
  */
 const SPECIES = {
   rabbit: { label: 'Rabbit', emoji: '🐰', tier: 'Common', price: 80, hp: 45, atk: 6, def: 3 },
@@ -17,16 +26,114 @@ const SPECIES = {
   panda: { label: 'Panda', emoji: '🐼', tier: 'Epic', price: 1500, hp: 110, atk: 16, def: 13 },
   dragon: { label: 'Dragon', emoji: '🐉', tier: 'Legendary', price: 6000, hp: 130, atk: 28, def: 14 },
   phoenix: { label: 'Phoenix', emoji: '🦅', tier: 'Legendary', price: 8000, hp: 120, atk: 30, def: 12 },
+  // Evolution-only (price 0 = not directly adoptable)
+  hare: { label: 'Hare', emoji: '🐇', tier: 'Rare', price: 0, hp: 70, atk: 12, def: 6 },
+  lynx: { label: 'Lynx', emoji: '🐈‍⬛', tier: 'Epic', price: 0, hp: 90, atk: 20, def: 10 },
+  snowowl: { label: 'Snow Owl', emoji: '🦉', tier: 'Epic', price: 0, hp: 95, atk: 22, def: 10 },
+  kitsune: { label: 'Kitsune', emoji: '🦊', tier: 'Legendary', price: 0, hp: 100, atk: 26, def: 12 },
+  direwolf: { label: 'Dire Wolf', emoji: '🐺', tier: 'Legendary', price: 0, hp: 140, atk: 30, def: 14 },
+  elderdragon: { label: 'Elder Dragon', emoji: '🐲', tier: 'Mythic', price: 0, hp: 180, atk: 40, def: 20 },
+};
+const EVOLUTIONS = {
+  rabbit: { to: 'hare', level: 8, cost: 800 },
+  cat: { to: 'lynx', level: 10, cost: 2000 },
+  owl: { to: 'snowowl', level: 10, cost: 2500 },
+  fox: { to: 'kitsune', level: 12, cost: 4000 },
+  wolf: { to: 'direwolf', level: 15, cost: 6000 },
+  dragon: { to: 'elderdragon', level: 20, cost: 15000 },
 };
 const MAX_PETS = 6;
 const PET_FOOD_PRICE = 50;
+const WATER_PRICE = 10;
+const HOTEL_PRICE = 300;
+const VET_PRICE = 120;
+const RENAME_PRICE = 100;
+const BREED_FEE = 1000;
+const RELEASE_BASE = 25;
+
+const TRAITS = ['Brave', 'Gentle', 'Curious', 'Playful', 'Sleepy', 'Loyal'];
+const TRICKS = [
+  'spins in a circle', 'rolls over', 'gives you a high five', 'fetches the stick',
+  'plays dead', 'dances', 'stands guard', 'sits prettily', 'chases its tail', 'does a backflip',
+];
+const PET_ITEMS = {
+  pet_food: { label: 'Pet Food', emoji: '🍖', price: 50 },
+  water: { label: 'Water Bottle', emoji: '💧', price: 10 },
+  ball: { label: 'Toy Ball', emoji: '🎾', price: 150 },
+  bone: { label: 'Toy Bone', emoji: '🦴', price: 200 },
+  medicine: { label: 'Pet Medicine', emoji: '💊', price: 120 },
+  hat: { label: 'Tiny Hat', emoji: '🎩', price: 300, costume: true },
+  bowtie: { label: 'Bowtie', emoji: '🎀', price: 250, costume: true },
+  hoodie: { label: 'Hoodie', emoji: '🧥', price: 400, costume: true },
+  crown: { label: 'Royal Crown', emoji: '👑', price: 2000, costume: true },
+};
+const RESCUE_POOL = ['rabbit', 'cat', 'dog', 'cat', 'dog', 'owl'];
+const PET_QUEST_POOL = [
+  { id: 'feed2', label: 'Feed your pet 2 times', metric: 'feed', target: 2, rewardMoney: 150 },
+  { id: 'play3', label: 'Play with your pet 3 times', metric: 'play', target: 3, rewardMoney: 200 },
+  { id: 'train2', label: 'Train your pet 2 times', metric: 'train', target: 2, rewardMoney: 250 },
+  { id: 'walk2', label: 'Walk your pet 2 times', metric: 'walk', target: 2, rewardMoney: 200 },
+  { id: 'hunt1', label: 'Hunt together 1 time (!pethunt)', metric: 'hunt', target: 1, rewardMoney: 300 },
+  { id: 'win1', label: 'Win 1 pet battle', metric: 'win', target: 1, rewardMoney: 350 },
+];
+
+function nowOf(opts = {}) { return opts.now != null ? opts.now : Date.now(); }
+function rngOf(opts = {}) { return opts.rng || Math.random; }
+function clamp(v) { return Math.max(0, Math.min(100, Math.round(v))); }
+
+/* ---------------- pet construction / lazy defaults ---------------- */
+function makePet(species, name, opts = {}, extra = {}) {
+  const rng = rngOf(opts);
+  const sp = SPECIES[species] || SPECIES.cat;
+  return {
+    species,
+    name: (name || sp.label).toString().slice(0, 24),
+    level: 1, xp: 0,
+    hunger: 80, thirst: 100, mood: 70, energy: 100,
+    energyUpdatedAt: nowOf(opts),
+    bond: 0, battles: 0, wins: 0,
+    trait: TRAITS[Math.floor(rng() * TRAITS.length) % TRAITS.length],
+    tricks: [], costume: null,
+    bonusAtk: 0, bonusHp: 0, rebirths: 0, fusions: 0,
+    sick: false, shiny: false,
+    contestDates: {}, lastBredAt: 0, quest: null,
+    ...extra,
+  };
+}
+
+/** Fill every field old saves are missing + regen pet energy (1/min). */
+function ensurePet(pet, now = Date.now()) {
+  if (!pet) return pet;
+  const d = makePet(pet.species || 'cat', pet.name, { now });
+  for (const k of Object.keys(d)) {
+    if (pet[k] === undefined) pet[k] = d[k];
+  }
+  if (!Array.isArray(pet.tricks)) pet.tricks = [];
+  if (!pet.contestDates || typeof pet.contestDates !== 'object') pet.contestDates = {};
+  const elapsedMin = Math.max(0, (now - (pet.energyUpdatedAt || now)) / 60000);
+  if (elapsedMin > 0) {
+    pet.energy = clamp((pet.energy || 0) + elapsedMin * 1);
+    pet.energyUpdatedAt = now;
+  }
+  return pet;
+}
+
+function ensureDex(user) {
+  if (!Array.isArray(user.petDex)) user.petDex = [];
+  return user.petDex;
+}
+function recordDex(user, species) {
+  const dex = ensureDex(user);
+  if (species && SPECIES[species] && !dex.includes(species)) dex.push(species);
+  return dex;
+}
 
 function petStats(pet) {
   const sp = SPECIES[pet.species] || SPECIES.cat;
   const lvl = pet.level || 1;
   return {
-    maxHp: sp.hp + (lvl - 1) * 10,
-    atk: sp.atk + (lvl - 1) * 2,
+    maxHp: sp.hp + (lvl - 1) * 10 + (pet.bonusHp || 0),
+    atk: sp.atk + (lvl - 1) * 2 + (pet.bonusAtk || 0),
     def: sp.def + (lvl - 1),
   };
 }
@@ -38,10 +145,33 @@ function addPetXp(pet, amount) {
   return { gained: pet.level - before, level: pet.level };
 }
 
+function applyDelta(pet, { hunger = 0, thirst = 0, mood = 0, energy = 0 } = {}) {
+  if (hunger) pet.hunger = clamp((pet.hunger || 0) + hunger);
+  if (thirst) pet.thirst = clamp((pet.thirst || 0) + thirst);
+  if (mood) pet.mood = clamp((pet.mood || 0) + mood);
+  if (energy) pet.energy = clamp((pet.energy || 0) + energy);
+  if (pet.hunger <= 0 || pet.thirst <= 0) pet.sick = true;
+  return pet;
+}
+
+function spendPetEnergy(pet, amount, opts = {}) {
+  ensurePet(pet, nowOf(opts));
+  const n = economy.assertPositiveInt(amount, 'Pet energy cost');
+  if ((pet.energy || 0) < n) {
+    throw new Error(`${pet.name} is exhausted (pet energy ${Math.floor(pet.energy || 0)}/100) — let it rest, feed it, or !pethotel.`);
+  }
+  pet.energy -= n;
+  return pet.energy;
+}
+
+function assertNotSick(pet) {
+  if (pet.sick) throw new Error(`${pet.name} is sick! Heal it first with !petheal (medicine or the vet).`);
+}
+
 function activePet(user) {
   if (!user.pets || !user.pets.length) return null;
   if (user.activePet < 0 || user.activePet >= user.pets.length) user.activePet = 0;
-  return user.pets[user.activePet];
+  return ensurePet(user.pets[user.activePet]);
 }
 
 function requirePet(user) {
@@ -50,27 +180,38 @@ function requirePet(user) {
   return pet;
 }
 
+/* ---------------- generic auto-battle ---------------- */
+function simulate(att, def, rng) {
+  let aHp = att.maxHp;
+  let dHp = def.maxHp;
+  let rounds = 0;
+  while (aHp > 0 && dHp > 0 && rounds < 25) {
+    rounds += 1;
+    dHp -= Math.max(1, att.atk + Math.floor(rng() * 5) - def.def);
+    if (dHp <= 0) break;
+    aHp -= Math.max(1, def.atk + Math.floor(rng() * 5) - att.def);
+  }
+  return { win: dHp <= 0, rounds, hpLeft: Math.max(0, aHp) };
+}
+
+/* ---------------- adopt / basics ---------------- */
 function adopt(user, speciesKey, name, opts = {}) {
   const key = String(speciesKey || '').trim().toLowerCase();
   const sp = SPECIES[key];
   if (!sp) {
-    throw new Error(`Unknown species "${speciesKey}". Available: ${Object.keys(SPECIES).join(', ')}.`);
+    throw new Error(`Unknown species "${speciesKey}". Available: ${Object.keys(SPECIES).filter((k) => SPECIES[k].price > 0).join(', ')}.`);
+  }
+  if (!sp.price) {
+    throw new Error(`${sp.label}s can't be adopted directly — evolve a pet into one with !petevolve.`);
   }
   if (!user.pets) user.pets = [];
   if (user.pets.length >= MAX_PETS) throw new Error(`Your kennel is full (${MAX_PETS} pets max).`);
   economy.spendMoney(user, sp.price, `adopting a ${sp.label}`);
-  const pet = {
-    species: key,
-    name: (name || sp.label).toString().slice(0, 24),
-    level: 1,
-    xp: 0,
-    hunger: 80,
-    bond: 0,
-    battles: 0,
-    wins: 0,
-  };
+  const pet = makePet(key, name, opts);
   user.pets.push(pet);
   if (user.activePet < 0) user.activePet = user.pets.length - 1;
+  recordDex(user, key);
+  user.stats.petsCaught = (user.stats.petsCaught || 0) + 1;
   return pet;
 }
 
@@ -80,56 +221,85 @@ function setActive(user, index1) {
     throw new Error(`No pet #${index1} — you have ${user.pets ? user.pets.length : 0}. See !pets.`);
   }
   user.activePet = i;
-  return user.pets[i];
+  return ensurePet(user.pets[i]);
 }
 
-/** Feed the active pet one pet_food from inventory (the command auto-buys if needed). */
+function rename(user, newName) {
+  const pet = requirePet(user);
+  const name = String(newName || '').trim().slice(0, 24);
+  if (name.length < 2) throw new Error('Give your pet a name of at least 2 characters.');
+  if (name.toLowerCase() === pet.name.toLowerCase()) throw new Error(`${pet.name} is already called that.`);
+  economy.spendMoney(user, RENAME_PRICE, 'the rename tag');
+  pet.name = name;
+  return pet;
+}
+
 function feed(user) {
   const pet = requirePet(user);
   if (pet.hunger >= 100) throw new Error(`${pet.name} is already full!`);
   items.removeItem(user, 'pet_food', 1);
-  pet.hunger = Math.min(100, pet.hunger + 35);
+  applyDelta(pet, { hunger: 35, thirst: -5, mood: 3 });
   pet.bond = (pet.bond || 0) + 2;
+  if (pet.hunger > 0 && pet.thirst > 0 && pet.sick && pet.hunger >= 40) pet.sick = false;
+  bumpPetQuest(user, 'feed');
+  return pet;
+}
+
+/** Drink one water item (the command auto-buys if you have none). */
+function giveWater(user) {
+  const pet = requirePet(user);
+  if (pet.thirst >= 100) throw new Error(`${pet.name} is fully hydrated.`);
+  items.removeItem(user, 'water', 1);
+  applyDelta(pet, { thirst: 45, mood: 2 });
+  if (pet.sick && pet.thirst > 0 && pet.hunger > 0) pet.sick = false;
+  return pet;
+}
+
+function play(user, opts = {}) {
+  const pet = requirePet(user);
+  assertNotSick(pet);
+  economy.spendEnergy(user, 5, opts);
+  spendPetEnergy(pet, 5, opts);
+  applyDelta(pet, { hunger: -5, thirst: -10, mood: 15 });
+  pet.bond = (pet.bond || 0) + 3;
+  bumpPetQuest(user, 'play');
   return pet;
 }
 
 function train(user, opts = {}) {
-  const rng = opts.rng || Math.random;
+  const rng = rngOf(opts);
   const pet = requirePet(user);
+  assertNotSick(pet);
   if (pet.hunger < 15) throw new Error(`${pet.name} is too hungry to train — feed it first (!feed).`);
+  if (pet.thirst < 15) throw new Error(`${pet.name} is too thirsty to train — give it water (!water).`);
   economy.spendEnergy(user, 10, opts);
+  spendPetEnergy(pet, 10, opts);
   const xpGain = 18 + Math.floor(rng() * 18);
   const res = addPetXp(pet, xpGain);
-  pet.hunger = Math.max(0, pet.hunger - 12);
+  applyDelta(pet, { hunger: -12, thirst: -12, mood: 3 });
   pet.bond = (pet.bond || 0) + 1;
+  bumpPetQuest(user, 'train');
   return { pet, xpGain, ...res };
 }
 
 function battleWild(user, opts = {}) {
-  const rng = opts.rng || Math.random;
+  const rng = rngOf(opts);
   const pet = requirePet(user);
+  assertNotSick(pet);
   if (pet.hunger < 10) throw new Error(`${pet.name} is too hungry to battle — feed it first (!feed).`);
+  if (pet.thirst < 10) throw new Error(`${pet.name} is too thirsty to battle — give it water (!water).`);
   economy.spendEnergy(user, 12, opts);
+  spendPetEnergy(pet, 15, opts);
 
-  const keys = Object.keys(SPECIES);
+  const keys = Object.keys(SPECIES).filter((k) => SPECIES[k].price > 0);
   const wildSpecies = keys[Math.floor(rng() * keys.length) % keys.length];
   const wildLevel = Math.max(1, pet.level + (Math.floor(rng() * 4) - 1));
-  const wild = { species: wildSpecies, level: wildLevel };
-  const ws = petStats(wild);
   const ps = petStats(pet);
+  const ws = petStats({ species: wildSpecies, level: wildLevel });
+  const { win, rounds, hpLeft } = simulate(ps, ws, rng);
 
-  let petHp = ps.maxHp;
-  let wildHp = ws.maxHp;
-  let rounds = 0;
-  while (petHp > 0 && wildHp > 0 && rounds < 25) {
-    rounds += 1;
-    wildHp -= Math.max(1, ps.atk + Math.floor(rng() * 5) - ws.def);
-    if (wildHp <= 0) break;
-    petHp -= Math.max(1, ws.atk + Math.floor(rng() * 5) - ps.def);
-  }
-  const win = wildHp <= 0;
   pet.battles = (pet.battles || 0) + 1;
-  pet.hunger = Math.max(0, pet.hunger - rounds * 2);
+  applyDelta(pet, { hunger: -rounds * 2, thirst: -12, mood: win ? 10 : -8 });
   let xpGain = 0;
   let loot = null;
   if (win) {
@@ -139,15 +309,583 @@ function battleWild(user, opts = {}) {
     pet.bond = (pet.bond || 0) + 2;
     economy.addXP(user, 15);
     if (rng() < 0.35) { items.addItem(user, 'pet_food', 1); loot = 'pet_food'; }
+    bumpPetQuest(user, 'win');
   } else {
     xpGain = 8;
     addPetXp(pet, xpGain);
   }
   user.stats.petBattles = (user.stats.petBattles || 0) + 1;
-  return { pet, wildSpecies, wildLevel, win, rounds, xpGain, loot, petHpLeft: Math.max(0, petHp) };
+  return { pet, wildSpecies, wildLevel, win, rounds, xpGain, loot, petHpLeft: hpLeft };
+}
+
+function walk(user, opts = {}) {
+  const rng = rngOf(opts);
+  const pet = requirePet(user);
+  assertNotSick(pet);
+  economy.spendEnergy(user, 8, opts);
+  spendPetEnergy(pet, 10, opts);
+  applyDelta(pet, { hunger: -10, thirst: -15, mood: 18 });
+  pet.bond = (pet.bond || 0) + 2;
+  let find = null;
+  if (rng() < 0.35) {
+    if (rng() < 0.5) {
+      const found = ['berry', 'herb', 'honey'][Math.floor(rng() * 3) % 3];
+      items.addItem(user, found, 1);
+      find = { type: 'item', item: found, name: items.nameOf(found) };
+    } else {
+      const money = economy.randInt(rng, 30, 120);
+      economy.addMoney(user, money);
+      find = { type: 'money', money };
+    }
+  }
+  bumpPetQuest(user, 'walk');
+  return { pet, find };
+}
+
+function trick(user, opts = {}) {
+  const rng = rngOf(opts);
+  const pet = requirePet(user);
+  assertNotSick(pet);
+  if (!pet.tricks.length) {
+    economy.spendEnergy(user, 5, opts);
+    spendPetEnergy(pet, 5, opts);
+    const learned = TRICKS[Math.floor(rng() * TRICKS.length) % TRICKS.length];
+    pet.tricks.push(learned);
+    applyDelta(pet, { mood: 5 });
+    return { pet, learned, performed: null };
+  }
+  spendPetEnergy(pet, 3, opts);
+  const performed = pet.tricks[Math.floor(rng() * pet.tricks.length) % pet.tricks.length];
+  applyDelta(pet, { mood: 8 });
+  pet.bond = (pet.bond || 0) + 1;
+  return { pet, learned: null, performed };
+}
+
+function toy(user, toyKey, opts = {}) {
+  const pet = requirePet(user);
+  assertNotSick(pet);
+  let key = toyKey ? String(toyKey).toLowerCase() : null;
+  if (key && !['ball', 'bone'].includes(key)) throw new Error(`Toys are: ball, bone. See !petshop.`);
+  if (!key) key = items.countItem(user, 'ball') ? 'ball' : (items.countItem(user, 'bone') ? 'bone' : null);
+  if (!key) throw new Error('No toy in your pet supplies — buy one with !petbuy ball (see !petshop).');
+  items.removeItem(user, key, 1);
+  spendPetEnergy(pet, 5, opts);
+  applyDelta(pet, { hunger: -5, thirst: -8, mood: 25 });
+  pet.bond = (pet.bond || 0) + 5;
+  return { pet, toy: key };
+}
+
+/* ---------------- health / care ---------------- */
+function heal(user) {
+  const pet = requirePet(user);
+  const needsHeal = pet.sick || pet.hunger < 40 || pet.thirst < 40 || pet.mood < 35;
+  if (!needsHeal) throw new Error(`${pet.name} is healthy — hunger ${pet.hunger}, thirst ${pet.thirst}, mood ${pet.mood}. No vet bill needed!`);
+  let usedMedicine = false;
+  let paid = 0;
+  if (items.countItem(user, 'medicine') >= 1) {
+    items.removeItem(user, 'medicine', 1);
+    usedMedicine = true;
+  } else {
+    economy.spendMoney(user, VET_PRICE, 'the vet bill');
+    paid = VET_PRICE;
+  }
+  pet.sick = false;
+  pet.hunger = Math.max(pet.hunger || 0, 60);
+  pet.thirst = Math.max(pet.thirst || 0, 60);
+  pet.mood = Math.max(pet.mood || 0, 75);
+  pet.energy = clamp((pet.energy || 0) + 20);
+  pet.energyUpdatedAt = Date.now();
+  return { pet, usedMedicine, paid };
+}
+
+function hotel(user) {
+  const pet = requirePet(user);
+  economy.spendMoney(user, HOTEL_PRICE, 'the pet hotel');
+  pet.hunger = 100; pet.thirst = 100; pet.mood = 90; pet.energy = 100;
+  pet.sick = false;
+  pet.energyUpdatedAt = Date.now();
+  pet.bond = (pet.bond || 0) + 1;
+  return { pet, paid: HOTEL_PRICE };
+}
+
+function careStatus(user, opts = {}) {
+  const pet = requirePet(user);
+  ensurePet(pet, nowOf(opts));
+  const needs = [];
+  if (pet.sick) needs.push('sick — heal with !petheal');
+  if (pet.hunger < 30) needs.push('hungry — !feed');
+  if (pet.thirst < 30) needs.push('thirsty — !water');
+  if (pet.energy < 25) needs.push('exhausted — let it rest (energy regens 1/min)');
+  if (pet.mood < 35) needs.push('bored — !play or !petwalk');
+  const cur = (pet.xp || 0) - economy.xpThreshold(pet.level || 1);
+  const next = Math.max(1, economy.xpThreshold((pet.level || 1) + 1) - economy.xpThreshold(pet.level || 1));
+  return {
+    pet, needs,
+    xpInto: cur, xpNext: next,
+    sick: !!pet.sick,
+  };
+}
+
+/* ---------------- shop / inventory ---------------- */
+function buyPetItem(user, itemKey, qty = 1) {
+  const key = String(itemKey || '').trim().toLowerCase().replace(/\s+/g, '_');
+  const def = PET_ITEMS[key];
+  if (!def) throw new Error(`Unknown pet item "${itemKey}". Shop: ${Object.keys(PET_ITEMS).join(', ')} (see !petshop).`);
+  const n = economy.assertPositiveInt(qty, 'Quantity');
+  economy.spendMoney(user, def.price * n, `${def.label} x${n}`);
+  items.addItem(user, key, n);
+  return { item: key, qty: n, total: def.price * n, money: user.money };
+}
+
+function petInventory(user) {
+  return Object.keys(PET_ITEMS)
+    .map((key) => ({ item: key, ...PET_ITEMS[key], qty: items.countItem(user, key) }))
+    .filter((e) => e.qty > 0);
+}
+
+function equip(user, itemKey) {
+  const pet = requirePet(user);
+  const key = String(itemKey || '').trim().toLowerCase();
+  if (key === 'none' || key === 'off') {
+    pet.costume = null;
+    return pet;
+  }
+  const def = PET_ITEMS[key];
+  if (!def || !def.costume) {
+    throw new Error(`"${itemKey}" isn't a costume. Costumes: ${Object.entries(PET_ITEMS).filter(([, v]) => v.costume).map(([k]) => k).join(', ')} (see !petcostume).`);
+  }
+  if (items.countItem(user, key) < 1) throw new Error(`You don't own a ${def.label} yet — !petbuy ${key} ($${def.price}).`);
+  pet.costume = key;
+  applyDelta(pet, { mood: 8 });
+  return pet;
+}
+
+/* ---------------- social: gift / trade / breed / arena ---------------- */
+function removePetAt(user, idx) {
+  const [removed] = user.pets.splice(idx, 1);
+  if (!user.pets.length) user.activePet = -1;
+  else if (idx < user.activePet) user.activePet -= 1;
+  else if (idx === user.activePet) user.activePet = Math.min(idx, user.pets.length - 1);
+  return removed;
+}
+
+function giftPet(user, toUser) {
+  if (!toUser || String(toUser.id) === String(user.id)) throw new Error("Gift your pet to a tagged/replied user (not yourself).");
+  const pet = requirePet(user);
+  if (!toUser.pets) toUser.pets = [];
+  if (toUser.pets.length >= MAX_PETS) throw new Error(`${toUser.name}'s kennel is full (${MAX_PETS} max).`);
+  const idx = user.pets.indexOf(pet);
+  removePetAt(user, idx);
+  toUser.pets.push(pet);
+  recordDex(toUser, pet.species);
+  return pet;
+}
+
+function tradePets(user, toUser) {
+  if (!toUser || String(toUser.id) === String(user.id)) throw new Error("Trade with a tagged/replied user (not yourself).");
+  const mine = requirePet(user);
+  const theirs = activePet(toUser);
+  if (!theirs) throw new Error(`${toUser.name} has no pet to trade.`);
+  user.pets[user.activePet] = theirs;
+  toUser.pets[toUser.activePet] = mine;
+  recordDex(user, theirs.species);
+  recordDex(toUser, mine.species);
+  return { mine: theirs, theirs: mine };
+}
+
+function breed(user, toUser, babyName, opts = {}) {
+  const rng = rngOf(opts);
+  if (!toUser || String(toUser.id) === String(user.id)) throw new Error("Breed with a tagged/replied user's pet (not your own kennel).");
+  const mine = requirePet(user);
+  const theirs = activePet(toUser);
+  if (!theirs) throw new Error(`${toUser.name} has no active pet to breed with.`);
+  assertNotSick(mine);
+  assertNotSick(theirs);
+  if (!user.pets) user.pets = [];
+  if (user.pets.length >= MAX_PETS) throw new Error(`Your kennel is full (${MAX_PETS} max) — no room for a baby.`);
+  economy.spendMoney(user, BREED_FEE, 'the breeding fee');
+  economy.spendEnergy(user, 20, opts);
+  const species = rng() < 0.5 ? mine.species : theirs.species;
+  const trait = rng() < 0.5 ? mine.trait : theirs.trait;
+  const name = (babyName && String(babyName).trim()) || `Baby ${mine.name}`;
+  const baby = makePet(species, name, opts, {
+    trait,
+    bonusAtk: Math.floor(((mine.bonusAtk || 0) + (theirs.bonusAtk || 0)) / 2),
+    bonusHp: Math.floor(((mine.bonusHp || 0) + (theirs.bonusHp || 0)) / 2),
+  });
+  mine.lastBredAt = nowOf(opts);
+  theirs.lastBredAt = nowOf(opts);
+  user.pets.push(baby);
+  recordDex(user, species);
+  user.stats.petsCaught = (user.stats.petsCaught || 0) + 1;
+  user.stats.bred = (user.stats.bred || 0) + 1;
+  return { baby, mine, theirs };
+}
+
+function arena(user, toUser, opts = {}) {
+  const rng = rngOf(opts);
+  if (!toUser || String(toUser.id) === String(user.id)) throw new Error("Challenge a tagged/replied user's pet (not your own).");
+  const mine = requirePet(user);
+  const theirs = activePet(toUser);
+  if (!theirs) throw new Error(`${toUser.name} has no active pet to battle.`);
+  assertNotSick(mine);
+  assertNotSick(theirs);
+  economy.spendEnergy(user, 10, opts);
+  spendPetEnergy(mine, 15, opts);
+  const { win, rounds } = simulate(petStats(mine), petStats(theirs), rng);
+  mine.battles = (mine.battles || 0) + 1;
+  theirs.battles = (theirs.battles || 0) + 1;
+  const winner = win ? mine : theirs;
+  const loser = win ? theirs : mine;
+  winner.wins = (winner.wins || 0) + 1;
+  const xpGain = 30;
+  addPetXp(winner, xpGain);
+  winner.bond = (winner.bond || 0) + 2;
+  applyDelta(winner, { hunger: -8, thirst: -10, mood: 8 });
+  applyDelta(loser, { hunger: -15, thirst: -12, mood: -10 });
+  if (win) bumpPetQuest(user, 'win');
+  user.stats.arenaWins = (user.stats.arenaWins || 0) + (win ? 1 : 0);
+  return {
+    win, rounds,
+    mine, theirs,
+    opponent: theirs, opponentOwner: toUser.name,
+    xpGain,
+  };
+}
+
+/* ---------------- contests & shows ---------------- */
+function contest(user, mode, opts = {}) {
+  const rng = rngOf(opts);
+  const pet = requirePet(user);
+  assertNotSick(pet);
+  const m = mode === 'show' ? 'show' : 'talent';
+  const today = economy.dayString(nowOf(opts));
+  if (!pet.contestDates) pet.contestDates = {};
+  if (pet.contestDates[m] === today) {
+    throw new Error(`${pet.name} already entered ${m === 'show' ? 'a show' : 'a competition'} today — try again tomorrow!`);
+  }
+  economy.spendEnergy(user, 10, opts);
+  spendPetEnergy(pet, 10, opts);
+  pet.contestDates[m] = today;
+
+  let score;
+  if (m === 'show') {
+    score = (pet.costume ? 35 : 0) + (pet.mood || 0) * 0.8 + (pet.bond || 0) * 1.5 + (pet.level || 1) * 3 + rng() * 30;
+  } else {
+    score = (pet.level || 1) * 10 + (pet.bond || 0) * 2 + (pet.tricks || []).length * 15 + (pet.mood || 0) / 2 + rng() * 30;
+  }
+  const oppBase = m === 'show' ? 30 : 50;
+  const oppSpread = m === 'show' ? 90 : 110;
+  const opponents = [0, 1, 2].map(() => oppBase + rng() * oppSpread);
+  const placement = 1 + opponents.filter((s) => s > score).length;
+  const prizes = { 1: 600, 2: 250, 3: 100, 4: 25 };
+  const money = prizes[placement] || 25;
+  economy.addMoney(user, money);
+  let prizeItem = null;
+  if (placement === 1) { items.addItem(user, 'pet_food', 1); prizeItem = 'pet_food'; }
+  addPetXp(pet, placement === 1 ? 40 : 15);
+  applyDelta(pet, { hunger: -8, thirst: -10, mood: placement === 1 ? 12 : 4 });
+  pet.battles = (pet.battles || 0) + 0; // contests are not battles; wins tracked separately
+  user.stats.contests = (user.stats.contests || 0) + 1;
+  if (placement === 1) user.stats.contestWins = (user.stats.contestWins || 0) + 1;
+  return { mode: m, placement, score: Math.round(score), money, prizeItem, pet };
+}
+
+/* ---------------- hunting together / adventure / legend ---------------- */
+function huntWithPet(user, opts = {}) {
+  const rng = rngOf(opts);
+  const pet = requirePet(user);
+  assertNotSick(pet);
+  economy.spendEnergy(user, 12, opts);
+  spendPetEnergy(pet, 20, opts);
+  const loot = items.rollLoot(user, 'hunt', opts);
+  let bonusLoot = null;
+  const bonusChance = Math.min(0.5, 0.05 + (pet.level || 1) * 0.02 + (pet.bond || 0) * 0.002);
+  if (rng() < bonusChance) bonusLoot = items.rollLoot(user, 'hunt', opts);
+  addPetXp(pet, 20);
+  economy.addSkillXp(user, 'hunt', 10);
+  applyDelta(pet, { hunger: -15, thirst: -18, mood: 8 });
+  pet.bond = (pet.bond || 0) + 1;
+  bumpPetQuest(user, 'hunt');
+  user.stats.huntsWithPet = (user.stats.huntsWithPet || 0) + 1;
+  return {
+    pet, loot: { item: loot.item, name: items.nameOf(loot.item), rare: loot.rare },
+    bonusLoot: bonusLoot ? { item: bonusLoot.item, name: items.nameOf(bonusLoot.item), rare: bonusLoot.rare } : null,
+  };
+}
+
+function adventure(user, opts = {}) {
+  const rng = rngOf(opts);
+  const pet = requirePet(user);
+  assertNotSick(pet);
+  economy.spendEnergy(user, 15, opts);
+  spendPetEnergy(pet, 15, opts);
+  const roll = rng();
+  const out = { pet, money: 0, item: null, petXp: 0, gems: 0, kind: null, title: '', text: '' };
+
+  if (roll < 0.25) {
+    out.money = economy.randInt(rng, 100, 400);
+    economy.addMoney(user, out.money);
+    out.kind = 'money';
+    out.title = '🗺️ Hidden stash!';
+    out.text = `${pet.name} sniffed out a buried stash of $${out.money}!`;
+  } else if (roll < 0.45) {
+    const found = ['berry', 'herb', 'honey'][Math.floor(rng() * 3) % 3];
+    items.addItem(user, found, 1);
+    out.item = found;
+    out.kind = 'item';
+    out.title = '🌿 Foraged!';
+    out.text = `${pet.name} found you some ${items.nameOf(found)}.`;
+  } else if (roll < 0.65) {
+    out.petXp = 30;
+    addPetXp(pet, 30);
+    applyDelta(pet, { mood: 10 });
+    out.kind = 'xp';
+    out.title = '🏔️ New ground!';
+    out.text = `${pet.name} thrived on the trail (+30 pet XP).`;
+  } else if (roll < 0.8) {
+    applyDelta(pet, { hunger: -20, thirst: -20, mood: -10 });
+    out.petXp = 10;
+    addPetXp(pet, 10);
+    out.kind = 'ambush';
+    out.title = '⚔️ Ambush!';
+    out.text = `Wild animals ambushed you! ${pet.name} fought them off (+10 XP) but is hungry and thirsty.`;
+  } else if (roll < 0.92) {
+    out.gems = 1;
+    user.gems = (user.gems || 0) + 1;
+    out.money = 100;
+    economy.addMoney(user, 100);
+    applyDelta(pet, { mood: 12 });
+    out.kind = 'gems';
+    out.title = '💎 Glittering cave!';
+    out.text = `${pet.name} led you to a gem (+1💎) and $100 in old coins.`;
+  } else {
+    applyDelta(pet, { mood: 20, energy: 25, hunger: -10 });
+    out.kind = 'rest';
+    out.title = '🌼 Perfect picnic spot';
+    out.text = `${pet.name} had a lovely rest (+mood, +energy).`;
+  }
+  pet.bond = (pet.bond || 0) + 2;
+  user.stats.adventures = (user.stats.adventures || 0) + 1;
+  return out;
+}
+
+function legend(user, opts = {}) {
+  const rng = rngOf(opts);
+  const pet = requirePet(user);
+  assertNotSick(pet);
+  if ((pet.level || 1) < 3) throw new Error(`${pet.name} should be at least level 3 before facing a legend.`);
+  economy.spendEnergy(user, 20, opts);
+  spendPetEnergy(pet, 25, opts);
+  const legendSpecies = ['dragon', 'phoenix', 'elderdragon'][Math.floor(rng() * 3) % 3];
+  const legStats = petStats({ species: legendSpecies, level: (pet.level || 1) + 3 });
+  const mine = petStats(pet);
+  // Legends are sturdy: they hit with the attacker's pace but far more hp.
+  const { win, rounds } = simulate(mine, { maxHp: Math.round(legStats.maxHp * 1.6), atk: legStats.atk, def: legStats.def }, rng);
+  pet.battles = (pet.battles || 0) + 1;
+  let money = 0;
+  let gems = 0;
+  let xpGain = 15;
+  if (win) {
+    pet.wins = (pet.wins || 0) + 1;
+    xpGain = 80;
+    addPetXp(pet, xpGain);
+    money = 1500;
+    gems = 2;
+    economy.addMoney(user, money);
+    user.gems = (user.gems || 0) + gems;
+    recordDex(user, legendSpecies);
+    bumpPetQuest(user, 'win');
+    applyDelta(pet, { hunger: -20, thirst: -20, mood: 15 });
+    user.stats.legendWins = (user.stats.legendWins || 0) + 1;
+  } else {
+    addPetXp(pet, xpGain);
+    applyDelta(pet, { hunger: -25, thirst: -25, mood: -15 });
+  }
+  user.stats.legendAttempts = (user.stats.legendAttempts || 0) + 1;
+  return {
+    win, rounds, pet,
+    legendSpecies, legendLabel: SPECIES[legendSpecies].label, legendEmoji: SPECIES[legendSpecies].emoji,
+    xpGain, money, gems,
+  };
+}
+
+/* ---------------- rescue / release / dex ---------------- */
+function rescue(user, opts = {}) {
+  const rng = rngOf(opts);
+  if (!user.pets) user.pets = [];
+  if (user.pets.length >= MAX_PETS) throw new Error(`Your kennel is full (${MAX_PETS} max) — no room for a rescue.`);
+  economy.spendEnergy(user, 15, opts);
+  if (rng() >= 0.45) {
+    return { found: false, pet: null };
+  }
+  const species = RESCUE_POOL[Math.floor(rng() * RESCUE_POOL.length) % RESCUE_POOL.length];
+  const pet = makePet(species, `Stray ${SPECIES[species].label}`, opts, { hunger: 50 });
+  user.pets.push(pet);
+  if (user.activePet < 0) user.activePet = user.pets.length - 1;
+  recordDex(user, species);
+  user.stats.petsCaught = (user.stats.petsCaught || 0) + 1;
+  user.stats.rescues = (user.stats.rescues || 0) + 1;
+  return { found: true, pet };
+}
+
+function release(user, confirm) {
+  const pet = requirePet(user);
+  if (String(confirm || '').toLowerCase() !== 'confirm') {
+    throw new Error(`Releasing ${pet.name} is permanent! Confirm with: !petrelease confirm`);
+  }
+  const idx = user.pets.indexOf(pet);
+  removePetAt(user, idx);
+  const fee = RELEASE_BASE + (pet.level || 1) * 10;
+  economy.addMoney(user, fee);
+  user.stats.released = (user.stats.released || 0) + 1;
+  return { pet, fee };
+}
+
+function dexList(user) {
+  const dex = ensureDex(user);
+  return {
+    discovered: dex.length,
+    total: Object.keys(SPECIES).length,
+    caught: user.stats.petsCaught || 0,
+    species: Object.entries(SPECIES).map(([key, s]) => ({
+      key, label: s.label, emoji: s.emoji, tier: s.tier, price: s.price,
+      discovered: dex.includes(key),
+    })),
+  };
+}
+
+function petRank(allUsers) {
+  const rows = [];
+  for (const u of allUsers || []) {
+    const pet = activePet(u);
+    if (!pet) continue;
+    const score = (pet.level || 1) * 1000 + (pet.xp || 0) + (pet.bond || 0) * 10 + (pet.wins || 0) * 25;
+    rows.push({ pet, ownerName: u.name, score });
+  }
+  rows.sort((a, b) => b.score - a.score);
+  return rows.slice(0, 10).map((r, i) => ({
+    rank: i + 1,
+    petName: r.pet.name,
+    species: r.pet.species,
+    label: (SPECIES[r.pet.species] || {}).label || r.pet.species,
+    emoji: (SPECIES[r.pet.species] || {}).emoji || '🐾',
+    level: r.pet.level || 1,
+    wins: r.pet.wins || 0,
+    ownerName: r.ownerName,
+    score: r.score,
+  }));
+}
+
+/* ---------------- evolution / rebirth / fusion ---------------- */
+function evolve(user) {
+  const pet = requirePet(user);
+  const evo = EVOLUTIONS[pet.species];
+  if (!evo) throw new Error(`${pet.name} the ${(SPECIES[pet.species] || {}).label || pet.species} has no evolution.`);
+  if ((pet.level || 1) < evo.level) {
+    throw new Error(`${pet.name} must be level ${evo.level} to evolve into a ${SPECIES[evo.to].label} (now Lv.${pet.level}).`);
+  }
+  economy.spendMoney(user, evo.cost, `the evolution into ${SPECIES[evo.to].label}`);
+  const from = pet.species;
+  pet.species = evo.to;
+  applyDelta(pet, { mood: 10 });
+  recordDex(user, evo.to);
+  user.stats.evolutions = (user.stats.evolutions || 0) + 1;
+  return { pet, from, to: evo.to, cost: evo.cost };
+}
+
+function rebirth(user) {
+  const pet = requirePet(user);
+  if ((pet.level || 1) < 10) throw new Error(`${pet.name} must be level 10 to be reborn (now Lv.${pet.level}). Rebirth resets level/xp but keeps species & name, with permanent stat bonuses.`);
+  economy.spendMoney(user, 500, 'the rebirth ritual');
+  pet.level = 1;
+  pet.xp = 0;
+  pet.rebirths = (pet.rebirths || 0) + 1;
+  pet.bonusAtk = (pet.bonusAtk || 0) + 4;
+  pet.bonusHp = (pet.bonusHp || 0) + 15;
+  pet.hunger = 80; pet.thirst = 100; pet.mood = 70; pet.energy = 100;
+  pet.sick = false;
+  pet.energyUpdatedAt = Date.now();
+  user.stats.rebirths = (user.stats.rebirths || 0) + 1;
+  return { pet, rebirths: pet.rebirths };
+}
+
+function fusion(user, fodderIndex1, opts = {}) {
+  const pet = requirePet(user);
+  const idx = Math.floor(Number(fodderIndex1)) - 1;
+  if (!user.pets || idx < 0 || idx >= user.pets.length) {
+    throw new Error(`No pet #${fodderIndex1} to fuse — see !pets for numbering.`);
+  }
+  if (idx === user.activePet) throw new Error("That's your active pet — fuse a DIFFERENT pet into it (its number from !pets).");
+  const fodder = ensurePet(user.pets[idx]);
+  const xpGain = 50 + (fodder.level || 1) * 25;
+  pet.bonusAtk = (pet.bonusAtk || 0) + 1;
+  pet.bonusHp = (pet.bonusHp || 0) + 8;
+  pet.fusions = (pet.fusions || 0) + 1;
+  removePetAt(user, idx);
+  addPetXp(pet, xpGain);
+  pet.bond = (pet.bond || 0) + 3;
+  applyDelta(pet, { mood: 5 });
+  user.stats.fusions = (user.stats.fusions || 0) + 1;
+  return { pet, fodderName: fodder.name, xpGain };
+}
+
+/* ---------------- pet daily quest ---------------- */
+function hashStr(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i += 1) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+
+function ensurePetQuest(user, pet, opts = {}) {
+  const today = economy.dayString(nowOf(opts));
+  if (!pet.quest || pet.quest.date !== today) {
+    const idx = hashStr(`${today}|${user.id}`) % PET_QUEST_POOL.length;
+    const t = PET_QUEST_POOL[idx];
+    pet.quest = { date: today, id: t.id, label: t.label, metric: t.metric, target: t.target, rewardMoney: t.rewardMoney, progress: 0, claimed: false };
+  }
+  return pet.quest;
+}
+
+function bumpPetQuest(user, metric, amount = 1, opts = {}) {
+  const pet = activePet(user);
+  if (!pet) return null;
+  const q = ensurePetQuest(user, pet, opts);
+  if (q.metric === metric && !q.claimed) {
+    q.progress = Math.min(q.target, q.progress + Math.max(0, Math.floor(amount || 0)));
+  }
+  return q;
+}
+
+function petQuestStatus(user, opts = {}) {
+  const pet = requirePet(user);
+  const q = ensurePetQuest(user, pet, opts);
+  return { pet, quest: { ...q, done: q.progress >= q.target } };
+}
+
+function claimPetQuest(user, opts = {}) {
+  const pet = requirePet(user);
+  const q = ensurePetQuest(user, pet, opts);
+  if (q.claimed) throw new Error("Today's pet quest already claimed — new one tomorrow!");
+  if (q.progress < q.target) throw new Error(`Pet quest not complete: ${q.label} (${q.progress}/${q.target}).`);
+  q.claimed = true;
+  economy.addMoney(user, q.rewardMoney);
+  addPetXp(pet, 40);
+  user.stats.petQuests = (user.stats.petQuests || 0) + 1;
+  return { pet, quest: { id: q.id, label: q.label }, rewardMoney: q.rewardMoney, money: user.money };
 }
 
 module.exports = {
-  SPECIES, MAX_PETS, PET_FOOD_PRICE,
-  petStats, addPetXp, activePet, adopt, setActive, feed, train, battleWild,
+  SPECIES, EVOLUTIONS, MAX_PETS, PET_FOOD_PRICE, WATER_PRICE, HOTEL_PRICE, VET_PRICE,
+  RENAME_PRICE, BREED_FEE, TRAITS, TRICKS, PET_ITEMS, RESCUE_POOL, PET_QUEST_POOL,
+  makePet, ensurePet, ensureDex, recordDex,
+  petStats, addPetXp, activePet, adopt, setActive, rename,
+  feed, giveWater, play, train, battleWild, walk, trick, toy,
+  heal, hotel, careStatus,
+  buyPetItem, petInventory, equip,
+  giftPet, tradePets, breed, arena,
+  contest, huntWithPet, adventure, legend,
+  rescue, release, dexList, petRank,
+  evolve, rebirth, fusion,
+  ensurePetQuest, bumpPetQuest, petQuestStatus, claimPetQuest,
 };

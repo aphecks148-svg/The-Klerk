@@ -103,7 +103,7 @@ module.exports = [
     },
   },
   {
-    name: 'watercrop', aliases: ['water'], category: 'Farming', cooldown: 5,
+    name: 'watercrop', aliases: [], category: 'Farming', cooldown: 5,
     description: 'Water a crop to make it grow faster (weather dependent)', usage: 'watercrop <crop>',
     async execute(ctx) {
       if (!ctx.args[0]) throw new Error(`Usage: ${ctx.prefix}watercrop <crop>`);

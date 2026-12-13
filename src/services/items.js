@@ -18,6 +18,8 @@ const PRICES = {
   rock: 2, coal: 12, iron_ore: 20, copper_ore: 28, silver_ore: 65, gold_ore: 130, diamond: 650, emerald: 950,
   // misc / shop
   pet_food: 10, herb: 18, honey: 40, potion: 100,
+  // pet supplies (buy prices in pets.PET_ITEMS)
+  water: 2, ball: 30, bone: 40, medicine: 25, hat: 100, bowtie: 80, crown: 700, hoodie: 120,
 };
 
 const ITEM_NAMES = {
@@ -28,6 +30,8 @@ const ITEM_NAMES = {
   rock: 'Rock', coal: 'Coal', iron_ore: 'Iron Ore', copper_ore: 'Copper Ore', silver_ore: 'Silver Ore',
   gold_ore: 'Gold Ore', diamond: 'Diamond', emerald: 'Emerald',
   pet_food: 'Pet Food', herb: 'Herb', honey: 'Honey',
+  water: 'Water', ball: 'Toy Ball', bone: 'Toy Bone', medicine: 'Pet Medicine',
+  hat: 'Tiny Hat', bowtie: 'Bowtie', crown: 'Royal Crown', hoodie: 'Hoodie',
 };
 
 const LOOT = {
