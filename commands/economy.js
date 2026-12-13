@@ -63,7 +63,7 @@ module.exports = [
     },
   },
   {
-    name: 'pay', aliases: ['send'], category: 'Economy', cooldown: 3,
+    name: 'pay', aliases: ['send', 'transfer'], category: 'Economy', cooldown: 3,
     description: 'Give cash to a tagged/replied user', usage: 'pay @tag <amount>',
     async execute(ctx) {
       const targetID = ctx.targetID();
@@ -132,6 +132,179 @@ module.exports = [
       ctx.svc.economy.spendMoney(ctx.user, cost, `${ctx.svc.items.nameOf(item)} x${qty}`);
       ctx.svc.items.addItem(ctx.user, item, qty);
       await ctx.reply(`🛍️ Bought ${qty} x ${ctx.svc.items.nameOf(item)} for $${formatMoney(cost)}. Wallet: $${formatMoney(ctx.user.money)}`);
+    },
+  },
+  {
+    name: 'weekly', aliases: ['weekpay'], category: 'Economy', cooldown: 3,
+    description: 'Claim a bigger weekly reward (once per week)', usage: 'weekly',
+    async execute(ctx) {
+      const r = ctx.svc.economy.weekly(ctx.user);
+      await ctx.reply(`📅 Weekly claimed! +$${formatMoney(r.reward)}.\n💵 Wallet: $${formatMoney(r.money)}`);
+    },
+  },
+  {
+    name: 'monthly', aliases: ['monthpay'], category: 'Economy', cooldown: 3,
+    description: 'Claim a large monthly reward (once per month)', usage: 'monthly',
+    async execute(ctx) {
+      const r = ctx.svc.economy.monthly(ctx.user);
+      await ctx.reply(`🗓️ Monthly claimed! +$${formatMoney(r.reward)}.\n💵 Wallet: $${formatMoney(r.money)}`);
+    },
+  },
+  {
+    name: 'beg', aliases: ['panhandle'], category: 'Economy', cooldown: 3,
+    description: 'Beg for spare change (costs energy, 50% success)', usage: 'beg',
+    async execute(ctx) {
+      const r = ctx.svc.economy.beg(ctx.user);
+      if (r.success) {
+        await ctx.reply(`🙏 Someone took pity and gave you $${formatMoney(r.amount)}. 💵 Wallet: $${formatMoney(r.money)}`);
+      } else {
+        await ctx.reply(`🙁 Nobody gave you anything today. Try again later. ⚡ Energy spent.`);
+      }
+    },
+  },
+  {
+    name: 'networth', aliases: ['worth', 'total'], category: 'Economy', cooldown: 3,
+    description: 'Your total net worth (cash, bank, inventory, pets, car, weapon)', usage: 'networth',
+    async execute(ctx) {
+      const u = ctx.user;
+      const money = u.money || 0;
+      const bank = u.bank || 0;
+      const PRICES = ctx.svc.items.PRICES || {};
+      let inventoryValue = 0;
+      for (const [itemKey, qty] of Object.entries(u.inventory || {})) {
+        if (PRICES[itemKey]) inventoryValue += PRICES[itemKey] * qty;
+      }
+      const petValue = (u.pets || []).reduce((sum, p) => sum + 50 * (p.level || 1), 0);
+      const carValue = u.car ? 5000 : 0;
+      const weaponValue = u.weapon ? 2000 : 0;
+      const total = money + bank + inventoryValue + petValue + carValue + weaponValue;
+      await ctx.reply(
+        `💰 Net Worth: $${formatMoney(total)}\n` +
+        `💵 Cash $${formatMoney(money)} • 🏦 Bank $${formatMoney(bank)}\n` +
+        `🎒 Inventory $${formatMoney(inventoryValue)} • 🐾 Pets $${formatMoney(petValue)}\n` +
+        `🚗 Car $${formatMoney(carValue)} • 🔫 Weapon $${formatMoney(weaponValue)}`
+      );
+    },
+  },
+  {
+    name: 'jobs', aliases: ['joblist'], category: 'Economy', cooldown: 3,
+    description: 'List available street jobs and pay ranges', usage: 'jobs',
+    async execute(ctx) {
+      const lines = ctx.svc.economy.JOBS.map((j) => `${j.name} — $${formatMoney(j.min)}–$${formatMoney(j.max)}`);
+      await ctx.reply(`💼 Available jobs:\n${lines.join('\n')}\nWork one with ${ctx.prefix}work.`);
+    },
+  },
+  {
+    name: 'interest', aliases: ['bankinterest'], category: 'Economy', cooldown: 3,
+    description: 'Bank interest rate and what you would earn on !daily', usage: 'interest',
+    async execute(ctx) {
+      const rate = ctx.config.tuning.bankInterestRate;
+      const interest = Math.floor((ctx.user.bank || 0) * rate);
+      await ctx.reply(
+        `📈 Bank interest: ${(rate * 100).toFixed(2)}% per !daily claim\n` +
+        `🏦 Your bank: $${formatMoney(ctx.user.bank)} → interest: $${formatMoney(interest)}`
+      );
+    },
+  },
+  {
+    name: 'jackpot', aliases: ['jack'], category: 'Economy', cooldown: 5,
+    description: 'Buy a $100 jackpot ticket — 5% chance to win $5,000', usage: 'jackpot',
+    async execute(ctx) {
+      const r = ctx.svc.economy.jackpot(ctx.user);
+      if (r.win) {
+        await ctx.reply(`🎰 JACKPOT! You won $${formatMoney(r.payout)}! 💵 Wallet: $${formatMoney(r.money)}`);
+      } else {
+        await ctx.reply(`🎰 No jackpot this time — lost $${formatMoney(r.cost)}. 💵 Wallet: $${formatMoney(r.money)}`);
+      }
+    },
+  },
+  {
+    name: 'treasure', aliases: ['dig'], category: 'Economy', cooldown: 5,
+    description: 'Dig for treasure — energy cost, random loot', usage: 'treasure',
+    async execute(ctx) {
+      const rng = Math.random;
+      const cost = 25;
+      ctx.svc.economy.spendEnergy(ctx.user, cost, { now: Date.now() });
+      const roll = rng();
+      let result;
+      if (roll < 0.10) {
+        const amount = 500;
+        ctx.svc.economy.addMoney(ctx.user, amount);
+        result = `💎 You found a treasure chest! +$${formatMoney(amount)}`;
+      } else if (roll < 0.30) {
+        const amount = 100;
+        ctx.svc.economy.addMoney(ctx.user, amount);
+        result = `🪙 You found some coins: +$${formatMoney(amount)}`;
+      } else if (roll < 0.60) {
+        result = `🪨 Just a rock. Nothing valuable.`;
+      } else {
+        result = `🕳️ The hole was empty.`;
+      }
+      ctx.svc.economy.addXP(ctx.user, 5);
+      await ctx.reply(`${result}\n⚡ Energy: ${Math.floor(ctx.user.energy || 0)}/100 • 💵 Wallet: $${formatMoney(ctx.user.money)}`);
+    },
+  },
+  {
+    name: 'lottery', aliases: ['lotto'], category: 'Economy', cooldown: 5,
+    description: 'Buy a $50 lottery ticket — random multiplier payout', usage: 'lottery',
+    async execute(ctx) {
+      const rng = Math.random;
+      const cost = 50;
+      ctx.svc.economy.spendMoney(ctx.user, cost, 'lottery ticket');
+      const roll = rng();
+      let payout = 0;
+      let text;
+      if (roll < 0.001) { payout = cost * 500; text = `🎉 MEGA WIN! $${formatMoney(payout)}!`; }
+      else if (roll < 0.01) { payout = cost * 50; text = `🎰 Big win! $${formatMoney(payout)}!`; }
+      else if (roll < 0.05) { payout = cost * 5; text = `✨ You won $${formatMoney(payout)}!`; }
+      else if (roll < 0.15) { payout = cost * 2; text = `💰 You won $${formatMoney(payout)}!`; }
+      else { text = `😞 No win this time. Lost $${formatMoney(cost)}.`; }
+      if (payout > 0) ctx.svc.economy.addMoney(ctx.user, payout);
+      await ctx.reply(`${text}\n💵 Wallet: $${formatMoney(ctx.user.money)}`);
+    },
+  },
+  {
+    name: 'scratch', aliases: ['scratchcard'], category: 'Economy', cooldown: 3,
+    description: 'Scratch card — $20, instant win or lose', usage: 'scratch',
+    async execute(ctx) {
+      const rng = Math.random;
+      const cost = 20;
+      ctx.svc.economy.spendMoney(ctx.user, cost, 'scratch card');
+      const roll = rng();
+      let payout = 0;
+      let text;
+      if (roll < 0.02) { payout = cost * 100; text = `💎 JACKPOT SCRATCH! $${formatMoney(payout)}!`; }
+      else if (roll < 0.10) { payout = cost * 10; text = `🎉 Scratch win! $${formatMoney(payout)}!`; }
+      else if (roll < 0.25) { payout = cost * 3; text = `✨ You scratched $${formatMoney(payout)}!`; }
+      else if (roll < 0.45) { payout = cost; text = `💰 You broke even: $${formatMoney(payout)} back.`; }
+      else { text = `😞 Scratch card lost. -$${formatMoney(cost)}.`; }
+      if (payout > 0) ctx.svc.economy.addMoney(ctx.user, payout);
+      await ctx.reply(`${text}\n💵 Wallet: $${formatMoney(ctx.user.money)}`);
+    },
+  },
+  {
+    name: 'loan', aliases: ['borrow'], category: 'Economy', cooldown: 3,
+    description: 'Take out a loan (max $10,000, 7 days to repay)', usage: 'loan <amount>',
+    async execute(ctx) {
+      if (!ctx.args[0]) throw new Error(`Usage: ${ctx.prefix}loan <amount> — max $10,000`);
+      const amt = ctx.svc.economy.assertPositiveInt(ctx.args[0], 'Loan amount');
+      const r = ctx.svc.economy.loan(ctx.user, amt);
+      const due = new Date(ctx.user.debtUntil).toLocaleString('en-US');
+      await ctx.reply(`🏦 Loan approved: +$${formatMoney(r.amount)} cash.\n📋 Debt: $${formatMoney(r.debt)} — due by ${due}.\nPay back with ${ctx.prefix}loanpay <amount>.`);
+    },
+  },
+  {
+    name: 'loanpay', aliases: ['repay'], category: 'Economy', cooldown: 3,
+    description: 'Pay back part or all of your loan', usage: 'loanpay <amount>',
+    async execute(ctx) {
+      if (!ctx.args[0]) throw new Error(`Usage: ${ctx.prefix}loanpay <amount>`);
+      const amt = ctx.svc.economy.assertPositiveInt(ctx.args[0], 'Repayment amount');
+      const r = ctx.svc.economy.loanpay(ctx.user, amt);
+      if (r.remaining <= 0) {
+        await ctx.reply(`✅ Loan paid off in full! You paid $${formatMoney(r.paid)}. 💵 Wallet: $${formatMoney(r.money)}`);
+      } else {
+        await ctx.reply(`💸 Paid $${formatMoney(r.paid)} toward your loan. Remaining debt: $${formatMoney(r.remaining)}.\n💵 Wallet: $${formatMoney(r.money)}`);
+      }
     },
   },
 ];

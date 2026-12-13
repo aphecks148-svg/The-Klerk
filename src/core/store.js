@@ -30,6 +30,10 @@ function defaultUser(id, name = 'User', defaults = DEFAULTS, now = Date.now()) {
     energyUpdatedAt: now,
     lastDailyDate: '',
     dailyStreak: 0,
+    lastWeekly: '',
+    lastMonthly: '',
+    debt: 0,          // outstanding loan
+    debtUntil: 0,     // when the loan is due
     inventory: {}, // itemKey -> qty
     pets: [],
     activePet: -1,

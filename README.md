@@ -16,7 +16,7 @@ system feeds the same wallet, inventory, XP and energy:
 - 📜 **Daily quests** — 3 seeded missions a day that track real gameplay, claim rewards, plus an all-done bonus chest
 - 🔧 **Tool upgrades** — rod/bow/pickaxe/hoe (4 tiers each): bonus-loot chance, the main cash sink balancing daily/work/crime income
 
-76 commands across 12 domains. Full design rationale: [ARCHITECTURE.md](ARCHITECTURE.md).
+88 commands across 12 domains. Full design rationale: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Quick start (local)
 
@@ -60,7 +60,7 @@ In Messenger, prefix commands with `!` (default): `!daily`, `!adopt fox`,
 | Domain | Commands |
 |---|---|
 | System | `ping`, `help [category]`, `uptime`, `id`, `profile` |
-| Economy | `balance`, `daily`, `work`, `deposit`, `withdraw`, `pay`, `top`, `sell`, `sellall`, `inventory`, `buy`, `tools`, `upgrade` |
+| Economy | `balance`, `bank`, `beg`, `buy`, `daily`, `deposit`, `interest`, `inventory`, `jackpot`, `jobs`, `loan`, `loanpay`, `lottery`, `monthly`, `networth`, `pay`, `scratch`, `sell`, `sellall`, `tools`, `top`, `treasure`, `upgrade`, `weekly`, `withdraw`, `work` |
 | Pets | `pets`, `adopt`, `pet`, `feed`, `train`, `petbattle`, `petset` |
 | GTA | `job`, `crime`, `heist`, `race`, `bribe`, `buycar`, `buyweapon`, `garage` |
 | Games | `slots`, `dice`, `coinflip`, `rps` |

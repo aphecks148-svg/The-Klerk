@@ -1,4 +1,5 @@
 'use strict';
+
 /**
  * The shared core every system plugs into: wallet, bank, gems, XP/levels,
  * energy, HP. Farming sells crops into it, GTA jobs pay into it, pets and
@@ -134,6 +135,14 @@ function spendEnergy(user, amount, opts = {}) {
 
 /* ---------------- daily + work ---------------- */
 function dayString(ms) { return new Date(ms).toISOString().slice(0, 10); }
+function weekString(ms) {
+  const d = new Date(ms);
+  const startOfWeek = new Date(d);
+  startOfWeek.setDate(d.getDate() - d.getDay());
+  startOfWeek.setHours(0, 0, 0, 0);
+  return startOfWeek.toISOString().slice(0, 10);
+}
+function monthString(ms) { return new Date(ms).toISOString().slice(0, 7); } // "2026-12"
 
 function daily(user, opts = {}) {
   const t = tuning(opts);
@@ -153,6 +162,89 @@ function daily(user, opts = {}) {
   return { reward, interest, streak: user.dailyStreak, money: user.money, bank: user.bank };
 }
 
+function weekly(user, opts = {}) {
+  const now = nowOf(opts);
+  const thisWeek = weekString(now);
+  if (user.lastWeekly === thisWeek) {
+    throw new Error("You already claimed this week's weekly reward — come back next week!");
+  }
+  const streak = user.lastWeekly ? 1 : 1;
+  const base = 5000;
+  const reward = base;
+  user.lastWeekly = thisWeek;
+  user.money = (user.money || 0) + reward;
+  addXP(user, 25);
+  return { reward, streak, money: user.money };
+}
+
+function monthly(user, opts = {}) {
+  const now = nowOf(opts);
+  const thisMonth = monthString(now);
+  if (user.lastMonthly === thisMonth) {
+    throw new Error("You already claimed this month's monthly reward — come back next month!");
+  }
+  const reward = 20000;
+  user.lastMonthly = thisMonth;
+  user.money = (user.money || 0) + reward;
+  addXP(user, 100);
+  return { reward, money: user.money };
+}
+
+function beg(user, opts = {}) {
+  const rng = rngOf(opts);
+  spendEnergy(user, 2, opts);
+  const lucky = rng() < 0.5;
+  if (!lucky) {
+    addXP(user, 2);
+    return { success: false, money: (user.money || 0), xpGained: 2 };
+  }
+  const amount = randInt(rng, 5, 50);
+  addMoney(user, amount);
+  addXP(user, 2);
+  return { success: true, amount, money: user.money, xpGained: 2 };
+}
+
+function jackpot(user, opts = {}) {
+  const rng = rngOf(opts);
+  const cost = 100;
+  spendMoney(user, cost, 'jackpot ticket');
+  const win = rng() < 0.05;
+  if (win) {
+    const payout = cost * 50;
+    addMoney(user, payout);
+    return { win: true, payout, money: user.money };
+  }
+  addXP(user, 1);
+  return { win: false, cost, money: user.money };
+}
+
+function loan(user, amount, opts = {}) {
+  const n = assertPositiveInt(amount);
+  if ((user.debt || 0) > 0) {
+    throw new Error(`You already have a debt of $${(user.debt || 0).toLocaleString('en-US')}. Pay it back first with !loanpay.`);
+  }
+  if (n > 10000) throw new Error('Maximum loan is $10,000.');
+  user.debt = n;
+  user.debtUntil = nowOf(opts) + 7 * 86400000; // 7 days to repay
+  addMoney(user, n);
+  return { amount: n, debt: user.debt, money: user.money };
+}
+
+function loanpay(user, amount, opts = {}) {
+  const n = assertPositiveInt(amount);
+  if ((user.debt || 0) <= 0) {
+    throw new Error("You don't have any debt to pay.");
+  }
+  const payable = Math.min(n, user.debt || 0);
+  spendMoney(user, payable, 'loan repayment');
+  user.debt -= payable;
+  if (user.debt <= 0) {
+    user.debt = 0;
+    user.debtUntil = 0;
+  }
+  return { paid: payable, remaining: user.debt, money: user.money };
+}
+
 function work(user, opts = {}) {
   const rng = rngOf(opts);
   spendEnergy(user, 8, opts);
@@ -168,5 +260,6 @@ module.exports = {
   DEFAULT_TUNING, JOBS, randInt,
   xpThreshold, levelFromXp, maxHp, ensureHp, addXP, skillLevel, addSkillXp,
   addMoney, spendMoney, transfer, deposit, withdraw,
-  regen, spendEnergy, daily, work, assertPositiveInt, dayString,
+  regen, spendEnergy, daily, weekly, monthly, beg, jackpot, loan, loanpay,
+  work, assertPositiveInt, dayString,
 };
