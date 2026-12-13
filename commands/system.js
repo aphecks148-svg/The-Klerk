@@ -50,14 +50,14 @@ module.exports = [
       const lines = [`${ctx.config.botName || 'The Klerk'} — ${list.length} commands (prefix ${ctx.prefix})`];
       for (const [cat, cmds] of [...byCat.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
         if (wanted && cat.toLowerCase() !== wanted) continue;
-        lines.push('', `📂 ${cat} (${cmds.length})`);
+        lines.push('', `📂 ${cat} (${cmds.length}):`);
         for (const c of cmds) {
-          lines.push(`  ${ctx.prefix}${c.name}${c.usage ? ` — ${c.usage}` : ''}${c.description ? ` › ${c.description}` : ''}`);
+          lines.push(`  ${ctx.prefix}${c.name}${c.usage ? ` <${c.usage}>` : ''}`);
         }
       }
       if (wanted && !lines.length) lines.push(`No category "${ctx.args[0]}". Try: ${[...byCat.keys()].join(', ')}`);
       lines.push('', `Tip: ${ctx.prefix}help <category> e.g. ${ctx.prefix}help economy`);
-      await ctx.reply(lines.join('\n').slice(0, 6000));
+      await ctx.reply(lines.join('\n').slice(0, 8000));
     },
   },
   {
