@@ -41,7 +41,9 @@ function defaultUser(id, name = 'User', defaults = DEFAULTS, now = Date.now()) {
     skills: { hunt: 0, fish: 0, mine: 0, farm: 0, gta: 0, rpg: 0 }, // skill xp
     stats: {},
     partner: null, // {id, name, since}
-    bestie: null,
+    bestie: null,  // {id, name, since}
+    crush: null,   // {id, name, since} — a secret crush
+    nickname: null, // a chosen display name
     tools: { rod: 'basic', pickaxe: 'basic', bow: 'basic', hoe: 'basic' },
     quests: null, // {date, active:[...], bonusClaimed} — built lazily by quests service
     jailUntil: 0,

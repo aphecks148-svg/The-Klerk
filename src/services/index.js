@@ -109,6 +109,9 @@ function createServices({ config = {}, rng = Math.random, nowFn = Date.now } = {
       marry: (u, target) => social.marry(u, target, nowFn()),
       divorce: social.divorce,
       setBestie: (u, target) => social.setBestie(u, target, nowFn()),
+      setCrush: (u, target) => social.setCrush(u, target, nowFn()),
+      removeBestie: social.removeBestie,
+      compatibility: social.compatibility,
     },
     tools: {
       toolOf: tools.toolOf, toolBonus: tools.toolBonus, toolList: tools.toolList,

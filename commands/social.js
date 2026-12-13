@@ -67,4 +67,223 @@ module.exports = [
       await ctx.reply(lines.join('\n'));
     },
   },
+  {
+    name: 'ship', aliases: ['shiprank', 'compatibility'], category: 'Social', cooldown: 3,
+    description: 'Check compatibility with someone', usage: 'ship @tag',
+    async execute(ctx) {
+      const targetID = ctx.targetID();
+      if (!targetID) throw new Error(`Tag someone to check compatibility: ${ctx.prefix}ship @tag`);
+      const target = ctx.store.getUser(targetID, ctx.targetName('them'));
+      const c = ctx.svc.social.compatibility(ctx.user, target);
+      const bar = '█'.repeat(Math.round(c.score / 10)) + '░'.repeat(10 - Math.round(c.score / 10));
+      await ctx.reply(`💘 ${ctx.user.name} ❤️ ${target.name}\n${bar} ${c.score}% — ${c.label}`);
+    },
+  },
+  {
+    name: 'crush', aliases: ['secretcrush'], category: 'Social', cooldown: 3,
+    description: 'Set a secret crush on someone', usage: 'crush @tag',
+    async execute(ctx) {
+      const targetID = ctx.targetID();
+      if (!targetID) throw new Error(`Tag your crush: ${ctx.prefix}crush @tag`);
+      const target = ctx.store.getUser(targetID, ctx.targetName('them'));
+      ctx.svc.social.setCrush(ctx.user, target);
+      await ctx.reply(`💘 You now have a crush on ${target.name}. (It's a secret — only you can see it.)`);
+    },
+  },
+  {
+    name: 'unfriend', aliases: ['removebestie'], category: 'Social', cooldown: 3,
+    description: 'Remove your bestie', usage: 'unfriend',
+    async execute(ctx) {
+      const ex = ctx.svc.social.removeBestie(ctx.user);
+      await ctx.reply(`💔 You and ${ex.name} are no longer besties.`);
+    },
+  },
+  {
+    name: 'friends', aliases: ['social'], category: 'Social', cooldown: 3,
+    description: 'Show your partner, bestie and crush', usage: 'friends',
+    async execute(ctx) {
+      const u = ctx.user;
+      const lines = ['👯 Your social circle:'];
+      lines.push(u.partner ? `💍 Partner: ${u.partner.name}` : '💔 No partner — !marry @tag');
+      lines.push(u.bestie ? `👯 Bestie: ${u.bestie.name}` : '👯 No bestie — !bestie @tag');
+      lines.push(u.crush ? `💘 Crush: ${u.crush.name}` : '💘 No crush — !crush @tag');
+      lines.push(u.nickname ? `🏷️ Nickname: ${u.nickname}` : '🏷️ No nickname — !nickname <name>');
+      await ctx.reply(lines.join('\n'));
+    },
+  },
+  {
+    name: 'confess', aliases: ['confessionbox'], category: 'Social', cooldown: 5,
+    description: 'Send an anonymous confession', usage: 'confess <message>',
+    async execute(ctx) {
+      if (!ctx.rawArgs) throw new Error(`Usage: ${ctx.prefix}confess <your message>`);
+      await ctx.reply(`📬 Anonymous confession: "${ctx.rawArgs}"`);
+    },
+  },
+  {
+    name: 'truth', aliases: ['truthordare'], category: 'Social', cooldown: 3,
+    description: 'Get a random truth question', usage: 'truth',
+    async execute(ctx) {
+      const truths = [
+        'What is your biggest fear?',
+        'Have you ever lied to get out of trouble?',
+        'What is your most embarrassing moment?',
+        'Who was your first crush?',
+        'What is a secret you have never told anyone?',
+      ];
+      await ctx.reply(`🤐 Truth: ${truths[Math.floor(Math.random() * truths.length)]}`);
+    },
+  },
+  {
+    name: 'dare', category: 'Social', cooldown: 3,
+    description: 'Get a random dare challenge', usage: 'dare',
+    async execute(ctx) {
+      const dares = [
+        'Send a voice message singing the chorus of your favorite song.',
+        'Change your profile picture to something silly for 1 hour.',
+        'Tell someone in this chat why you appreciate them.',
+        'Do your best impression of a famous person.',
+        'Send a meme that describes your current mood.',
+      ];
+      await ctx.reply(`😈 Dare: ${dares[Math.floor(Math.random() * dares.length)]}`);
+    },
+  },
+  {
+    name: 'rate', aliases: ['rating'], category: 'Social', cooldown: 3,
+    description: 'Rate someone 1-10', usage: 'rate @tag',
+    async execute(ctx) {
+      const targetID = ctx.targetID();
+      if (!targetID) throw new Error(`Tag someone to rate: ${ctx.prefix}rate @tag`);
+      const target = ctx.store.getUser(targetID, ctx.targetName('them'));
+      const score = Math.floor(Math.random() * 11);
+      const stars = '★'.repeat(score) + '☆'.repeat(10 - score);
+      await ctx.reply(`⭐ ${ctx.user.name} rates ${target.name}: ${score}/10 ${stars}`);
+    },
+  },
+  {
+    name: 'bestfriend', aliases: ['bestfriends', 'bf'], category: 'Social', cooldown: 3,
+    description: 'Set your bestie', usage: 'bestfriend @tag',
+    async execute(ctx) {
+      const targetID = ctx.targetID();
+      if (!targetID) throw new Error(`Tag your bestie: ${ctx.prefix}bestfriend @tag`);
+      const target = ctx.store.getUser(targetID, ctx.targetName('them'));
+      const b = ctx.svc.social.setBestie(ctx.user, target);
+      await ctx.reply(`👯 ${b.name} is now ${ctx.user.name}'s bestie!`);
+    },
+  },
+  {
+    name: 'relationshipstatus', aliases: ['status'], category: 'Social', cooldown: 3,
+    description: 'Show your relationship status', usage: 'relationshipstatus',
+    async execute(ctx) {
+      const u = ctx.user;
+      if (u.partner) {
+        const since = new Date(u.partner.since).toLocaleDateString('en-US');
+        await ctx.reply(`💍 In a relationship with ${u.partner.name} since ${since}.`);
+      } else {
+        await ctx.reply('💔 Single — !marry @tag to change that.');
+      }
+    },
+  },
+  {
+    name: 'wedding', aliases: ['wed'], category: 'Social', cooldown: 5,
+    description: 'Marry a tagged/replied user', usage: 'wedding @tag',
+    async execute(ctx) {
+      const targetID = ctx.targetID();
+      if (!targetID) throw new Error(`Tag who you want to marry: ${ctx.prefix}wedding @tag`);
+      const p = ctx.svc.social.marry(ctx.user, { id: targetID, name: ctx.targetName('them') });
+      await ctx.reply(`💍 ${ctx.user.name} and ${p.name} are now married! Congratulations! 🎉`);
+    },
+  },
+  {
+    name: 'breakup', aliases: ['split'], category: 'Social', cooldown: 5,
+    description: 'Divorce your partner', usage: 'breakup',
+    async execute(ctx) {
+      const ex = ctx.svc.social.divorce(ctx.user);
+      await ctx.reply(`💔 ${ctx.user.name} and ${ex.name} are no longer together.`);
+    },
+  },
+  {
+    name: 'anniversary', aliases: ['anniv'], category: 'Social', cooldown: 3,
+    description: 'Show how long you have been with your partner', usage: 'anniversary',
+    async execute(ctx) {
+      const u = ctx.user;
+      if (!u.partner) { await ctx.reply('💔 You have no partner — !marry @tag.'); return; }
+      const since = new Date(u.partner.since);
+      const days = Math.floor((Date.now() - since) / 86400000);
+      await ctx.reply(`💍 You and ${u.partner.name} have been together for ${days} day${days === 1 ? '' : 's'} (since ${since.toLocaleDateString('en-US')}).`);
+    },
+  },
+  {
+    name: 'forgive', aliases: ['pardon'], category: 'Social', cooldown: 5,
+    description: 'Forgive (unban) someone in this chat', usage: 'forgive @tag|<id>',
+    async execute(ctx) {
+      const targetID = ctx.targetID();
+      if (!targetID) throw new Error(`Usage: ${ctx.prefix}forgive @tag`);
+      if (ctx.group.banned) delete ctx.group.banned[String(targetID)];
+      await ctx.reply('✅ Forgiven — they can use commands again in this chat.');
+    },
+  },
+  {
+    name: 'loveletter', aliases: ['ll'], category: 'Social', cooldown: 5,
+    description: 'Send a love letter to someone', usage: 'loveletter @tag',
+    async execute(ctx) {
+      const targetID = ctx.targetID();
+      if (!targetID) throw new Error(`Tag who to send a love letter to: ${ctx.prefix}loveletter @tag`);
+      const target = ctx.store.getUser(targetID, ctx.targetName('them'));
+      const lines = [
+        `💌 A love letter from ${ctx.user.name} to ${target.name}:`,
+        '',
+        'My dearest,',
+        'Every moment with you feels like a jackpot. 💰',
+        'You are my daily reward, my weekly bonus, and my monthly surprise all in one. 🎁',
+        '',
+        'Forever yours,',
+        ctx.user.name,
+      ];
+      await ctx.reply(lines.join('\n'));
+    },
+  },
+  {
+    name: 'friendshiptest', aliases: ['friendtest'], category: 'Social', cooldown: 3,
+    description: 'Test your friendship with someone', usage: 'friendshiptest @tag',
+    async execute(ctx) {
+      const targetID = ctx.targetID();
+      if (!targetID) throw new Error(`Tag someone to test friendship: ${ctx.prefix}friendshiptest @tag`);
+      const target = ctx.store.getUser(targetID, ctx.targetName('them'));
+      const u = ctx.user;
+      let score = 0;
+      if (u.bestie && u.bestie.id === targetID) score += 40;
+      if (u.crush && u.crush.id === targetID) score += 20;
+      if (u.partner && u.partner.id === targetID) score += 30;
+      score += Math.floor(Math.random() * 11);
+      score = Math.min(100, score);
+      await ctx.reply(`👯 Friendship test: ${ctx.user.name} ↔ ${target.name}\n${score}/100 — ${score >= 80 ? 'Best friends forever!' : score >= 50 ? 'Solid friends.' : 'Acquaintances.'}`);
+    },
+  },
+  {
+    name: 'nickname', aliases: ['nick', 'setnick'], category: 'Social', cooldown: 3,
+    description: 'Set your nickname', usage: 'nickname <name>',
+    async execute(ctx) {
+      if (!ctx.rawArgs) throw new Error(`Usage: ${ctx.prefix}nickname <your nickname>`);
+      const name = String(ctx.rawArgs).trim().slice(0, 30);
+      ctx.user.nickname = name;
+      await ctx.reply(`🏷️ Your nickname is now "${name}".`);
+    },
+  },
+  {
+    name: 'socialrank', aliases: ['socialleaderboard'], category: 'Social', cooldown: 5,
+    description: 'Social leaderboard — most married, most crimes, etc.', usage: 'socialrank',
+    async execute(ctx) {
+      const users = ctx.store.allUsers();
+      const married = users.filter((u) => u.partner).length;
+      const besties = users.filter((u) => u.bestie).length;
+      const crushes = users.filter((u) => u.crush).length;
+      await ctx.reply(
+        `🏆 Social Leaderboard:\n` +
+        `💍 Married: ${married} couples\n` +
+        `👯 Besties: ${besties} set\n` +
+        `💘 Crushes: ${crushes} active\n` +
+        `👥 Total players: ${users.length}`
+      );
+    },
+  },
 ];

@@ -12,6 +12,13 @@ const INTERACTIONS = {
   slap: ['slaps {to} across the face 👋', 'slaps {to} — ow! 😖'],
   pat: ['pats {to} on the head 🥺', 'gently pats {to} 🫡'],
   poke: ['pokes {to} 👉', 'pokes {to} repeatedly until noticed 😆'],
+  cuddle: ['cuddles up with {to} 🥰', 'pulls {to} into a cozy cuddle 💞'],
+  highfive: ['high-fives {to} ✋', 'slaps palms with {to} 🙌'],
+  dance: ['dances with {to} 💃', 'starts a dance-off with {to} 🕺'],
+  flirt: ['flirts with {to} 😏', 'sends {to} a cheeky wink 😉'],
+  compliment: ['tells {to} they look amazing today ✨', 'compliments {to}\'s style 👌'],
+  roast: ['roasts {to} mercilessly 🔥', 'drops a savage one-liner on {to} 💀'],
+  duet: ['sings a duet with {to} 🎤', 'harmonizes with {to} 🎵'],
 };
 
 function interact(kind, fromName, toName, rng = Math.random) {
@@ -48,4 +55,36 @@ function setBestie(user, target, now = Date.now()) {
   return user.bestie;
 }
 
-module.exports = { INTERACTIONS, interact, gift, marry, divorce, setBestie };
+function setCrush(user, target, now = Date.now()) {
+  if (!target || !target.id) throw new Error('Tag who you have a crush on (or reply to their message).');
+  if (String(target.id) === String(user.id)) throw new Error("You can't crush on yourself.");
+  user.crush = { id: String(target.id), name: target.name || 'them', since: now };
+  return user.crush;
+}
+
+function removeBestie(user) {
+  if (!user.bestie) throw new Error("You don't have a bestie set.");
+  const ex = user.bestie;
+  user.bestie = null;
+  return ex;
+}
+
+function compatibility(user, target) {
+  if (!target || !target.id) throw new Error('Tag someone to check compatibility with.');
+  if (String(target.id) === String(user.id)) return { score: 100, label: 'You are 100% compatible with yourself.' };
+  let score = 50;
+  if (user.partner && user.partner.id === target.id) score += 30;
+  if (user.bestie && user.bestie.id === target.id) score += 20;
+  if (user.crush && user.crush.id === target.id) score += 15;
+  score = Math.min(100, score);
+  let label;
+  if (score >= 90) label = 'Soulmates 💍';
+  else if (score >= 75) label = 'Perfect match 💞';
+  else if (score >= 60) label = 'Great chemistry ✨';
+  else if (score >= 40) label = 'Getting along 🙂';
+  else if (score >= 25) label = 'Just friends 👫';
+  else label = 'Opposites attract ⚡';
+  return { score, label };
+}
+
+module.exports = { INTERACTIONS, interact, gift, marry, divorce, setBestie, setCrush, removeBestie, compatibility };
