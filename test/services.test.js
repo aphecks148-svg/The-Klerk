@@ -1,0 +1,200 @@
+'use strict';
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { createServices } = require('../src/services');
+const { defaultUser } = require('../src/core/store');
+const ai = require('../src/services/ai');
+
+const T0 = Date.UTC(2026, 0, 1, 12, 0, 0);
+
+function makeSvc(rng = () => 0.5, startNow = T0) {
+  let now = startNow;
+  const svc = createServices({ config: {}, rng, nowFn: () => now });
+  return { svc, setNow: (v) => { now = v; }, getNow: () => now };
+}
+
+test('money can never go negative and transfers conserve cash', () => {
+  const { svc } = makeSvc();
+  const a = defaultUser('a', 'A');
+  const b = defaultUser('b', 'B');
+  assert.throws(() => svc.economy.spendMoney(a, 999999), /Not enough cash/);
+  assert.equal(a.money, 500);
+  svc.economy.transfer(a, b, 200);
+  assert.equal(a.money + b.money, 1000);
+  assert.throws(() => svc.economy.transfer(a, a, 10), /can't pay yourself/);
+  svc.economy.deposit(a, 100);
+  assert.equal(a.bank, 100);
+  svc.economy.withdraw(a, 100);
+  assert.equal(a.bank, 0);
+});
+
+test('daily pays once per day, streaks stack, bank earns interest', () => {
+  const { svc, setNow } = makeSvc();
+  const u = defaultUser('u', 'U');
+  u.bank = 10000;
+  const first = svc.economy.daily(u);
+  assert.equal(first.reward, 1000);
+  assert.equal(first.interest, 200);
+  assert.equal(first.streak, 1);
+  assert.throws(() => svc.economy.daily(u), /already claimed/);
+  setNow(T0 + 86400000);
+  const second = svc.economy.daily(u);
+  assert.equal(second.streak, 2);
+  assert.equal(second.reward, 1100);
+});
+
+test('xp levels use rising thresholds', () => {
+  const { svc } = makeSvc();
+  const u = defaultUser('u', 'U');
+  svc.economy.addXP(u, 99);
+  assert.equal(u.level, 1);
+  svc.economy.addXP(u, 1);
+  assert.equal(u.level, 2);
+  svc.economy.addXP(u, 300);
+  assert.equal(u.level, 3);
+});
+
+test('farming: seeds cost cash, harvest only when ready, yields land in inventory', () => {
+  const { svc, setNow } = makeSvc();
+  const u = defaultUser('u', 'U');
+  svc.farming.plant(u, 'carrot');
+  assert.equal(u.money, 490);
+  assert.throws(() => svc.farming.harvest(u), /Nothing ready/);
+  setNow(T0 + 61000);
+  const r = svc.farming.harvest(u);
+  assert.deepEqual(r.harvested, [{ crop: 'carrot', label: 'Carrot', qty: 2 }]);
+  assert.equal(svc.items.countItem(u, 'carrot'), 2);
+});
+
+test('gathering is deterministic and drains energy', () => {
+  const { svc } = makeSvc(() => 0); // rng 0 -> first loot entry (old_boot)
+  const u = defaultUser('u', 'U');
+  const r = svc.gathering.doGather(u, 'fish');
+  assert.equal(r.item, 'old_boot');
+  assert.equal(u.energy, 90);
+  for (let i = 0; i < 9; i += 1) svc.gathering.doGather(u, 'fish');
+  assert.equal(u.energy, 0);
+  assert.throws(() => svc.gathering.doGather(u, 'fish'), /energy/);
+});
+
+test('sell and sell-all pay out from the price table', () => {
+  const { svc } = makeSvc();
+  const u = defaultUser('u', 'U');
+  svc.items.addItem(u, 'trout', 3);
+  svc.items.addItem(u, 'carrot', 2);
+  const one = svc.items.sellItem(u, 'trout', 2);
+  assert.equal(one.total, 60);
+  const all = svc.items.sellAll(u);
+  assert.equal(all.total, 30 + 16);
+  assert.equal(u.money, 500 + 60 + 46);
+});
+
+test('pets: adopt spends cash, feed/training mutate the right fields', () => {
+  const { svc } = makeSvc(() => 0.5);
+  const u = defaultUser('u', 'U');
+  const pet = svc.pets.adopt(u, 'cat', 'Felix');
+  assert.equal(pet.name, 'Felix');
+  assert.equal(u.money, 350);
+  svc.items.addItem(u, 'pet_food', 1);
+  svc.pets.feed(u);
+  assert.equal(pet.hunger, 100);
+  const trained = svc.pets.train(u);
+  assert.ok(trained.xpGain >= 18);
+  assert.equal(pet.hunger, 88);
+  assert.throws(() => svc.pets.adopt(u, 'dragon', 'X'), /Not enough cash/);
+  assert.throws(() => svc.pets.adopt(u, 'unicorn', 'X'), /Unknown species/);
+});
+
+test('gta: crime success pays and raises wanted; failure lands in jail', () => {
+  const win = makeSvc(() => 0.1);
+  const u1 = defaultUser('u1', 'U');
+  const r1 = win.svc.gta.crime(u1);
+  assert.equal(r1.success, true);
+  assert.ok(r1.pay >= 250);
+  assert.equal(u1.wanted, 1);
+
+  const lose = makeSvc(() => 0.99);
+  const u2 = defaultUser('u2', 'U');
+  const r2 = lose.svc.gta.crime(u2);
+  assert.equal(r2.success, false);
+  assert.ok(lose.svc.gta.isJailed(u2));
+  assert.throws(() => lose.svc.gta.crime(u2), /jail/);
+  u2.money += 1000;
+  lose.svc.gta.bribe(u2);
+  assert.equal(lose.svc.gta.isJailed(u2), false);
+});
+
+test('games pay out exactly by the rules', () => {
+  const diceSvc = makeSvc(() => 0.99).svc; // roll = 6
+  const u = defaultUser('u', 'U');
+  const d = diceSvc.games.dice(u, 100, 6);
+  assert.equal(d.roll, 6);
+  assert.equal(d.payout, 500);
+  assert.equal(u.money, 500 - 100 + 500);
+
+  const slotsSvc = makeSvc(() => 0).svc; // first symbol x3 = 7️⃣ jackpot
+  const u2 = defaultUser('u2', 'U');
+  const s = slotsSvc.games.slots(u2, 10);
+  assert.equal(s.kind, 'jackpot');
+  assert.equal(s.payout, 250);
+
+  const coinSvc = makeSvc(() => 0.1).svc; // heads
+  const u3 = defaultUser('u3', 'U');
+  assert.equal(coinSvc.games.coinflip(u3, 50, 'heads').win, true);
+  assert.equal(u3.money, 550);
+
+  const rpsSvc = makeSvc(() => 0).svc; // computer: rock
+  const u4 = defaultUser('u4', 'U');
+  const r = rpsSvc.games.rps(u4, 40, 'paper');
+  assert.equal(r.result, 'win');
+  assert.equal(u4.money, 540);
+});
+
+test('rpg: battle resolves and persists hp; daily boss gate works', () => {
+  const { svc } = makeSvc(() => 0.5);
+  const u = defaultUser('u', 'U');
+  const r = svc.rpg.battle(u);
+  assert.equal(u.stats.battles, 1);
+  assert.ok(u.hp >= 0 && u.hp <= svc.economy.maxHp(u));
+  assert.ok(r.monster.name);
+  u.hp = 1;
+  const healed = svc.rpg.heal(u);
+  assert.equal(healed.hp, healed.maxHp);
+  u.stats.lastBossDate = '2026-01-01'; // "today" for the frozen clock
+  assert.throws(() => svc.rpg.boss(u), /already beaten/);
+});
+
+test('ai: missing key is a friendly error; fake API answers parse', async () => {
+  const saved = process.env.GROQ_API_KEY;
+  delete process.env.GROQ_API_KEY;
+  try {
+    await assert.rejects(() => ai.ask('hi', { apiKey: '' }), /not configured/);
+  } finally {
+    if (saved != null) process.env.GROQ_API_KEY = saved;
+  }
+
+  let sentBody = null;
+  const fetchFn = async (url, init) => {
+    sentBody = JSON.parse(init.body);
+    return {
+      ok: true,
+      json: async () => ({ choices: [{ message: { content: '  hello there  ' } }] }),
+    };
+  };
+  const answer = await ai.ask('say hi', { apiKey: 'test-key', fetchFn });
+  assert.equal(answer, 'hello there');
+  assert.equal(sentBody.messages[1].content, 'say hi');
+});
+
+test('social: marry, gift and divorce move state through the shared wallet', () => {
+  const { svc } = makeSvc();
+  const a = defaultUser('a', 'Alice');
+  const b = defaultUser('b', 'Bob');
+  svc.social.marry(a, { id: 'b', name: 'Bob' });
+  assert.equal(a.partner.name, 'Bob');
+  assert.throws(() => svc.social.marry(a, { id: 'c', name: 'C' }), /already married/);
+  svc.social.gift(a, b, 100);
+  assert.equal(b.money, 600);
+  svc.social.divorce(a);
+  assert.equal(a.partner, null);
+});

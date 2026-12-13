@@ -1,0 +1,172 @@
+'use strict';
+/**
+ * The shared core every system plugs into: wallet, bank, gems, XP/levels,
+ * energy, HP. Farming sells crops into it, GTA jobs pay into it, pets and
+ * battles spend energy from it. Balance knobs live in DEFAULT_TUNING
+ * (overridable from config.js).
+ */
+const DEFAULT_TUNING = {
+  dailyReward: 1000,
+  dailyStreakBonus: 100,
+  starterMoney: 500,
+  energyMax: 100,
+  energyRegenPerMin: 2,
+  bankInterestRate: 0.02,
+  jailMinutes: 5,
+};
+
+const JOBS = [
+  { name: 'food delivery rider', min: 60, max: 180 },
+  { name: 'market stall helper', min: 80, max: 220 },
+  { name: 'repair apprentice', min: 100, max: 260 },
+  { name: 'street performer', min: 40, max: 300 },
+  { name: 'warehouse loader', min: 120, max: 240 },
+];
+
+function tuning(opts = {}) { return { ...DEFAULT_TUNING, ...(opts.tuning || {}) }; }
+function nowOf(opts = {}) { return opts.now != null ? opts.now : Date.now(); }
+function rngOf(opts = {}) { return opts.rng || Math.random; }
+function randInt(rng, min, max) { return min + Math.floor(rng() * (max - min + 1)); }
+
+function assertPositiveInt(v, label = 'Amount') {
+  const n = Math.floor(Number(v));
+  if (!Number.isFinite(n) || n <= 0) throw new Error(`${label} must be a whole number above 0.`);
+  return n;
+}
+
+/* ---------------- levels ---------------- */
+// Cumulative xp thresholds: L1=0, L2=100, L3=400, L4=900, ...
+function xpThreshold(level) { return 100 * (level - 1) * (level - 1); }
+function levelFromXp(xp) {
+  let level = 1;
+  while (xp >= xpThreshold(level + 1)) level += 1;
+  return level;
+}
+function maxHp(user) { return 80 + (user.level || 1) * 25; }
+function ensureHp(user) {
+  if (user.hp == null) user.hp = maxHp(user);
+  user.hp = Math.max(0, Math.min(user.hp, maxHp(user)));
+  return user.hp;
+}
+
+/** Add xp; returns how many levels were gained. */
+function addXP(user, amount) {
+  const before = user.level || 1;
+  user.xp = (user.xp || 0) + Math.max(0, Math.floor(amount || 0));
+  user.level = levelFromXp(user.xp);
+  if (user.hp != null) user.hp = Math.min(user.hp + (user.level - before) * 25, maxHp(user));
+  return { gained: user.level - before, level: user.level, xp: user.xp };
+}
+
+/** Skill xp uses a gentler curve: level = floor(sqrt(xp/50)) + 1 */
+function skillLevel(xp) { return Math.floor(Math.sqrt(Math.max(0, xp || 0) / 50)) + 1; }
+function addSkillXp(user, skill, amount) {
+  if (!user.skills) user.skills = {};
+  const before = skillLevel(user.skills[skill] || 0);
+  user.skills[skill] = (user.skills[skill] || 0) + Math.max(0, Math.floor(amount || 0));
+  const level = skillLevel(user.skills[skill]);
+  return { skill, level, gained: level - before, xp: user.skills[skill] };
+}
+
+/* ---------------- money ---------------- */
+function addMoney(user, amount) {
+  const n = assertPositiveInt(amount);
+  user.money = (user.money || 0) + n;
+  return user.money;
+}
+
+/** The one door money leaves through. Throws instead of ever going negative. */
+function spendMoney(user, amount, label = 'That') {
+  const n = assertPositiveInt(amount);
+  if ((user.money || 0) < n) {
+    throw new Error(`Not enough cash — you have $${(user.money || 0).toLocaleString('en-US')}, need $${n.toLocaleString('en-US')} for ${label}.`);
+  }
+  user.money -= n;
+  return user.money;
+}
+
+function transfer(from, to, amount) {
+  const n = assertPositiveInt(amount);
+  if (from === to) throw new Error("You can't pay yourself.");
+  spendMoney(from, n, 'the gift');
+  addMoney(to, n);
+  return n;
+}
+
+function deposit(user, amount) {
+  const n = assertPositiveInt(amount);
+  if ((user.money || 0) < n) throw new Error(`Not enough cash on hand — wallet $${(user.money || 0).toLocaleString('en-US')}.`);
+  user.money -= n;
+  user.bank = (user.bank || 0) + n;
+  return { deposited: n, bank: user.bank };
+}
+
+function withdraw(user, amount) {
+  const n = assertPositiveInt(amount);
+  if ((user.bank || 0) < n) throw new Error(`Not enough in the bank — bank $${(user.bank || 0).toLocaleString('en-US')}.`);
+  user.bank -= n;
+  user.money = (user.money || 0) + n;
+  return { withdrawn: n, money: user.money };
+}
+
+/* ---------------- energy / hp regen ---------------- */
+function regen(user, opts = {}) {
+  const t = tuning(opts);
+  const now = nowOf(opts);
+  const elapsedMin = Math.max(0, (now - (user.energyUpdatedAt || now)) / 60000);
+  if (elapsedMin <= 0) return user;
+  user.energy = Math.min(t.energyMax, (user.energy || 0) + elapsedMin * t.energyRegenPerMin);
+  if (user.hp != null) user.hp = Math.min(maxHp(user), user.hp + elapsedMin * 2);
+  user.energyUpdatedAt = now;
+  return user;
+}
+
+function spendEnergy(user, amount, opts = {}) {
+  const t = tuning(opts);
+  regen(user, opts);
+  const n = assertPositiveInt(amount, 'Energy cost');
+  if ((user.energy || 0) < n) {
+    throw new Error(`Not enough energy (${Math.floor(user.energy || 0)}/${t.energyMax}). It regens ${t.energyRegenPerMin}/min — rest a bit.`);
+  }
+  user.energy -= n;
+  return user.energy;
+}
+
+/* ---------------- daily + work ---------------- */
+function dayString(ms) { return new Date(ms).toISOString().slice(0, 10); }
+
+function daily(user, opts = {}) {
+  const t = tuning(opts);
+  const now = nowOf(opts);
+  const today = dayString(now);
+  if (user.lastDailyDate === today) {
+    throw new Error("You already claimed today's daily reward — come back tomorrow!");
+  }
+  const yesterday = dayString(now - 86400000);
+  user.dailyStreak = user.lastDailyDate === yesterday ? (user.dailyStreak || 0) + 1 : 1;
+  user.lastDailyDate = today;
+  const interest = Math.floor((user.bank || 0) * t.bankInterestRate);
+  const reward = t.dailyReward + Math.min(user.dailyStreak - 1, 7) * t.dailyStreakBonus;
+  user.money = (user.money || 0) + reward + interest;
+  user.bank = (user.bank || 0) + interest;
+  addXP(user, 10);
+  return { reward, interest, streak: user.dailyStreak, money: user.money, bank: user.bank };
+}
+
+function work(user, opts = {}) {
+  const rng = rngOf(opts);
+  spendEnergy(user, 8, opts);
+  const job = JOBS[Math.floor(rng() * JOBS.length) % JOBS.length];
+  const pay = randInt(rng, job.min, job.max) + (user.level || 1) * 5;
+  addMoney(user, pay);
+  const xp = addXP(user, 12);
+  user.stats.worked = (user.stats.worked || 0) + 1;
+  return { job: job.name, pay, xpGained: 12, levelsGained: xp.gained, money: user.money };
+}
+
+module.exports = {
+  DEFAULT_TUNING, JOBS, randInt,
+  xpThreshold, levelFromXp, maxHp, ensureHp, addXP, skillLevel, addSkillXp,
+  addMoney, spendMoney, transfer, deposit, withdraw,
+  regen, spendEnergy, daily, work, assertPositiveInt, dayString,
+};

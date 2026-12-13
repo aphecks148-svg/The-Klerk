@@ -1,0 +1,96 @@
+# The Klerk Bot
+
+An advanced **Facebook Messenger** bot — one shared economy where every
+system feeds the same wallet, inventory, XP and energy:
+
+- 💰 **Economy** — wallet, bank with interest, daily rewards + streaks, work, pay/gift, richest leaderboard
+- 🐾 **Pets** — 9 adoptable species (rabbit → phoenix), feed/train, wild pet battles, canvas pet cards
+- 🚗 **GTA street life** — jobs (taxi/courier/delivery/racer), crime & heists with wanted levels and jail, street races, cars, weapons, bribes
+- 🎰 **Games** — slots, dice guessing, coinflip, rock-paper-scissors
+- 🛠️ **Admin** — per-chat prefix, maintenance mode, command disable/enable, ban/unban, kick, group admins, owner tier
+- 🤖 **AI** — `!ask` / `!summarize` via Groq (OpenAI-compatible), reply-to-message context
+- ⚔️ **RPG** — turn-based monster battles, daily boss for gems, persistent HP + healing, canvas profile cards
+- 👯 **Social** — hug/kiss/slap/pat/poke, marry/divorce, bestie, couples
+- 🌾 **Farming** — buy seeds, grow in real time, harvest, sell (more plots as you level)
+- 🏹 **Hunting · 🎣 Fishing · ⛏️ Mining** — energy-based gathering with weighted loot tables incl. rares
+
+68 commands across 11 domains. Full design rationale: [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Quick start (local)
+
+```bash
+npm install
+cp .env.example .env        # then edit it (see below)
+npm start                   # node index.js
+npm test                    # 19 tests: core + services + dispatch (mock API)
+```
+
+### Getting your APPSTATE + ids
+
+1. Log into facebook.com in a browser, open DevTools → Application →
+   Cookies → `https://www.facebook.com`, and copy the cookies as a JSON
+   array (standard "appstate" export). Put it in `APPSTATE` (env) or save
+   it as `appstate.json` next to `index.js` (git-ignored — never commit it).
+2. Run the bot once, then in any chat send `!id` — your user id goes in
+   `ADMIN_IDS` (comma-separated for multiple owners). Without it, owner
+   commands (`!maintenance`, `!owners`) are unusable.
+3. Optional: `GROQ_API_KEY` enables `!ask` (free tier at console.groq.com).
+4. Optional: attach a persistent disk and set `STORE_PATH`, or keep the
+   default `./data/store.json` locally.
+
+In Messenger, prefix commands with `!` (default): `!daily`, `!adopt fox`,
+`!plant carrot`, `!hunt`, `!crime`, `!help rpg` …
+
+### Deploy (Render)
+
+1. New Web Service from this repo. Build: `npm install`. Start: `npm start`.
+2. Env vars: `APPSTATE` (cookie JSON string), `ADMIN_IDS`, `BOT_PREFIX`,
+   `GROQ_API_KEY` (optional), `STORE_PATH` on a persistent disk (optional).
+3. Health check path: `/health`.
+
+> ⚠️ The JSON store is a single file. It is perfect for one instance.
+> For multi-instance or ephemeral-filesystem hosts, phase 2 is the Mongo
+> adapter — schemas already mirror the store shape in `src/db/models.js`
+> (see ARCHITECTURE.md).
+
+## Command map
+
+| Domain | Commands |
+|---|---|
+| System | `ping`, `help [category]`, `uptime`, `id`, `profile` |
+| Economy | `balance`, `daily`, `work`, `deposit`, `withdraw`, `pay`, `top`, `sell`, `sellall`, `inventory`, `buy` |
+| Pets | `pets`, `adopt`, `pet`, `feed`, `train`, `petbattle`, `petset` |
+| GTA | `job`, `crime`, `heist`, `race`, `bribe`, `buycar`, `buyweapon`, `garage` |
+| Games | `slots`, `dice`, `coinflip`, `rps` |
+| Admin | `setprefix`, `maintenance` (owner), `disable`, `enable`, `ban`, `unban`, `bannedlist`, `kick`, `gcinfo`, `owners` (owner) |
+| AI | `ask`, `summarize` |
+| RPG | `stats`, `battle`, `boss`, `heal` |
+| Social | `gift`, `hug`, `kiss`, `slap`, `pat`, `poke`, `marry`, `divorce`, `bestie`, `couple` |
+| Farming | `farm`, `plant`, `harvest`, `crops` |
+| Gathering | `hunt`, `fish`, `mine` |
+
+Amounts accept suffixes: `!deposit 10k`, `!slots 2.5k`.
+
+## Structure in 10 seconds
+
+`index.js` boots store + loader + engine + health server + Messenger login.
+`src/core` is the framework (router, loader, cooldowns, permissions, store).
+`src/services` is all game logic — pure functions with injected rng/clock,
+which is why the whole game is testable on a phone with a mock API.
+`commands/<domain>.js` are thin adapters on top. Details and the recipe for
+adding a new system: [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Tuning
+
+Game balance lives in `config.js` → `tuning` (daily reward, energy regen,
+bank interest, jail length…) and price/loot tables in
+`src/services/items.js` / `src/services/farming.js` / `src/services/pets.js`.
+Change numbers there — never copy-paste economy rules into commands.
+
+## Safety notes
+
+- `appstate.json` and `.env` are git-ignored. A leaked appstate is a leaked
+  Facebook session — rotate it immediately if exposed.
+- There is deliberately **no `!eval`** command (see ARCHITECTURE.md).
+- Use a dedicated/bot Facebook account, keep command rates sane
+  (cooldowns are built in), and expect Meta to challenge automated logins.

@@ -1,0 +1,115 @@
+'use strict';
+const fs = require('fs');
+const path = require('path');
+
+/**
+ * The single game-state store every system shares.
+ *
+ * One document per user holding wallet, inventory, pets, farm plots, skills
+ * and social state — so farming, hunting, GTA jobs and pet battles all move
+ * the SAME money and items. That shared core is what makes the systems feel
+ * like one game instead of ten mini-games.
+ *
+ * v1 persistence is a JSON file (atomic write via tmp+rename, debounced).
+ * The shape deliberately mirrors the Mongoose schemas in src/db/models.js,
+ * so phase 2 (Mongo adapter) is a swap behind getUser/getGroup, not a rewrite.
+ */
+const DEFAULTS = { starterMoney: 500, energyMax: 100 };
+
+function defaultUser(id, name = 'User', defaults = DEFAULTS, now = Date.now()) {
+  return {
+    id: String(id),
+    name: name || 'User',
+    money: defaults.starterMoney,
+    bank: 0,
+    gems: 0,
+    xp: 0,
+    level: 1,
+    hp: null, // null = full; derived from level until first damage
+    energy: defaults.energyMax,
+    energyUpdatedAt: now,
+    lastDailyDate: '',
+    dailyStreak: 0,
+    inventory: {}, // itemKey -> qty
+    pets: [],
+    activePet: -1,
+    farm: { plots: [] }, // {crop, plantedAt, readyAt}
+    skills: { hunt: 0, fish: 0, mine: 0, farm: 0, gta: 0, rpg: 0 }, // skill xp
+    stats: {},
+    partner: null, // {id, name, since}
+    bestie: null,
+    jailUntil: 0,
+    wanted: 0,
+    car: null,
+    weapon: null,
+    createdAt: now,
+  };
+}
+
+function defaultGroup(id, name = '') {
+  return {
+    id: String(id),
+    name: name || '',
+    settings: { prefix: null, maintenance: false },
+    disabled: [], // command names turned off in this chat
+    banned: {},   // uid -> true
+  };
+}
+
+class Store {
+  constructor(filePath = null, defaults = DEFAULTS) {
+    this.path = filePath && filePath !== ':memory:' ? filePath : null;
+    this.defaults = { ...DEFAULTS, ...defaults };
+    this.data = { users: {}, groups: {}, meta: { createdAt: Date.now() } };
+    this._timer = null;
+  }
+
+  load() {
+    if (!this.path) return this;
+    try {
+      const raw = fs.readFileSync(path.resolve(this.path), 'utf8');
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.users && parsed.groups) this.data = parsed;
+    } catch (err) {
+      if (err.code !== 'ENOENT') console.error(`[store] could not load ${this.path}: ${err.message} — starting fresh`);
+    }
+    return this;
+  }
+
+  save() {
+    if (!this.path) return;
+    try {
+      const full = path.resolve(this.path);
+      fs.mkdirSync(path.dirname(full), { recursive: true });
+      const tmp = `${full}.${process.pid}.tmp`;
+      fs.writeFileSync(tmp, JSON.stringify(this.data));
+      fs.renameSync(tmp, full);
+    } catch (err) {
+      console.error(`[store] save failed: ${err.message}`);
+    }
+  }
+
+  /** Debounced save — called after every command, writes at most ~1/s. */
+  saveSoon() {
+    if (!this.path || this._timer) return;
+    this._timer = setTimeout(() => { this._timer = null; this.save(); }, 1000);
+    if (this._timer.unref) this._timer.unref();
+  }
+
+  getUser(id, name) {
+    const key = String(id);
+    if (!this.data.users[key]) this.data.users[key] = defaultUser(key, name, this.defaults);
+    else if (name && name !== 'User') this.data.users[key].name = name;
+    return this.data.users[key];
+  }
+
+  getGroup(id, name) {
+    const key = String(id);
+    if (!this.data.groups[key]) this.data.groups[key] = defaultGroup(key, name);
+    return this.data.groups[key];
+  }
+
+  allUsers() { return Object.values(this.data.users); }
+}
+
+module.exports = { Store, DEFAULTS, defaultUser, defaultGroup };
