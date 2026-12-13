@@ -16,7 +16,7 @@ system feeds the same wallet, inventory, XP and energy:
 - 📜 **Daily quests** — 3 seeded missions a day that track real gameplay, claim rewards, plus an all-done bonus chest
 - 🔧 **Tool upgrades** — rod/bow/pickaxe/hoe (4 tiers each): bonus-loot chance, the main cash sink balancing daily/work/crime income
 
-147 commands across 12 domains. Full design rationale: [ARCHITECTURE.md](ARCHITECTURE.md).
+164 commands across 12 domains. Full design rationale: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Quick start (local)
 
@@ -68,7 +68,7 @@ In Messenger, prefix commands with `!` (default): `!daily`, `!adopt fox`,
 | AI | `ask`, `summarize` |
 | RPG | `stats`, `battle`, `boss`, `heal` |
 | Social | `gift`, `hug`, `kiss`, `slap`, `pat`, `poke`, `cuddle`, `highfive`, `dance`, `flirt`, `compliment`, `roast`, `duet`, `marry`, `divorce`, `bestie`, `bestfriend`, `crush`, `unfriend`, `couple`, `ship`, `rate`, `truth`, `dare`, `confess`, `loveletter`, `nickname`, `anniversary`, `friends`, `socialrank` |
-| Farming | `farm`, `plant`, `harvest`, `crops` |
+| Farming | `farm`, `farmstats`, `plant`, `harvest`, `crops`, `seeds`, `buyseed`, `sellcrop`, `watercrop`, `fertilize`, `livestock`, `buyanimal`, `feedanimals`, `milk`, `eggs`, `collectproducts`, `weather`, `beehive`, `honey`, `farmrank`, `buyland` |
 | Gathering | `hunt`, `fish`, `mine` |
 | Quests | `quests`, `claim`, `claimbonus` |
 

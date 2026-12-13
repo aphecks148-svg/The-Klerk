@@ -71,6 +71,14 @@ function createServices({ config = {}, rng = Math.random, nowFn = Date.now } = {
       plant: (u, crop) => { const p = farming.plant(u, crop, env()); track(u, 'plant'); return p; },
       harvest: (u) => { const r = farming.harvest(u, env()); track(u, 'harvest', r.harvested.length); return r; },
       status: (u) => farming.status(u, env()),
+      buyLand: (u) => { const r = farming.buyLand(u, env()); track(u, 'farm'); return r; },
+      buyAnimal: (u, kind) => { const r = farming.buyAnimal(u, kind, env()); track(u, 'farm'); return r; },
+      feedAnimals: (u) => { const r = farming.feedAnimals(u, env()); return r; },
+      collectProducts: (u) => { const r = farming.collectProducts(u, env()); track(u, 'harvest', r.collected.length); return r; },
+      weather: (u) => farming.weather(env()),
+      waterCrop: (u, crop) => farming.waterCrop(u, crop, env()),
+      fertilize: (u, crop) => farming.fertilize(u, crop, env()),
+      farmStats: (u) => farming.farmStats(u),
     },
     gathering: {
       doGather: (u, kind) => {
