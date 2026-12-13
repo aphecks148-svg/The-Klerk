@@ -16,7 +16,7 @@ system feeds the same wallet, inventory, XP and energy:
 - 📜 **Daily quests** — 3 seeded missions a day that track real gameplay, claim rewards, plus an all-done bonus chest
 - 🔧 **Tool upgrades** — rod/bow/pickaxe/hoe (4 tiers each): bonus-loot chance, the main cash sink balancing daily/work/crime income
 
-73 commands across 13 domains. Full design rationale: [ARCHITECTURE.md](ARCHITECTURE.md).
+76 commands across 12 domains. Full design rationale: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Quick start (local)
 
@@ -60,7 +60,7 @@ In Messenger, prefix commands with `!` (default): `!daily`, `!adopt fox`,
 | Domain | Commands |
 |---|---|
 | System | `ping`, `help [category]`, `uptime`, `id`, `profile` |
-| Economy | `balance`, `daily`, `work`, `deposit`, `withdraw`, `pay`, `top`, `sell`, `sellall`, `inventory`, `buy` |
+| Economy | `balance`, `daily`, `work`, `deposit`, `withdraw`, `pay`, `top`, `sell`, `sellall`, `inventory`, `buy`, `tools`, `upgrade` |
 | Pets | `pets`, `adopt`, `pet`, `feed`, `train`, `petbattle`, `petset` |
 | GTA | `job`, `crime`, `heist`, `race`, `bribe`, `buycar`, `buyweapon`, `garage` |
 | Games | `slots`, `dice`, `coinflip`, `rps` |
@@ -71,7 +71,6 @@ In Messenger, prefix commands with `!` (default): `!daily`, `!adopt fox`,
 | Farming | `farm`, `plant`, `harvest`, `crops` |
 | Gathering | `hunt`, `fish`, `mine` |
 | Quests | `quests`, `claim`, `claimbonus` |
-| Tools | `tools`, `upgrade` |
 
 Amounts accept suffixes: `!deposit 10k`, `!slots 2.5k`.
 
