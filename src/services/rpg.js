@@ -116,4 +116,312 @@ function heal(user) {
   return { cost, hp: user.hp, maxHp: economy.maxHp(user) };
 }
 
-module.exports = { MONSTERS, BOSSES, playerStats, battle, heal };
+function usePotion(user) {
+  economy.ensureHp(user);
+  if (user.hp >= economy.maxHp(user)) throw new Error("You're already at full health!");
+  const have = items.countItem(user, 'potion');
+  if (!have) throw new Error("You don't have any potions — buy one with !buypotion.");
+  items.removeItem(user, 'potion', 1);
+  const healAmount = Math.floor(economy.maxHp(user) * 0.5);
+  user.hp = Math.min(economy.maxHp(user), user.hp + healAmount);
+  return { hp: user.hp, maxHp: economy.maxHp(user), healed: healAmount };
+}
+
+function duel(user, target, opts = {}) {
+  const rng = opts.rng || Math.random;
+  const now = opts.now != null ? opts.now : Date.now();
+  if (!target || !target.id) throw new Error('Tag who you want to duel (or reply to their message).');
+  if (String(target.id) === String(user.id)) throw new Error("You can't duel yourself.");
+  economy.regen(user, opts);
+  economy.ensureHp(user);
+  economy.ensureHp(target);
+  if (user.hp <= 0) throw new Error("You're knocked out — !heal first.");
+  if (target.hp <= 0) throw new Error(`${target.name} is knocked out and can't duel.`);
+  economy.spendEnergy(user, 10, opts);
+  const ps = playerStats(user);
+  const ts = playerStats(target);
+  let php = ps.hp;
+  let thp = ts.hp;
+  const log = [];
+  let rounds = 0;
+  while (php > 0 && thp > 0 && rounds < 30) {
+    rounds += 1;
+    const pdmg = Math.max(1, ps.atk + Math.floor(rng() * 6) - ts.def);
+    thp -= pdmg;
+    if (log.length < 8) log.push(`R${rounds}: you strike ${target.name} for ${pdmg}`);
+    if (thp <= 0) break;
+    const tdmg = Math.max(1, ts.atk + Math.floor(rng() * 5) - ps.def);
+    php -= tdmg;
+    if (log.length < 8) log.push(`R${rounds}: ${target.name} hits you for ${tdmg}`);
+  }
+  const win = thp <= 0;
+  user.hp = Math.max(0, php);
+  target.hp = Math.max(0, thp);
+  const reward = win ? Math.round(50 + (target.level || 1) * 10) : 0;
+  if (win) {
+    economy.addMoney(user, reward);
+    economy.addXP(user, 15);
+    user.duelsWon = (user.duelsWon || 0) + 1;
+    target.duelsLost = (target.duelsLost || 0) + 1;
+    user.arenaRating = Math.min(3000, (user.arenaRating || 1000) + 25);
+    target.arenaRating = Math.max(100, (target.arenaRating || 1000) - 25);
+  } else {
+    user.duelsLost = (user.duelsLost || 0) + 1;
+    target.duelsWon = (target.duelsWon || 0) + 1;
+    user.arenaRating = Math.max(100, (user.arenaRating || 1000) - 25);
+    target.arenaRating = Math.min(3000, (target.arenaRating || 1000) + 25);
+  }
+  return { win, rounds, log, reward, hpLeft: user.hp, targetHpLeft: target.hp, monster: { name: target.name, emoji: '⚔️', level: target.level || 1 } };
+}
+
+function arenaRanking(users) {
+  return users
+    .filter((u) => (u.duelsWon || 0) + (u.duelsLost || 0) > 0)
+    .map((u) => ({ name: u.name, rating: u.arenaRating || 1000, wins: u.duelsWon || 0, losses: u.duelsLost || 0 }))
+    .sort((a, b) => b.rating - a.rating || b.wins - a.wins).slice(0, 10);
+}
+
+function monsterHunt(user, monsterName, opts = {}) {
+  const rng = opts.rng || Math.random;
+  const now = opts.now != null ? opts.now : Date.now();
+  economy.regen(user, opts);
+  economy.ensureHp(user);
+  if (user.hp <= 0) throw new Error("You're knocked out — !heal first.");
+  economy.spendEnergy(user, 12, opts);
+  const mName = String(monsterName || '').trim();
+  const base = MONSTERS.find((m) => m.name.toLowerCase() === mName.toLowerCase());
+  if (!base) throw new Error(`Unknown monster "${mName}". Hunt: ${MONSTERS.map((m) => m.name).join(', ')}.`);
+  const mLevel = Math.max(1, (user.level || 1) + Math.floor(rng() * 3) - 1);
+  const monster = {
+    name: base.name,
+    emoji: base.emoji,
+    level: mLevel,
+    maxHp: Math.round(40 + mLevel * 18),
+    atk: Math.round(6 + mLevel * 3),
+    def: Math.floor(mLevel / 2),
+  };
+  const ps = playerStats(user);
+  let php = ps.hp;
+  let mhp = monster.maxHp;
+  const log = [];
+  let rounds = 0;
+  while (php > 0 && mhp > 0 && rounds < 30) {
+    rounds += 1;
+    const pdmg = Math.max(1, ps.atk + Math.floor(rng() * 6) - monster.def);
+    mhp -= pdmg;
+    if (log.length < 8) log.push(`R${rounds}: you strike ${monster.name} for ${pdmg}`);
+    if (mhp <= 0) break;
+    const mdmg = Math.max(1, monster.atk + Math.floor(rng() * 5) - ps.def);
+    php -= mdmg;
+    if (log.length < 8) log.push(`R${rounds}: ${monster.name} hits you for ${mdmg}`);
+  }
+  const win = mhp <= 0;
+  user.hp = Math.max(0, php);
+  let money = 0;
+  let xp = 8;
+  let loot = null;
+  if (win) {
+    money = Math.round(mLevel * 30 + economy.randInt(rng, 20, 120));
+    xp = 25 + mLevel * 8;
+    economy.addMoney(user, money);
+    economy.addSkillXp(user, 'rpg', 12);
+    economy.addXP(user, xp);
+    if (rng() < 0.3) {
+      loot = items.rollLoot(user, 'hunt', opts);
+    }
+    user.stats.battlesWon = (user.stats.battlesWon || 0) + 1;
+  }
+  economy.addXP(user, xp);
+  user.stats.battles = (user.stats.battles || 0) + 1;
+  return { win, rounds, log, monster, xp, money, loot: loot ? { item: loot.item, name: items.nameOf(loot.item), rare: loot.rare } : null, hpLeft: user.hp, maxHp: economy.maxHp(user) };
+}
+
+function summon(user, opts = {}) {
+  const rng = opts.rng || Math.random;
+  const now = opts.now != null ? opts.now : Date.now();
+  economy.regen(user, opts);
+  economy.ensureHp(user);
+  if (user.hp <= 0) throw new Error("You're knocked out — !heal first.");
+  economy.spendEnergy(user, 20, opts);
+  const base = MONSTERS[Math.floor(rng() * MONSTERS.length)];
+  const mLevel = Math.max(1, (user.level || 1) + Math.floor(rng() * 4));
+  const monster = {
+    name: base.name,
+    emoji: base.emoji,
+    level: mLevel,
+    maxHp: Math.round((40 + mLevel * 18) * 1.5),
+    atk: Math.round((6 + mLevel * 3) * 1.4),
+    def: Math.floor(mLevel / 2),
+  };
+  const ps = playerStats(user);
+  let php = ps.hp;
+  let mhp = monster.maxHp;
+  const log = [];
+  let rounds = 0;
+  while (php > 0 && mhp > 0 && rounds < 30) {
+    rounds += 1;
+    const pdmg = Math.max(1, ps.atk + Math.floor(rng() * 6) - monster.def);
+    mhp -= pdmg;
+    if (log.length < 8) log.push(`R${rounds}: you strike ${monster.name} for ${pdmg}`);
+    if (mhp <= 0) break;
+    const mdmg = Math.max(1, monster.atk + Math.floor(rng() * 5) - ps.def);
+    php -= mdmg;
+    if (log.length < 8) log.push(`R${rounds}: ${monster.name} hits you for ${mdmg}`);
+  }
+  const win = mhp <= 0;
+  user.hp = Math.max(0, php);
+  let money = 0;
+  let xp = 8;
+  let gems = 0;
+  let loot = null;
+  if (win) {
+    money = Math.round(mLevel * 40 + economy.randInt(rng, 50, 200));
+    xp = 40 + mLevel * 10;
+    gems = rng() < 0.3 ? 1 : 0;
+    if (gems) user.gems = (user.gems || 0) + gems;
+    economy.addMoney(user, money);
+    economy.addSkillXp(user, 'rpg', 20);
+    economy.addXP(user, xp);
+    if (rng() < 0.4) {
+      loot = items.rollLoot(user, 'mine', opts);
+    }
+    user.stats.battlesWon = (user.stats.battlesWon || 0) + 1;
+  }
+  economy.addXP(user, xp);
+  user.stats.battles = (user.stats.battles || 0) + 1;
+  return { win, rounds, log, monster, xp, money, gems, loot: loot ? { item: loot.item, name: items.nameOf(loot.item), rare: loot.rare } : null, hpLeft: user.hp, maxHp: economy.maxHp(user) };
+}
+
+/* ---------- Guilds ---------- */
+
+function guilds() {
+  // In-memory guild registry: guildId -> {name, owner, members:Set, createdAt}
+  if (!guilds._byId) guilds._byId = new Map();
+  if (!guilds._byUser) guilds._byUser = new Map();
+  return { byId: guilds._byId, byUser: guilds._byUser };
+}
+
+function guildCreate(user, name, now = Date.now()) {
+  if (user.guild) throw new Error(`You're already in a guild — leave first with !guildleave.`);
+  if (!name || name.trim().length < 2) throw new Error('Guild name must be at least 2 characters.');
+  if (name.trim().length > 30) throw new Error('Guild name must be 30 characters or less.');
+  const gid = `g_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
+  const g = { id: gid, name: String(name).trim(), owner: String(user.id), members: new Map([[String(user.id), { role: 'leader', joinedAt: now }]]), createdAt: now };
+  const gs = guilds();
+  gs.byId.set(gid, g);
+  gs.byUser.set(String(user.id), gid);
+  user.guild = { id: gid, name: g.name, role: 'leader', since: now };
+  return g;
+}
+
+function guildJoin(user, guildId, now = Date.now()) {
+  if (user.guild) throw new Error(`You're already in a guild — leave first with !guildleave.`);
+  const gs = guilds();
+  const g = gs.byId.get(String(guildId));
+  if (!g) throw new Error(`Guild "${guildId}" not found.`);
+  if (g.members.has(String(user.id))) throw new Error("You're already in that guild.");
+  if (g.members.size >= 20) throw new Error('That guild is full (20 members max).');
+  g.members.set(String(user.id), { role: 'member', joinedAt: now });
+  user.guild = { id: g.id, name: g.name, role: 'member', since: now };
+  gs.byUser.set(String(user.id), g.id);
+  return g;
+}
+
+function guildLeave(user) {
+  if (!user.guild) throw new Error("You're not in a guild.");
+  const gs = guilds();
+  const g = gs.byId.get(user.guild.id);
+  if (g) {
+    g.members.delete(String(user.id));
+    if (g.members.size === 0) {
+      gs.byId.delete(g.id);
+      gs.byUser.delete(String(user.id));
+    } else if (String(user.id) === g.owner) {
+      // Transfer ownership to first remaining member
+      const [nextId] = g.members.keys();
+      g.owner = String(nextId);
+      g.members.get(String(nextId)).role = 'leader';
+    }
+  }
+  gs.byUser.delete(String(user.id));
+  const left = { id: user.guild.id, name: user.guild.name };
+  user.guild = null;
+  return left;
+}
+
+function guildInfo(user) {
+  if (!user.guild) throw new Error("You're not in a guild — create one with !guildcreate <name>.");
+  const gs = guilds();
+  const g = gs.byId.get(user.guild.id);
+  if (!g) throw new Error("Your guild no longer exists.");
+  const members = [...g.members.entries()].map(([id, info]) => ({
+    id, name: info.role, joinedAt: info.joinedAt,
+  })).sort((a, b) => (a.id === g.owner ? -1 : 0) - (b.id === g.owner ? -1 : 0));
+  return { g, members };
+}
+
+/* ---------- Raids ---------- */
+
+function raid(user, opts = {}) {
+  const rng = opts.rng || Math.random;
+  const now = opts.now != null ? opts.now : Date.now();
+  const today = economy.dayString(now);
+  if (user.stats.lastRaidDate === today) {
+    throw new Error("You've already joined today's raid — a new one appears tomorrow!");
+  }
+  economy.regen(user, opts);
+  economy.ensureHp(user);
+  if (user.hp <= 0) throw new Error("You're knocked out — !heal first.");
+  economy.spendEnergy(user, 40, opts);
+  const base = BOSSES[Math.floor(rng() * BOSSES.length)];
+  const mLevel = Math.max(1, (user.level || 1) + Math.floor(rng() * 3) + 3);
+  const monster = {
+    name: base.name,
+    emoji: base.emoji,
+    level: mLevel,
+    maxHp: Math.round((100 + mLevel * 25) * 2),
+    atk: Math.round((10 + mLevel * 4) * 1.6),
+    def: Math.floor(mLevel / 2),
+  };
+  const ps = playerStats(user);
+  let php = ps.hp;
+  let mhp = monster.maxHp;
+  const log = [];
+  let rounds = 0;
+  while (php > 0 && mhp > 0 && rounds < 50) {
+    rounds += 1;
+    const pdmg = Math.max(1, ps.atk + Math.floor(rng() * 8) - monster.def);
+    mhp -= pdmg;
+    if (log.length < 8) log.push(`R${rounds}: you strike ${monster.name} for ${pdmg}`);
+    if (mhp <= 0) break;
+    const mdmg = Math.max(1, monster.atk + Math.floor(rng() * 6) - ps.def);
+    php -= mdmg;
+    if (log.length < 8) log.push(`R${rounds}: ${monster.name} hits you for ${mdmg}`);
+  }
+  const win = mhp <= 0;
+  user.hp = Math.max(0, php);
+  user.stats.lastRaidDate = today;
+  let money = 0;
+  let xp = 50;
+  let gems = 0;
+  let loot = null;
+  if (win) {
+    money = Math.round(mLevel * 60 + economy.randInt(rng, 100, 400));
+    xp = 150 + mLevel * 15;
+    gems = 3;
+    user.gems = (user.gems || 0) + gems;
+    economy.addMoney(user, money);
+    economy.addSkillXp(user, 'rpg', 50);
+    economy.addXP(user, xp);
+    loot = items.rollLoot(user, 'mine', opts);
+    user.stats.bossesBeat = (user.stats.bossesBeat || 0) + 1;
+    user.stats.raidsWon = (user.stats.raidsWon || 0) + 1;
+  } else {
+    user.stats.raidsLost = (user.stats.raidsLost || 0) + 1;
+  }
+  economy.addXP(user, xp);
+  user.stats.battles = (user.stats.battles || 0) + 1;
+  return { win, rounds, log, monster, xp, money, gems, loot: loot ? { item: loot.item, name: items.nameOf(loot.item), rare: loot.rare } : null, hpLeft: user.hp, maxHp: economy.maxHp(user) };
+}
+
+module.exports = { MONSTERS, BOSSES, playerStats, battle, heal, usePotion, duel, arenaRanking, monsterHunt, summon, guildCreate, guildJoin, guildLeave, guildInfo, raid };

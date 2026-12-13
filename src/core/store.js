@@ -44,6 +44,10 @@ function defaultUser(id, name = 'User', defaults = DEFAULTS, now = Date.now()) {
     bestie: null,  // {id, name, since}
     crush: null,   // {id, name, since} — a secret crush
     nickname: null, // a chosen display name
+    guild: null,    // {id, name, role, since} — guild membership
+    arenaRating: 1000, // ranked PvP rating
+    duelsWon: 0,
+    duelsLost: 0,
     tools: { rod: 'basic', pickaxe: 'basic', bow: 'basic', hoe: 'basic' },
     quests: null, // {date, active:[...], bonusClaimed} — built lazily by quests service
     jailUntil: 0,

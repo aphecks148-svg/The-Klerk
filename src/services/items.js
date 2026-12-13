@@ -17,7 +17,7 @@ const PRICES = {
   // mining
   rock: 2, coal: 12, iron_ore: 20, copper_ore: 28, silver_ore: 65, gold_ore: 130, diamond: 650, emerald: 950,
   // misc / shop
-  pet_food: 10, herb: 18, honey: 40,
+  pet_food: 10, herb: 18, honey: 40, potion: 100,
 };
 
 const ITEM_NAMES = {

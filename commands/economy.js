@@ -2,7 +2,7 @@
 const { formatMoney, parseAmount, bar } = require('../src/core/helpers');
 const economy = require('../src/services/economy');
 
-const SHOP = { pet_food: 50, herb: 25, honey: 80 };
+const SHOP = { pet_food: 50, herb: 25, honey: 80, potion: 100 };
 
 function amountFrom(ctx, usage) {
   const found = ctx.args.map(parseAmount).find((v) => v != null);

@@ -54,4 +54,146 @@ module.exports = [
       await ctx.reply(`💚 Healed for $${formatMoney(r.cost)}. HP ${r.hp}/${r.maxHp}.`);
     },
   },
+  {
+    name: 'usepotion', aliases: ['potion', 'drinkpotion'], category: 'RPG', cooldown: 3,
+    description: 'Use a healing potion to restore 50% HP', usage: 'usepotion',
+    async execute(ctx) {
+      const r = ctx.svc.rpg.usepotion(ctx.user);
+      await ctx.reply(`🧪 You drank a healing potion and restored ${r.healed} HP! ❤️ ${r.hp}/${r.maxHp}`);
+    },
+  },
+  {
+    name: 'duel', aliases: ['fightplayer', 'pvp'], category: 'RPG', cooldown: 10,
+    description: 'Duel another player for cash and arena rating', usage: 'duel @tag',
+    async execute(ctx) {
+      const targetID = ctx.targetID();
+      if (!targetID) throw new Error(`Tag who you want to duel: ${ctx.prefix}duel @tag`);
+      const target = ctx.store.getUser(targetID, ctx.targetName('them'));
+      const r = ctx.svc.rpg.duel(ctx.user, target);
+      const lines = [
+        `⚔️ Duel: ${ctx.user.name} vs ${target.name}`,
+        ...r.log,
+        r.win ? `🏆 You won! +$${formatMoney(r.reward)} +15 XP` : `💀 You lost...`,
+        `❤️ Your HP: ${Math.floor(r.hpLeft)}/${r.maxHp} • ${target.name}'s HP: ${Math.floor(r.targetHpLeft)}/${r.maxHp}`,
+        `🏆 Arena rating: ${ctx.user.arenaRating || 1000}`,
+      ];
+      await ctx.reply(lines.join('\n'));
+    },
+  },
+  {
+    name: 'arena', aliases: ['arenarank', 'pvprank'], category: 'RPG', cooldown: 5,
+    description: 'Arena leaderboard — top duelists by rating', usage: 'arena',
+    async execute(ctx) {
+      const ranked = ctx.svc.rpg.arenarank(ctx.store.allUsers());
+      if (!ranked.length) { await ctx.reply('No duelists yet — !duel someone to enter the arena!'); return; }
+      const lines = ranked.map((r, i) => `${i + 1}. ${r.name} — ${r.rating} rating (${r.wins}W/${r.losses}L)`);
+      await ctx.reply(`🏆 Arena Leaderboard:\n${lines.join('\n')}\nYour rating: ${ctx.user.arenaRating || 1000}`);
+    },
+  },
+  {
+    name: 'monsterhunt', aliases: ['huntmonster'], category: 'RPG', cooldown: 10,
+    description: 'Hunt a specific monster type', usage: 'monsterhunt <name>',
+    async execute(ctx) {
+      if (!ctx.args[0]) {
+        await ctx.reply(`🐉 Monsters to hunt:\n${ctx.svc.rpg.MONSTERS.map((m) => `${m.emoji} ${m.name}`).join(', ')}\nUsage: ${ctx.prefix}monsterhunt <name>`);
+        return;
+      }
+      const r = ctx.svc.rpg.monsterhunt(ctx.user, ctx.args[0]);
+      const lines = [
+        r.win ? `🏆 You defeated the ${r.monster.emoji} ${r.monster.name} (Lv.${r.monster.level}) in ${r.rounds} rounds! +$${formatMoney(r.money)} +${r.xp} XP${r.gems ? ` +${r.gems}💎` : ''}${r.loot ? ` • loot: ${r.loot.name}` : ''}`
+          : `💀 The ${r.monster.emoji} ${r.monster.name} (Lv.${r.monster.level}) defeated you in ${r.rounds} rounds... +${r.xp} XP. !heal up!`,
+        ...r.log,
+        `❤️ HP ${Math.floor(r.hpLeft)}/${r.maxHp}`,
+      ];
+      await ctx.reply(lines.join('\n'));
+    },
+  },
+  {
+    name: 'summon', aliases: ['summoning'], category: 'RPG', cooldown: 15,
+    description: 'Summon a powerful monster for big rewards', usage: 'summon',
+    async execute(ctx) {
+      const r = ctx.svc.rpg.summon(ctx.user);
+      const lines = [
+        `🔮 You summoned a ${r.monster.emoji} ${r.monster.name} (Lv.${r.monster.level})!`,
+        ...r.log,
+        r.win ? `🏆 Victory! +$${formatMoney(r.money)} +${r.xp} XP${r.gems ? ` +${r.gems}💎` : ''}${r.loot ? ` • loot: ${r.loot.name}` : ''}`
+          : `💀 Defeated in ${r.rounds} rounds... +${r.xp} XP. !heal up!`,
+        `❤️ HP ${Math.floor(r.hpLeft)}/${r.maxHp}`,
+      ];
+      await ctx.reply(lines.join('\n'));
+    },
+  },
+  {
+    name: 'raid', aliases: ['groupraid'], category: 'RPG', cooldown: 10,
+    description: 'Join today\'s raid boss fight (once/day, big rewards)', usage: 'raid',
+    async execute(ctx) {
+      const r = ctx.svc.rpg.raid(ctx.user);
+      const lines = [
+        `👹 RAID: ${r.monster.emoji} ${r.monster.name} (Lv.${r.monster.level})`,
+        ...r.log,
+        r.win ? `🏆 RAID CLEARED! +$${formatMoney(r.money)} +${r.xp} XP +3💎${r.loot ? ` • loot: ${r.loot.name}` : ''}`
+          : `💀 RAID FAILED in ${r.rounds} rounds... +${r.xp} XP. !heal up!`,
+        `❤️ HP ${Math.floor(r.hpLeft)}/${r.maxHp}`,
+      ];
+      await ctx.reply(lines.join('\n'));
+    },
+  },
+  {
+    name: 'guildcreate', aliases: ['createguild'], category: 'RPG', cooldown: 3,
+    description: 'Create a guild', usage: 'guildcreate <name>',
+    async execute(ctx) {
+      if (!ctx.args[0]) throw new Error(`Usage: ${ctx.prefix}guildcreate <name>`);
+      const g = ctx.svc.rpg.guildcreate(ctx.user, ctx.rawArgs);
+      await ctx.reply(`🏰 Guild "${g.name}" created! You are the leader. Members can join with ${ctx.prefix}guildjoin ${g.id}.`);
+    },
+  },
+  {
+    name: 'guildjoin', aliases: ['joinguild'], category: 'RPG', cooldown: 3,
+    description: 'Join a guild by ID', usage: 'guildjoin <id>',
+    async execute(ctx) {
+      if (!ctx.args[0]) throw new Error(`Usage: ${ctx.prefix}guildjoin <guild id>`);
+      const g = ctx.svc.rpg.guildjoin(ctx.user, ctx.args[0]);
+      await ctx.reply(`🏰 You joined guild "${g.name}"!`);
+    },
+  },
+  {
+    name: 'guildleave', aliases: ['leaveguild'], category: 'RPG', cooldown: 3,
+    description: 'Leave your current guild', usage: 'guildleave',
+    async execute(ctx) {
+      const left = ctx.svc.rpg.guildleave(ctx.user);
+      await ctx.reply(`🏰 You left guild "${left.name}".`);
+    },
+  },
+  {
+    name: 'guildinfo', aliases: ['guild', 'myguild'], category: 'RPG', cooldown: 3,
+    description: 'Show your guild info and members', usage: 'guildinfo',
+    async execute(ctx) {
+      const info = ctx.svc.rpg.guildinfo(ctx.user);
+      const lines = [
+        `🏰 Guild: ${info.g.name} (ID: ${info.g.id})`,
+        `👑 Leader: <@${info.g.owner}>`,
+        `👥 Members: ${info.members.length}/20`,
+      ];
+      for (const m of info.members) {
+        lines.push(`  ${m.id === info.g.owner ? '👑' : '👤'} ${m.id} (${m.role === 'leader' ? 'Leader' : 'Member'})`);
+      }
+      await ctx.reply(lines.join('\n'));
+    },
+  },
+  {
+    name: 'monsterdex', aliases: ['monsters', 'bestiary'], category: 'RPG', cooldown: 3,
+    description: 'Catalog of all monsters you can fight', usage: 'monsterdex',
+    async execute(ctx) {
+      const lines = ctx.svc.rpg.MONSTERS.map((m) => `${m.emoji} ${m.name}`).join(', ');
+      await ctx.reply(`🐉 Monster Dex:\n${lines}\nFight them with ${ctx.prefix}battle or hunt specific ones with ${ctx.prefix}monsterhunt <name>.`);
+    },
+  },
+  {
+    name: 'worldboss', aliases: ['wb', 'globalboss'], category: 'RPG', cooldown: 10,
+    description: 'Alias for the daily boss fight', usage: 'worldboss',
+    async execute(ctx) {
+      const r = ctx.svc.rpg.boss(ctx.user);
+      await ctx.reply(battleText(ctx, r));
+    },
+  },
 ];
