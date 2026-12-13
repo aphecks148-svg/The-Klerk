@@ -16,7 +16,7 @@ system feeds the same wallet, inventory, XP and energy:
 - 📜 **Daily quests** — 3 seeded missions a day that track real gameplay, claim rewards, plus an all-done bonus chest
 - 🔧 **Tool upgrades** — rod/bow/pickaxe/hoe (4 tiers each): bonus-loot chance, the main cash sink balancing daily/work/crime income
 
-207 commands across 12 domains. Full design rationale: [ARCHITECTURE.md](ARCHITECTURE.md).
+262 commands across 13 domains. Full design rationale: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Quick start (local)
 
@@ -59,18 +59,19 @@ In Messenger, prefix commands with `!` (default): `!daily`, `!adopt fox`,
 
 | Domain | Commands |
 |---|---|
-| System | `ping`, `help [category]`, `uptime`, `id`, `profile`, `energy`, `skills` |
-| Economy | `balance`, `bank`, `beg`, `buy`, `daily`, `deposit`, `interest`, `inventory`, `jackpot`, `jobs`, `loan`, `loanpay`, `lottery`, `monthly`, `networth`, `pay`, `scratch`, `sell`, `sellall`, `tools`, `top`, `treasure`, `upgrade`, `weekly`, `withdraw`, `work` |
-| Pets | `pets`, `adopt`, `pet`, `feed`, `water`, `play`, `train`, `petbattle`, `petset`, `petcare`, `petname`, `petshop`, `petbuy`, `petgift`, `petbreed`, `petheal`, `petwalk`, `pettrick`, `pettoy`, `pettrade`, `petinventory`, `petquest`, `petrank`, `petrescue`, `petrelease`, `petdex`, `petfusion`, `petevolve`, `petrebirth`, `petcostume`, `petequip`, `pethunt`, `petadventure`, `petlegend`, `petarena`, `petcompetition`, `petshow`, `pethotel` (+ aliases: petfeed, pettrain, petstats, petdoctor…) |
-| GTA | `job`, `crime`, `heist`, `race`, `dragrace`, `drift`, `drive`, `bribe`, `buycar`, `carsell`, `buyweapon`, `weaponshop`, `garage`, `armor`, `health`, `wanted`, `jail`, `police`, `racing`, `racestats`, `vehicleinfo`, `vehiclecollection`, `criminalrecord`, `missions` |
-| Games | `slots`, `dice`, `coinflip`, `rps`, `8ball`, `riddle`, `trivia`, `guess`, `wouldyourather`, `neverhaveiever`, `mathgame`, `fortune`, `horoscope`, `personality`, `iqtest`, `emojify`, `randomfact`, `randomnumber`, `randomcolor`, `randomcountry`, `hotornot`, `guessage` |
-| Admin | `setprefix`, `maintenance` (owner), `disable`, `enable`, `ban`, `unban`, `bannedlist`, `kick`, `gcinfo`, `owners` (owner) |
+| Admin | `setprefix`, `maintenance` (owner), `disable`, `enable`, `ban`, `unban`, `bannedlist`, `kick`, `gcinfo`, `owners` (owner), `broadcast`, `reload`, `clearuser`, `givemoney`, `giveitem`, `setlevel`, `setuserxp`, `setuserbank`, `forcebackup`, `userinfo`, `storeinfo`, `resetcooldowns` |
 | AI | `ask`, `summarize` |
-| RPG | `stats`, `battle`, `boss`, `heal`, `usepotion`, `duel`, `arena`, `monsterhunt`, `summon`, `raid`, `guildcreate`, `guildjoin`, `guildleave`, `guildinfo`, `monsterdex`, `worldboss` |
-| Social | `gift`, `hug`, `kiss`, `slap`, `pat`, `poke`, `cuddle`, `highfive`, `dance`, `flirt`, `compliment`, `roast`, `duet`, `marry`, `divorce`, `wedding`, `breakup`, `bestie`, `bestfriend`, `crush`, `unfriend`, `couple`, `relationshipstatus`, `ship`, `rate`, `truth`, `dare`, `confess`, `forgive`, `loveletter`, `nickname`, `anniversary`, `friends`, `friendshiptest`, `socialrank` |
+| Economy | `balance`, `bank`, `beg`, `buy`, `daily`, `deposit`, `interest`, `inventory`, `jackpot`, `jobs`, `loan`, `loanpay`, `lottery`, `monthly`, `networth`, `pay`, `scratch`, `sell`, `sellall`, `tools`, `top`, `treasure`, `upgrade`, `weekly`, `withdraw`, `work` |
 | Farming | `farm`, `farmstats`, `plant`, `harvest`, `crops`, `seeds`, `buyseed`, `sellcrop`, `watercrop`, `fertilize`, `livestock`, `buyanimal`, `feedanimals`, `milk`, `eggs`, `collectproducts`, `weather`, `beehive`, `honey`, `farmrank`, `buyland` |
+| Games | `slots`, `dice`, `coinflip`, `rps`, `8ball`, `riddle`, `trivia`, `guess`, `wouldyourather`, `neverhaveiever`, `mathgame`, `fortune`, `horoscope`, `personality`, `iqtest`, `emojify`, `randomfact`, `randomnumber`, `randomcolor`, `randomcountry`, `hotornot`, `guessage` |
 | Gathering | `hunt`, `fish`, `mine` |
+| GTA | `job`, `crime`, `heist`, `race`, `dragrace`, `drift`, `drive`, `bribe`, `buycar`, `carsell`, `buyweapon`, `weaponshop`, `garage`, `armor`, `health`, `wanted`, `jail`, `police`, `racing`, `racestats`, `vehicleinfo`, `vehiclecollection`, `criminalrecord`, `missions` |
+| Pets | `pets`, `adopt`, `pet`, `feed`, `water`, `play`, `train`, `petbattle`, `petset`, `petcare`, `petname`, `petshop`, `petbuy`, `petgift`, `petbreed`, `petheal`, `petwalk`, `pettrick`, `pettoy`, `pettrade`, `petinventory`, `petquest`, `petrank`, `petrescue`, `petrelease`, `petdex`, `petfusion`, `petevolve`, `petrebirth`, `petcostume`, `petequip`, `pethunt`, `petadventure`, `petlegend`, `petarena`, `petcompetition`, `petshow`, `pethotel` (+ aliases: petfeed, pettrain, petstats, petdoctor…) |
 | Quests | `quests`, `claim`, `claimbonus` |
+| RPG | `stats`, `battle`, `boss`, `heal`, `usepotion`, `duel`, `arena`, `monsterhunt`, `summon`, `raid`, `guildcreate`, `guildjoin`, `guildleave`, `guildinfo`, `monsterdex`, `worldboss` |
+| Settings | `setlang`, `settz`, `setcurrency`, `setcurrpos`, `setnotif`, `setdatefmt`, `settimefmt`, `setmaxdisplay`, `setdefaultcat`, `showxp`, `setenergynotify`, `setdailyremind`, `settheme`, `setfooter`, `setlevelup`, `setspam`, `setanti`, `setreaction` |
+| Social | `gift`, `hug`, `kiss`, `slap`, `pat`, `poke`, `cuddle`, `highfive`, `dance`, `flirt`, `compliment`, `roast`, `duet`, `marry`, `divorce`, `wedding`, `breakup`, `bestie`, `bestfriend`, `crush`, `unfriend`, `couple`, `relationshipstatus`, `ship`, `rate`, `truth`, `dare`, `confess`, `forgive`, `loveletter`, `nickname`, `anniversary`, `friends`, `friendshiptest`, `socialrank` |
+| System | `ping`, `help [category]`, `uptime`, `id`, `profile`, `energy`, `skills` |
 
 Amounts accept suffixes: `!deposit 10k`, `!slots 2.5k`.
 

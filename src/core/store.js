@@ -48,6 +48,13 @@ function defaultUser(id, name = 'User', defaults = DEFAULTS, now = Date.now()) {
     arenaRating: 1000, // ranked PvP rating
     duelsWon: 0,
     duelsLost: 0,
+    settings: {   // per-user preferences
+      language: 'en', timezone: 'UTC', currency: '$', currencyPosition: 'before',
+      notifications: true, dateFormat: 'YYYY-MM-DD', timeFormat: '12',
+      maxDisplay: 10, defaultCategory: '', showXP: true, energyNotify: true,
+      dailyReminder: true, theme: 'default', footerText: '', levelUpNotify: true,
+      spamProtection: true, antiBan: true, reactionEnabled: true,
+    },
     tools: { rod: 'basic', pickaxe: 'basic', bow: 'basic', hoe: 'basic' },
     quests: null, // {date, active:[...], bonusClaimed} — built lazily by quests service
     jailUntil: 0,
