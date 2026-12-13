@@ -100,4 +100,187 @@ module.exports = [
       await ctx.reply(lines.join('\n'));
     },
   },
+  {
+    name: 'carsell', aliases: ['sellcar'], category: 'GTA', cooldown: 3,
+    description: 'Sell your current car for 50% of its price', usage: 'carsell',
+    async execute(ctx) {
+      const r = ctx.svc.gta.sellCar(ctx.user);
+      await ctx.reply(`🚗 Sold your ${r.label} for $${formatMoney(r.payout)}! 💵 Wallet: $${formatMoney(r.money)}`);
+    },
+  },
+  {
+    name: 'wanted', aliases: ['wantedlevel'], category: 'GTA', cooldown: 3,
+    description: 'Check your wanted level and jail status', usage: 'wanted',
+    async execute(ctx) {
+      const u = ctx.user;
+      const now = Date.now();
+      const jailed = gta.isJailed(u, now);
+      const remaining = jailed ? duration(Math.max(0, (u.jailUntil || 0) - now)) : 'none';
+      await ctx.reply(
+        `👮 Wanted level: ${u.wanted || 0}/5\n` +
+        `⛓️ Jailed: ${jailed ? 'YES — ' + remaining : 'No'}\n` +
+        `${jailed ? `!bribe ($500) to walk free.` : 'You are clean.'}`
+      );
+    },
+  },
+  {
+    name: 'jail', aliases: ['jailstatus'], category: 'GTA', cooldown: 3,
+    description: 'Check your jail status', usage: 'jail',
+    async execute(ctx) {
+      const u = ctx.user;
+      const now = Date.now();
+      if (!gta.isJailed(u, now)) { await ctx.reply('✅ You are not in jail.'); return; }
+      await ctx.reply(`⛓️ You're in jail for ${duration(Math.max(0, (u.jailUntil || 0) - now))} more. !bribe ($500) to walk free.`);
+    },
+  },
+  {
+    name: 'police', aliases: ['cops'], category: 'GTA', cooldown: 3,
+    description: 'Bribe the police to clear jail or wanted level', usage: 'police',
+    async execute(ctx) {
+      const r = ctx.svc.gta.bribe(ctx.user);
+      await ctx.reply(r.freedFromJail
+        ? `🚔 Bribed the police — out of jail for $${formatMoney(r.cost)}. Stay clean!`
+        : `🚔 Paid $${formatMoney(r.cost)} to clear your wanted level.`);
+    },
+  },
+  {
+    name: 'weaponshop', aliases: ['gunshop', 'armory'], category: 'GTA', cooldown: 3,
+    description: 'Buy a weapon (better crime/heist odds, more RPG attack)', usage: 'weaponshop <weapon>',
+    async execute(ctx) {
+      if (!ctx.args[0]) {
+        throw new Error(`Weapons: ${Object.entries(gta.WEAPONS).map(([k, w]) => `${w.emoji}${k} $${formatMoney(w.price)}`).join(' • ')}`);
+      }
+      const key = ctx.svc.gta.buyWeapon(ctx.user, ctx.args[0]);
+      const w = gta.WEAPONS[key];
+      await ctx.reply(`${w.emoji} You bought a ${w.label} for $${formatMoney(w.price)}!`);
+    },
+  },
+  {
+    name: 'armor', aliases: ['buyarmor'], category: 'GTA', cooldown: 3,
+    description: 'Buy armor (reduces wanted gain, protects in battles)', usage: 'armor <light|medium|heavy>',
+    async execute(ctx) {
+      if (!ctx.args[0]) {
+        throw new Error(`Armor: ${Object.entries(gta.ARMOR).map(([k, a]) => `${a.emoji}${k} $${formatMoney(a.price)}`).join(' • ')}`);
+      }
+      const r = ctx.svc.gta.buyArmor(ctx.user, ctx.args[0]);
+      const a = gta.ARMOR[r.type];
+      await ctx.reply(`${a.emoji} You equipped ${a.label} for $${formatMoney(a.price)}!\n🛡️ Wanted reduction ${(a.wantedReduction * 100).toFixed(0)}% • Battle defense +${a.battleDef}.\n💵 Wallet: $${formatMoney(r.money)}`);
+    },
+  },
+  {
+    name: 'health', aliases: ['hospital'], category: 'GTA', cooldown: 3,
+    description: 'Heal to full HP at the hospital (costs cash)', usage: 'health',
+    async execute(ctx) {
+      const r = ctx.svc.rpg.heal(ctx.user);
+      await ctx.reply(`🏥 Hospital visit: healed for $${formatMoney(r.cost)}. HP ${r.hp}/${r.maxHp}.`);
+    },
+  },
+  {
+    name: 'drive', aliases: ['mycar', 'vehicle'], category: 'GTA', cooldown: 3,
+    description: 'Show your car, weapon, armor and wanted status', usage: 'drive',
+    async execute(ctx) {
+      const s = ctx.svc.gta.garageStatus(ctx.user);
+      const lines = [
+        `🚗 Car: ${s.car ? `${s.car.emoji} ${s.car.label}` : 'none — !buycar'}`,
+        `🔫 Weapon: ${s.weapon ? `${s.weapon.emoji} ${s.weapon.label}` : 'none — !buyweapon'}`,
+        `🛡️ Armor: ${ctx.user.armor ? gta.ARMOR[ctx.user.armor].emoji + ' ' + gta.ARMOR[ctx.user.armor].label : 'none — !armor'}`,
+        `⭐ Wanted: ${s.wanted}/5`,
+      ];
+      if (s.jailed) lines.push(`⛓️ In jail for ${duration(s.jailRemainingMs)} more (!bribe $500).`);
+      await ctx.reply(lines.join('\n'));
+    },
+  },
+  {
+    name: 'racing', aliases: ['racecar'], category: 'GTA', cooldown: 10,
+    description: 'Street race your car for $350 ($100 entry)', usage: 'racing',
+    async execute(ctx) {
+      const r = ctx.svc.gta.race(ctx.user);
+      await ctx.reply(r.win
+        ? `🏁 You won the race! +$${formatMoney(r.payout)} (better cars win more often — !buycar).`
+        : '🏁 You lost the race and the $100 entry fee. Upgrade your ride with !buycar.');
+    },
+  },
+  {
+    name: 'dragrace', aliases: ['drag'], category: 'GTA', cooldown: 10,
+    description: 'Drag race — $200 entry, $700 payout', usage: 'dragrace',
+    async execute(ctx) {
+      const r = ctx.svc.gta.dragrace(ctx.user);
+      await ctx.reply(r.win
+        ? `🏎️ Drag race win! +$${formatMoney(r.payout)}!`
+        : `🏎️ Drag race lost — $${formatMoney(r.entry)} entry fee gone.`);
+    },
+  },
+  {
+    name: 'drift', aliases: ['drifting'], category: 'GTA', cooldown: 10,
+    description: 'Drift race — $150 entry, $500 payout', usage: 'drift',
+    async execute(ctx) {
+      const r = ctx.svc.gta.drift(ctx.user);
+      await ctx.reply(r.win
+        ? `🌪️ Drift win! +$${formatMoney(r.payout)}!`
+        : `🌪️ Drift failed — $${formatMoney(r.entry)} entry fee gone.`);
+    },
+  },
+  {
+    name: 'racestats', aliases: ['racestat'], category: 'GTA', cooldown: 3,
+    description: 'Your racing statistics', usage: 'racestats',
+    async execute(ctx) {
+      const u = ctx.user;
+      const races = u.stats.races || 0;
+      const wins = u.stats.raceWins || 0;
+      const winRate = races ? ((wins / races) * 100).toFixed(1) : '0';
+      await ctx.reply(`🏁 Races: ${races} • Wins: ${wins} • Win rate: ${winRate}%`);
+    },
+  },
+  {
+    name: 'vehicleinfo', aliases: ['carinfo'], category: 'GTA', cooldown: 3,
+    description: 'Detailed info about your current car', usage: 'vehicleinfo',
+    async execute(ctx) {
+      if (!ctx.user.car) { await ctx.reply('🚗 You own no car. Buy one with !buycar.'); return; }
+      const car = gta.CARS[ctx.user.car];
+      await ctx.reply(`${car.emoji} ${car.label} — Price: $${formatMoney(car.price)} (you own it)`);
+    },
+  },
+  {
+    name: 'vehiclecollection', aliases: ['mycars', 'garagefull'], category: 'GTA', cooldown: 3,
+    description: 'Show all cars available and which you own', usage: 'vehiclecollection',
+    async execute(ctx) {
+      const lines = Object.entries(gta.CARS).map(([key, c]) => {
+        const owned = ctx.user.car === key ? ' ⭐ OWNED' : '';
+        return `${c.emoji} ${c.label} — $${formatMoney(c.price)}${owned}`;
+      });
+      await ctx.reply(`🚗 Vehicle collection:\n${lines.join('\n')}\nBuy with !buycar <model>, sell with !carsell.`);
+    },
+  },
+  {
+    name: 'criminalrecord', aliases: ['record', 'rapSheet'], category: 'GTA', cooldown: 3,
+    description: 'Your criminal record — crimes, heists, wanted level', usage: 'criminalrecord',
+    async execute(ctx) {
+      const rec = ctx.svc.gta.criminalRecord(ctx.user);
+      const now = Date.now();
+      const jailed = rec.jailed ? ' — CURRENTLY JAILED' : '';
+      await ctx.reply(
+        `📋 Criminal Record:\n` +
+        `⭐ Wanted: ${rec.wanted}/5${jailed}\n` +
+        `🚔 Crimes committed: ${rec.crimes}\n` +
+        `💰 Heists: ${rec.heists}\n` +
+        `💼 GTA jobs: ${rec.gtaJobs}\n` +
+        `🚓 Times jailed: ${rec.jailedCount}\n` +
+        `🏁 Races: ${rec.races} • Wins: ${rec.raceWins}`
+      );
+    },
+  },
+  {
+    name: 'missions', aliases: ['mission'], category: 'GTA', cooldown: 3,
+    description: 'GTA street missions — bonus cash for completing objectives', usage: 'missions',
+    async execute(ctx) {
+      const u = ctx.user;
+      const lines = ['🎯 GTA Street Missions:'];
+      lines.push('  🚕 Complete 5 taxi jobs → +$500 bonus');
+      lines.push('  🚨 Commit 10 crimes → +$1,000 bonus');
+      lines.push('  🏁 Win 5 races → +$750 bonus');
+      lines.push('  💰 Pull off 3 heists → +$2,000 bonus');
+      lines.push('Progress is tracked automatically. Claim bonuses with !daily / !weekly as you play.');
+      await ctx.reply(lines.join('\n'));
+    },
+  },
 ];

@@ -29,6 +29,15 @@ const WEAPONS = {
   rifle: { label: 'Rifle', emoji: '🎯', price: 10000, bonus: 0.14, atk: 14 },
 };
 
+const ARMOR = {
+  light: { label: 'Light Armor', emoji: '🛡️', price: 500, wantedReduction: 0.10, battleDef: 2 },
+  medium: { label: 'Medium Armor', emoji: '🛡️🛡️', price: 1500, wantedReduction: 0.20, battleDef: 5 },
+  heavy: { label: 'Heavy Armor', emoji: '🛡️🛡️🛡️', price: 5000, wantedReduction: 0.35, battleDef: 10 },
+};
+
+const DRAG_RACE = { entry: 200, payout: 700, carBonus: { hustler: 0.55, muscle: 0.65, sport: 0.72, hyper: 0.85 } };
+const DRIFT_RACE = { entry: 150, payout: 500, carBonus: { hustler: 0.50, muscle: 0.60, sport: 0.68, hyper: 0.80 } };
+
 function isJailed(user, now = Date.now()) {
   return (user.jailUntil || 0) > now;
 }
@@ -77,7 +86,13 @@ function doJob(user, jobKey, opts = {}) {
 }
 
 function crimeChance(user) {
-  return Math.max(0.3, 0.72 - (user.wanted || 0) * 0.04) + weaponBonus(user);
+  const armorReduction = user.armor && ARMOR[user.armor] ? ARMOR[user.armor].wantedReduction : 0;
+  return Math.max(0.3, 0.72 - (user.wanted || 0) * 0.04) + weaponBonus(user) + armorReduction;
+}
+
+function armorDef(user) {
+  const a = user.armor && ARMOR[user.armor];
+  return a ? a.battleDef : 0;
 }
 
 function crime(user, opts = {}) {
@@ -176,6 +191,64 @@ function buyWeapon(user, key) {
   return user.weapon;
 }
 
+function sellCar(user) {
+  if (!user.car) throw new Error("You don't own a car to sell — buy one with !buycar.");
+  const car = CARS[user.car];
+  const payout = Math.floor(car.price * 0.5);
+  economy.addMoney(user, payout);
+  const sold = user.car;
+  user.car = null;
+  return { sold, payout, label: car.label, money: user.money };
+}
+
+function buyArmor(user, type) {
+  const a = ARMOR[String(type || '').toLowerCase()];
+  if (!a) throw new Error(`Unknown armor "${type}". For sale: ${Object.keys(ARMOR).join(', ')}.`);
+  if (user.armor) throw new Error(`You already have ${user.armor} armor equipped. Sell it first or replace it.`);
+  economy.spendMoney(user, a.price, `the ${a.label}`);
+  user.armor = String(type).toLowerCase();
+  return { type: user.armor, price: a.price, money: user.money };
+}
+
+function dragRace(user, opts = {}) {
+  return doRace(user, DRAG_RACE, opts);
+}
+
+function driftRace(user, opts = {}) {
+  return doRace(user, DRIFT_RACE, opts);
+}
+
+function doRace(user, raceType, opts = {}) {
+  const rng = opts.rng || Math.random;
+  const now = opts.now != null ? opts.now : Date.now();
+  assertFree(user, now);
+  if (!user.car) throw new Error("You need a car to race — see !garage / !buycar.");
+  economy.spendEnergy(user, 15, opts);
+  economy.spendMoney(user, raceType.entry, 'the race entry fee');
+  const carBonus = raceType.carBonus[user.car] || 0.45;
+  const win = rng() < carBonus;
+  const payout = win ? raceType.payout : 0;
+  if (win) economy.addMoney(user, payout);
+  economy.addSkillXp(user, 'gta', win ? 16 : 8);
+  if (win) economy.addXP(user, 12);
+  user.stats.races = (user.stats.races || 0) + 1;
+  if (win) user.stats.raceWins = (user.stats.raceWins || 0) + 1;
+  return { win, payout, entry: raceType.entry, car: user.car };
+}
+
+function criminalRecord(user) {
+  return {
+    wanted: user.wanted || 0,
+    jailed: user.jailUntil && user.jailUntil > Date.now(),
+    crimes: user.stats.crimes || 0,
+    heists: user.stats.heists || 0,
+    gtaJobs: user.stats.gtaJobs || 0,
+    jailedCount: user.stats.jailed || 0,
+    races: user.stats.races || 0,
+    raceWins: user.stats.raceWins || 0,
+  };
+}
+
 function garageStatus(user, now = Date.now()) {
   return {
     car: user.car ? { key: user.car, ...CARS[user.car] } : null,
@@ -187,7 +260,7 @@ function garageStatus(user, now = Date.now()) {
 }
 
 module.exports = {
-  JOBS, CARS, WEAPONS,
-  isJailed, assertFree, weaponBonus, weaponAtk, crimeChance,
-  doJob, crime, heist, race, bribe, buyCar, buyWeapon, garageStatus,
+  JOBS, CARS, WEAPONS, ARMOR,
+  isJailed, assertFree, weaponBonus, weaponAtk, armorDef, crimeChance,
+  doJob, crime, heist, race, dragRace, driftRace, bribe, buyCar, buyWeapon, buyArmor, sellCar, garageStatus, criminalRecord,
 };

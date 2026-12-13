@@ -48,6 +48,7 @@ function defaultUser(id, name = 'User', defaults = DEFAULTS, now = Date.now()) {
     wanted: 0,
     car: null,
     weapon: null,
+    armor: 0, // damage reduction for crime/heist/battle
     createdAt: now,
   };
 }
