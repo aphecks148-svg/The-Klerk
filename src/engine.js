@@ -71,13 +71,20 @@ function createEngine({ config = {}, registry, store, services, cooldowns } = {}
       const io = helpers.makeIo(api, event);
       const reply = io.reply;
 
+      // Antibot: block known bots when enabled.
+      if (group.settings.antibot && group.botBlockList && group.botBlockList[senderID]) {
+        await reply('🤖 Bots are not allowed in this group.');
+        return true;
+      }
+
       // Welcome new users (first message in a group with welcome on).
       if (group.settings.welcome) {
         const welcomed = welcomedMap.get(threadID) || new Set();
         welcomedMap.set(threadID, welcomed);
         if (!welcomed.has(senderID)) {
           welcomed.add(senderID);
-          await reply(`👋 Welcome to the group, ${event.senderName || 'User'}!`);
+          const text = group.settings.welcomeText || `👋 Welcome to the group, ${event.senderName || 'User'}!`;
+          await reply(text);
         }
       }
 
@@ -104,8 +111,12 @@ function createEngine({ config = {}, registry, store, services, cooldowns } = {}
 
       // Non-command message: enforcement checks.
       if (!parsed) {
+        const isWhitelisted = group.whitelist && group.whitelist[senderID];
+        const spamKey = `${threadID}:${senderID}`;
+        const now = Date.now();
+
         // Antilink: remove messages containing URLs.
-        if (group.settings.antilink && /https?:\/\/|www\./i.test(event.body)) {
+        if (group.settings.antilink && !isWhitelisted && /https?:\/\/|www\./i.test(event.body)) {
           await reply('🔗 Links are not allowed in this chat.');
           if (api && typeof api.deleteMessage === 'function' && event.messageID) {
             try { await api.deleteMessage(String(event.messageID)); } catch {}
@@ -113,16 +124,29 @@ function createEngine({ config = {}, registry, store, services, cooldowns } = {}
           return true;
         }
 
+        // Blacklist: banned words.
+        if (!isWhitelisted && group.blacklist && group.blacklist.length) {
+          const lower = event.body.toLowerCase();
+          const hit = group.blacklist.find((w) => lower.includes(w.toLowerCase()));
+          if (hit) {
+            await reply(`🚫 Your message contains a banned word: "${hit}".`);
+            return true;
+          }
+        }
+
         // Antispam: too many messages in a short window.
-        const spamKey = `${threadID}:${senderID}`;
-        const now = Date.now();
-        const times = spamMap.get(spamKey) || [];
-        times.push(now);
-        const recent = times.filter((t) => now - t < 10000);
-        spamMap.set(spamKey, recent);
-        if (recent.length > 6) {
-          await reply('🛡️ Slow down — anti-spam triggered.');
-          return true;
+        if (!isWhitelisted) {
+          const times = spamMap.get(spamKey) || [];
+          times.push(now);
+          const recent = times.filter((t) => now - t < 10000);
+          spamMap.set(spamKey, recent);
+          if (recent.length > 6) {
+            await reply('🛡️ Slow down — anti-spam triggered.');
+            if (group.settings.autokick && api && typeof api.kickGroupMember === 'function') {
+              try { await api.kickGroupMember(senderID, String(threadID)); } catch {}
+            }
+            return true;
+          }
         }
 
         // Slowmode: minimum delay between messages.

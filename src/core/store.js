@@ -83,11 +83,18 @@ function defaultGroup(id, name = '') {
     settings: {
       prefix: null, maintenance: false, pokemonAutoSpawn: true,
       antilink: false, antispam: false, welcome: false, lockgroup: false, slowmode: 0,
+      antibot: false, antidelete: false, autokick: false, grouplock: null,
+      welcomeText: null, goodbyeText: null,
     },
     disabled: [], // command names turned off in this chat
     banned: {},   // uid -> {since, name}
     muted: {},    // uid -> {until, reason, by}
     warnings: {}, // uid -> [{reason, at, by}]
+    nicknames: {},// uid -> custom display name in this group
+    whitelist: {},// uid -> bypasses antilink/antispam/blacklist
+    blacklist: [],// banned words in this group
+    deletedMsgs: [],// {mid, by, at} for antidelete
+    botBlockList: {},// uid -> {since} for antibot
     pokemonSpawn: null, // {active, name, emoji, type, rarity, catchRate, cp, spawnAt, expiresAt}
     pokemonLastSpawnAt: 0,
   };

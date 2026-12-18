@@ -824,10 +824,16 @@ module.exports = [
   /* ---------------- slowmode ---------------- */
   {
     name: 'slowmode', aliases: ['slow'], category: 'Admin', permission: 'groupAdmin', cooldown: 3,
-    description: 'Set slowmode delay between messages', usage: 'slowmode 5s',
+    description: 'Set slowmode delay between messages', usage: 'slowmode 5s | off',
     async execute(ctx) {
-      const ms = parseDuration(ctx.args[0]);
-      if (ms == null || ms < 0) throw new Error(`Usage: ${ctx.prefix}slowmode <duration> e.g. 5s, 30s, 1m`);
+      const v = String(ctx.args[0] || '').toLowerCase();
+      if (v === 'off') {
+        ctx.group.settings.slowmode = 0;
+        await ctx.reply('⏱️ Slowmode OFF.');
+        return;
+      }
+      const ms = parseDuration(v);
+      if (ms == null || ms < 0) throw new Error(`Usage: ${ctx.prefix}slowmode <duration> e.g. 5s, 30s, 1m | off`);
       if (ms > 3600000) throw new Error('Max slowmode is 1 hour.');
       ctx.group.settings.slowmode = ms;
       await ctx.reply(`⏱️ Slowmode set to ${duration(ms)}.`);
@@ -956,4 +962,124 @@ module.exports = [
       await ctx.reply(`📉 ${target.name} (${targetID}) removed from bot admins.`);
     },
   },
+
+  /* ---------------- setnickname ---------------- */
+  {
+    name: 'setnickname', aliases: ['nickset'], category: 'Admin', permission: 'groupAdmin', cooldown: 3,
+    description: 'Set a custom nickname for a user in this group', usage: 'setnickname @user <name>',
+    async execute(ctx) {
+      const targetID = ctx.targetID();
+      if (!targetID) throw new Error(`Usage: ${ctx.prefix}setnickname @user <name>`);
+      const name = ctx.rawArgs.slice(ctx.rawArgs.indexOf(' ') + 1).trim();
+      if (!name) throw new Error(`Usage: ${ctx.prefix}setnickname @user <name>`);
+      if (!ctx.group.nicknames) ctx.group.nicknames = {};
+      ctx.group.nicknames[String(targetID)] = name;
+      logModAction(ctx.group, ctx.senderID, ctx.user.name, targetID, ctx.targetName('them'), 'setnickname');
+      await ctx.reply(`📛 Nickname set for ${ctx.targetName('them')}: "${name}".`);
+    },
+  },
+
+  /* ---------------- antibot ---------------- */
+  {
+    name: 'antibot', aliases: ['blockbots'], category: 'Admin', permission: 'groupAdmin', cooldown: 3,
+    description: 'Block other bots from this group', usage: 'antibot on|off',
+    async execute(ctx) {
+      const v = String(ctx.args[0] || '').toLowerCase();
+      if (v !== 'on' && v !== 'off') throw new Error(`Usage: ${ctx.prefix}antibot on|off`);
+      ctx.group.settings.antibot = v === 'on';
+      await ctx.reply(v === 'on' ? '🤖 Anti-bot ON — bots will be blocked.' : '✅ Anti-bot OFF.');
+    },
+  },
+
+  /* ---------------- antidelete ---------------- */
+  {
+    name: 'antidelete', aliases: ['antidel', 'showdelete'], category: 'Admin', permission: 'groupAdmin', cooldown: 3,
+    description: 'Track and show deleted messages', usage: 'antidelete on|off',
+    async execute(ctx) {
+      const v = String(ctx.args[0] || '').toLowerCase();
+      if (v !== 'on' && v !== 'off') throw new Error(`Usage: ${ctx.prefix}antidelete on|off`);
+      ctx.group.settings.antidelete = v === 'on';
+      if (!ctx.group.deletedMsgs) ctx.group.deletedMsgs = [];
+      await ctx.reply(v === 'on' ? '🗑️ Anti-delete ON — deleted messages will be tracked.' : '✅ Anti-delete OFF.');
+    },
+  },
+
+  /* ---------------- autokick ---------------- */
+  {
+    name: 'autokick', aliases: ['antikick'], category: 'Admin', permission: 'groupAdmin', cooldown: 3,
+    description: 'Auto-kick users who trigger anti-spam', usage: 'autokick on|off',
+    async execute(ctx) {
+      const v = String(ctx.args[0] || '').toLowerCase();
+      if (v !== 'on' && v !== 'off') throw new Error(`Usage: ${ctx.prefix}autokick on|off`);
+      ctx.group.settings.autokick = v === 'on';
+      await ctx.reply(v === 'on' ? '🦶 Auto-kick ON — spammers will be kicked.' : '✅ Auto-kick OFF.');
+    },
+  },
+
+  /* ---------------- setwelcome ---------------- */
+  {
+    name: 'setwelcome', aliases: ['setwelcometext'], category: 'Admin', permission: 'groupAdmin', cooldown: 3,
+    description: 'Set a custom welcome message', usage: 'setwelcome <text>',
+    async execute(ctx) {
+      if (!ctx.rawArgs) throw new Error(`Usage: ${ctx.prefix}setwelcome <text>`);
+      ctx.group.settings.welcomeText = ctx.rawArgs.trim();
+      await ctx.reply(`👋 Custom welcome text set.`);
+
+    },
+  },
+
+  /* ---------------- setgoodbye ---------------- */
+  {
+    name: 'setgoodbye', aliases: ['setgoodbyetext'], category: 'Admin', permission: 'groupAdmin', cooldown: 3,
+    description: 'Set a custom goodbye message', usage: 'setgoodbye <text>',
+    async execute(ctx) {
+      if (!ctx.rawArgs) throw new Error(`Usage: ${ctx.prefix}setgoodbye <text>`);
+      ctx.group.settings.goodbyeText = ctx.rawArgs.trim();
+      await ctx.reply(`👋 Custom goodbye text set.`);
+    },
+  },
+
+  /* ---------------- grouplock ---------------- */
+  {
+    name: 'grouplock', aliases: ['locksettings'], category: 'Admin', permission: 'groupAdmin', cooldown: 3,
+    description: 'Lock group name/picture from being changed', usage: 'grouplock name|pic|both|off',
+    async execute(ctx) {
+      const v = String(ctx.args[0] || '').toLowerCase();
+      if (v !== 'name' && v !== 'pic' && v !== 'both' && v !== 'off') {
+        throw new Error(`Usage: ${ctx.prefix}grouplock name|pic|both|off`);
+      }
+      ctx.group.settings.grouplock = v === 'off' ? null : v;
+      await ctx.reply(`🔒 Group lock set to "${v}".`);
+    },
+  },
+
+  /* ---------------- whitelist ---------------- */
+  {
+    name: 'whitelist', aliases: ['allow', 'bypass'], category: 'Admin', permission: 'groupAdmin', cooldown: 3,
+    description: 'Let a user bypass antilink/antispam/blacklist', usage: 'whitelist @user',
+    async execute(ctx) {
+      const targetID = ctx.targetID();
+      if (!targetID) throw new Error(`Usage: ${ctx.prefix}whitelist @user`);
+      if (!ctx.group.whitelist) ctx.group.whitelist = {};
+      ctx.group.whitelist[String(targetID)] = true;
+      logModAction(ctx.group, ctx.senderID, ctx.user.name, targetID, ctx.targetName('them'), 'whitelist');
+      await ctx.reply(`✅ ${ctx.targetName('them')} is whitelisted in this group.`);
+    },
+  },
+
+  /* ---------------- blacklist ---------------- */
+  {
+    name: 'blacklist', aliases: ['banword'], category: 'Admin', permission: 'groupAdmin', cooldown: 3,
+    description: 'Ban a word in this group', usage: 'blacklist <word>',
+    async execute(ctx) {
+      if (!ctx.rawArgs) throw new Error(`Usage: ${ctx.prefix}blacklist <word>`);
+      const word = ctx.rawArgs.trim();
+      if (!ctx.group.blacklist) ctx.group.blacklist = [];
+      if (ctx.group.blacklist.includes(word)) throw new Error(`"${word}" is already blacklisted.`);
+      ctx.group.blacklist.push(word);
+      logModAction(ctx.group, ctx.senderID, ctx.user.name, null, word, 'blacklist');
+      await ctx.reply(`🚫 "${word}" is now blacklisted in this group.`);
+    },
+  },
+
 ];
