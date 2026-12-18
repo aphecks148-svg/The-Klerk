@@ -176,22 +176,55 @@ module.exports = [
         if (!byCat.has(c.category)) byCat.set(c.category, []);
         byCat.get(c.category).push(c);
       }
-      const maxDisplay = (ctx.user.settings && ctx.user.settings.maxDisplay) || 50;
-      const lines = [`${ctx.config.botName || 'The Klerk'} — ${list.length} commands (prefix ${ctx.prefix})`];
-      let matched = false;
-      for (const [cat, cmds] of [...byCat.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
-        if (wanted && cat.toLowerCase() !== wanted) continue;
-        matched = true;
-        lines.push('', `📂 ${cat} (${cmds.length}):`);
-        const shown = cmds.slice(0, maxDisplay);
+
+      // Savage one-liners per category.
+      const savage = {
+        admin: 'Use !help admin to see the god-mode commands — only for those who think they own the chat.',
+        ai: 'Use !help ai to talk to a brain that costs more than your data plan.',
+        economy: 'Use !help economy to learn how not to be broke — your wallet will thank you.',
+        farming: 'Use !help farming to grow something besides your regrets.',
+        games: 'Use !help games to lose money faster than a casino.',
+        gta: 'Use !help gta to commit crimes from your couch.',
+        gathering: 'Use !help gathering to hunt, fish, mine like you\'re surviving the apocalypse.',
+        pets: 'Use !help pets to adopt something that won\'t leave you.',
+        pokemon: 'Use !help pokemon to catch \'em all and still be single.',
+        quests: 'Use !help quests to do chores for fake money.',
+        rpg: 'Use !help rpg to battle monsters because real life is too easy.',
+        settings: 'Use !help settings to pretend you\'re configuring something important.',
+        social: 'Use !help social to find friends you don\'t have in real life.',
+        system: 'Use !help system for the basics — like how to read this help menu.',
+      };
+
+      // If a specific category is requested, list its commands (existing behavior).
+      if (wanted) {
+        const matched = [...byCat.entries()].filter(([cat]) => cat.toLowerCase() === wanted);
+        if (!matched.length) {
+          return await ctx.reply(`No category "${ctx.args[0]}". Try: ${[...byCat.keys()].join(', ')}`);
+        }
+        const maxDisplay = (ctx.user.settings && ctx.user.settings.maxDisplay) || 50;
+        const lines = [`${ctx.config.botName || 'The Klerk'} — ${matched[0][1].length} commands in "${matched[0][0]}" (prefix ${ctx.prefix}):`];
+        const shown = matched[0][1].slice(0, maxDisplay);
         for (const c of shown) {
           lines.push(`  ${ctx.prefix}${c.name}${c.usage ? ` ${c.usage}` : ''}`);
         }
-        if (cmds.length > maxDisplay) lines.push(`   …and ${cmds.length - maxDisplay} more (use ${ctx.prefix}setmaxdisplay to raise the limit).`);
+        if (matched[0][1].length > maxDisplay) lines.push(`   …and ${matched[0][1].length - maxDisplay} more (use ${ctx.prefix}setmaxdisplay to raise the limit).`);
+        return await ctx.reply(lines.join('\n').slice(0, 12000));
       }
-      if (wanted && !matched) lines.push(`No category "${ctx.args[0]}". Try: ${[...byCat.keys()].join(', ')}`);
-      lines.push('', `Tip: ${ctx.prefix}help <category> e.g. ${ctx.prefix}help economy`);
-await ctx.reply(lines.join('\n').slice(0, 12000));
+
+      // No category: show just the category names with hints and savage replies.
+      const lines = [`${ctx.config.botName || 'The Klerk'} — ${list.length} commands across ${byCat.size} categories (prefix ${ctx.prefix})`];
+      lines.push('');
+      lines.push('📂 CATEGORIES:');
+      for (const [cat] of [...byCat.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+        const hint = savage[cat] || `Use ${ctx.prefix}help ${cat} to see what this category does.`;
+        lines.push(`  • ${ctx.prefix}help ${cat} — ${byCat.get(cat).length} commands`);
+        lines.push(`    ${hint}`);
+      }
+      lines.push('');
+      lines.push(`💡 Pick a category: ${ctx.prefix}help <name> — e.g. ${ctx.prefix}help economy`);
+      lines.push(`🗡️ Don't be shy. The commands won't bite. Much.`);
+
+      await ctx.reply(lines.join('\n').slice(0, 12000));
     },
   },
   {
