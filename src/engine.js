@@ -26,6 +26,9 @@ function createEngine({ config = {}, registry, store, services, cooldowns } = {}
   }
   const cd = cooldowns || new Cooldowns();
   const adminCache = new Map(); // threadID -> {admins:Set, expires}
+  const slowmodeMap = new Map();   // "${threadID}:${senderID}" -> last message ms
+  const spamMap = new Map();       // "${threadID}:${senderID}" -> number[] of recent message times
+  const welcomedMap = new Map();   // threadID -> Set of welcomed senderIDs
 
   async function isGroupAdmin(api, event, senderID) {
     if (!event || !event.isGroup || !api || typeof api.getThreadInfo !== 'function') return false;
@@ -68,6 +71,16 @@ function createEngine({ config = {}, registry, store, services, cooldowns } = {}
       const io = helpers.makeIo(api, event);
       const reply = io.reply;
 
+      // Welcome new users (first message in a group with welcome on).
+      if (group.settings.welcome) {
+        const welcomed = welcomedMap.get(threadID) || new Set();
+        welcomedMap.set(threadID, welcomed);
+        if (!welcomed.has(senderID)) {
+          welcomed.add(senderID);
+          await reply(`👋 Welcome to the group, ${event.senderName || 'User'}!`);
+        }
+      }
+
       // Auto-spawn a pokemon every 15 minutes in chats where enabled
       // (requires at least one manual !pokespawn to start the cycle)
       if (group.settings.pokemonAutoSpawn !== false && !group.pokemonSpawn) {
@@ -79,8 +92,51 @@ function createEngine({ config = {}, registry, store, services, cooldowns } = {}
 
       const parsed = parseCommand(event.body, prefix);
 
-      // Non-command message: check for a pokemon catch attempt
+      // Muted users cannot run commands in this group.
+      const mute = group.muted && group.muted[senderID];
+      if (mute && Date.now() < mute.until && parsed) {
+        await reply(`🔇 You are muted from commands until ${new Date(mute.until).toLocaleTimeString()}.`);
+        return true;
+      }
+      if (mute && Date.now() >= mute.until) {
+        delete group.muted[senderID];
+      }
+
+      // Non-command message: enforcement checks.
       if (!parsed) {
+        // Antilink: remove messages containing URLs.
+        if (group.settings.antilink && /https?:\/\/|www\./i.test(event.body)) {
+          await reply('🔗 Links are not allowed in this chat.');
+          if (api && typeof api.deleteMessage === 'function' && event.messageID) {
+            try { await api.deleteMessage(String(event.messageID)); } catch {}
+          }
+          return true;
+        }
+
+        // Antispam: too many messages in a short window.
+        const spamKey = `${threadID}:${senderID}`;
+        const now = Date.now();
+        const times = spamMap.get(spamKey) || [];
+        times.push(now);
+        const recent = times.filter((t) => now - t < 10000);
+        spamMap.set(spamKey, recent);
+        if (recent.length > 6) {
+          await reply('🛡️ Slow down — anti-spam triggered.');
+          return true;
+        }
+
+        // Slowmode: minimum delay between messages.
+        const slowMs = group.settings.slowmode || 0;
+        if (slowMs > 0) {
+          const last = slowmodeMap.get(spamKey) || 0;
+          if (now - last < slowMs) {
+            await reply(`⏱️ Slowmode: wait ${Math.ceil((slowMs - (now - last)) / 1000)}s before sending again.`);
+            return true;
+          }
+          slowmodeMap.set(spamKey, now);
+        }
+
+        // Check for a pokemon catch attempt
         const spawn = group.pokemonSpawn;
         if (spawn && spawn.active && Date.now() < spawn.expiresAt) {
           const guess = String(event.body).trim();
