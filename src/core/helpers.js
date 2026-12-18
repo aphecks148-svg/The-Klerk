@@ -112,7 +112,6 @@ function makeIo(api, event) {
     }
     try {
       const res = api.sendMessage(body, threadID, messageID, isSingleUser);
-      console.log(`[DEBUG] sendMessage called to thread ${threadID}, result=${JSON.stringify(res && (res.messageID || res))}`);
       return res && typeof res.then === 'function' ? await res : res;
     } catch (err) {
       console.error(`[io] sendMessage failed on thread ${threadID}: ${err && err.message}`);

@@ -14,6 +14,7 @@ module.exports = {
   appstatePath: process.env.APPSTATE_PATH || './appstate.json',
   ownerIds: list(process.env.ADMIN_IDS),
   mongoUri: process.env.MONGO_URI || '',
+  autoReact: process.env.AUTO_REACT !== 'false',
   groqApiKey: process.env.GROQ_API_KEY || '',
   groqModel: process.env.GROQ_MODEL || 'llama-3.3-70b-versatile',
   storePath: process.env.STORE_PATH || './data/store.json',
