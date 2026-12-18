@@ -1603,6 +1603,633 @@ async function renderClaim(user, result) {
 /*  Module exports                                                    */
 /* ------------------------------------------------------------------ */
 
+/* ------------------------------------------------------------------ */
+/*  SOCIAL CARDS                                                      */
+/* ------------------------------------------------------------------ */
+
+/* ---------- COUPLE — pink/red ---------- */
+
+async function renderCouple(user) {
+  const c = lib();
+  if (!c) return null;
+  const W = 920; const H = 640;
+  const canvas = c.createCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+  background(ctx, W, H, '#ff6b9d');
+
+  panel(ctx, 32, 32, W - 64, 110, 24, 'rgba(255,255,255,0.10)', '#ffd166');
+  text(ctx, '💍  COUPLE  💍', 72, 88, 44, '#ffd166');
+  text(ctx, String(user.name || 'Player').slice(0, 24), 72, 126, 28, '#ffffff');
+
+  const gx = 72; const gw = W - 144;
+
+  if (user.partner) {
+    const pics = {};
+    pics[user.id] = await fetchProfilePic(user.id);
+    pics[user.partner.id] = await fetchProfilePic(user.partner.id);
+    panel(ctx, gx, 172, gw / 2 - 10, 220, 16, 'rgba(255,255,255,0.08)');
+    await drawAvatar(ctx, pics[user.id], gx + gw / 4, 260, 60, user.name[0], '#ff6b9d');
+    text(ctx, user.name, gx + gw / 4, 350, 28, '#ffffff', '700', 'sans-serif');
+    text(ctx, `💍 Partner (Lv.${user.level})`, gx + gw / 4, 380, 20, '#ffd166', '400');
+    panel(ctx, gx + gw / 2 + 10, 172, gw / 2 - 10, 220, 16, 'rgba(255,255,255,0.08)');
+    await drawAvatar(ctx, pics[user.partner.id], gx + gw * 3 / 4, 260, 60, user.partner.name[0], '#ff6b9d');
+    text(ctx, user.partner.name, gx + gw * 3 / 4, 350, 28, '#ffffff', '700', 'sans-serif');
+    text(ctx, `💍 Partner (Lv.${user.level})`, gx + gw * 3 / 4, 380, 20, '#ffd166', '400');
+    text(ctx, `💍 Married since ${new Date(user.partner.since).toLocaleDateString('en-US')}`, gx, 440, 22, '#ffffff');
+  } else {
+    panel(ctx, gx, 172, gw, 220, 16, 'rgba(255,255,255,0.08)');
+    text(ctx, '💔 Single', gx + gw / 2 - measureText(ctx, '💔 Single', 40) / 2, 280, 40, '#ef476f');
+    text(ctx, 'Marry someone with !marry @tag', gx + gw / 2 - measureText(ctx, 'Marry someone with !marry @tag', 24) / 2, 330, 24, '#cfd8ff', '400');
+  }
+
+  if (user.bestie) {
+    text(ctx, `👯 Bestie: ${user.bestie.name} (Lv.${user.level})`, gx, 480, 22, '#8ecae6', '400');
+  }
+
+  panel(ctx, 32, H - 64, W - 64, 44, 12, 'rgba(0,0,0,0.3)');
+  text(ctx, `💬 Love is love — and friendship is always there.`, 72, H - 26, 20, '#ffd166', '400');
+
+  return canvas.toBuffer('image/png');
+}
+
+/* ---------- SHIP — purple/pink compatibility ---------- */
+
+async function renderShip(user, target, result) {
+  const c = lib();
+  if (!c) return null;
+  const W = 920; const H = 640;
+  const canvas = c.createCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+  background(ctx, W, H, '#6a0dad');
+
+  panel(ctx, 32, 32, W - 64, 110, 24, 'rgba(255,255,255,0.08)', '#ff6b9d');
+  text(ctx, '💘  SHIP CHECK  💘', 72, 88, 44, '#ff6b9d');
+  text(ctx, String(user.name || 'Player').slice(0, 24) + '  ❤️  ' + String(target.name || 'Player').slice(0, 24), 72, 126, 30, '#ffffff');
+
+  const pics = {};
+  pics[user.id] = await fetchProfilePic(user.id);
+  pics[target.id] = await fetchProfilePic(target.id);
+  const midX = W / 2;
+
+  await drawAvatar(ctx, pics[user.id], 160, 240, 80, user.name[0], '#6a0dad');
+  await drawAvatar(ctx, pics[target.id], 760, 240, 80, target.name[0], '#6a0dad');
+
+  text(ctx, user.name, 100, 350, 28, '#ffffff', '700');
+  text(ctx, target.name, 760 - measureText(ctx, target.name, 28) - 40, 350, 28, '#ffffff', '700');
+
+  text(ctx, '❤️', midX - 40, 340, 80, '#ff6b9d');
+
+  const score = result.score;
+  const barW = W - 240;
+  const barX = 120;
+  const barY = 430;
+  ctx.fillStyle = 'rgba(255,255,255,0.18)';
+  roundRect(ctx, barX, barY, barW, 40, 20); ctx.fill();
+  const fill = Math.max(40, Math.min(barW, barW * score / 100));
+  ctx.fillStyle = score >= 90 ? '#06d6a0' : score >= 75 ? '#ffd166' : '#ff6b9d';
+  roundRect(ctx, barX, barY, fill, 40, 20); ctx.fill();
+  text(ctx, `${score}% — ${result.label}`, midX - measureText(ctx, `${score}% — ${result.label}`, 30) / 2, 490, 30, '#ffffff');
+
+  panel(ctx, 32, H - 64, W - 64, 44, 12, 'rgba(0,0,0,0.3)');
+  text(ctx, `💬 ${score >= 90 ? 'Soulmate energy detected.' : score >= 75 ? 'Pretty good chemistry.' : 'Just friends is fine too.'}`, 72, H - 26, 20, '#ffd166', '400');
+
+  return canvas.toBuffer('image/png');
+}
+
+/* ---------- FRIENDS — cyan/purple social circle ---------- */
+
+async function renderFriends(user) {
+  const c = lib();
+  if (!c) return null;
+  const W = 920; const H = 640;
+  const canvas = c.createCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+  background(ctx, W, H, '#c77dff');
+
+  panel(ctx, 32, 32, W - 64, 110, 24, 'rgba(255,255,255,0.08)', '#8ecae6');
+  text(ctx, '👯  SOCIAL CIRCLE  👯', 72, 88, 44, '#8ecae6');
+  text(ctx, String(user.name || 'Player').slice(0, 24), 72, 126, 28, '#ffffff');
+
+  const gx = 72; const gw = W - 144;
+
+  if (user.partner) {
+    const pics = { [user.id]: await fetchProfilePic(user.id), [user.partner.id]: await fetchProfilePic(user.partner.id) };
+    panel(ctx, gx, 162, gw / 2 - 10, 180, 16, 'rgba(255,255,255,0.08)');
+    await drawAvatar(ctx, pics[user.partner.id], gx + gw / 4, 240, 48, user.partner.name[0], '#ff6b9d');
+    text(ctx, user.partner.name, gx + gw / 4 - measureText(ctx, user.partner.name, 24) / 2, 310, 24, '#ffffff', '700');
+    text(ctx, '💍 Partner', gx + gw / 4, 336, 18, '#ffd166', '400');
+  } else {
+    panel(ctx, gx, 162, gw / 2 - 10, 180, 16, 'rgba(255,255,255,0.05)');
+    text(ctx, '💔 No partner', gx + gw / 4 - measureText(ctx, '💔 No partner', 24) / 2, 250, 24, '#8ecae6', '400');
+  }
+
+  if (user.bestie) {
+    const pics = { [user.id]: await fetchProfilePic(user.id), [user.bestie.id]: await fetchProfilePic(user.bestie.id) };
+    panel(ctx, gx + gw / 2 + 10, 162, gw / 2 - 10, 180, 16, 'rgba(255,255,255,0.08)');
+    await drawAvatar(ctx, pics[user.bestie.id], gx + gw * 3 / 4, 240, 48, user.bestie.name[0], '#06d6a0');
+    text(ctx, user.bestie.name, gx + gw * 3 / 4 - measureText(ctx, user.bestie.name, 24) / 2, 310, 24, '#ffffff', '700');
+    text(ctx, '👯 Bestie', gx + gw * 3 / 4, 336, 18, '#06d6a0', '400');
+  } else {
+    panel(ctx, gx + gw / 2 + 10, 162, gw / 2 - 10, 180, 16, 'rgba(255,255,255,0.05)');
+    text(ctx, '👯 No bestie', gx + gw * 3 / 4 - measureText(ctx, '👯 No bestie', 24) / 2, 250, 24, '#8ecae6', '400');
+  }
+
+  if (user.crush) {
+    const pics = { [user.crush.id]: await fetchProfilePic(user.crush.id) };
+    panel(ctx, gx, 372, gw, 120, 16, 'rgba(255,255,255,0.08)');
+    await drawAvatar(ctx, pics[user.crush.id], gx + 100, 430, 44, user.crush.name[0], '#c77dff');
+    text(ctx, user.crush.name, gx + 180, 418, 26, '#ffffff', '700');
+    text(ctx, '💘 Crush (secret)', gx + 180, 444, 20, '#c77dff', '400');
+  } else {
+    panel(ctx, gx, 372, gw, 120, 16, 'rgba(255,255,255,0.05)');
+    text(ctx, '💘 No crush', gx + 100, 430, 24, '#8ecae6', '400');
+  }
+
+  if (user.nickname) {
+    text(ctx, `🏷️ Nickname: ${user.nickname}`, gx, 512, 22, '#ffd166', '400');
+  }
+
+  panel(ctx, 32, H - 64, W - 64, 44, 12, 'rgba(0,0,0,0.3)');
+  text(ctx, `💬 Your people. Cherish them.`, 72, H - 26, 20, '#ffd166', '400');
+
+  return canvas.toBuffer('image/png');
+}
+
+/* ---------- RELATIONSHIP STATUS — red ---------- */
+
+async function renderRelationshipStatus(user) {
+  const c = lib();
+  if (!c) return null;
+  const W = 920; const H = 520;
+  const canvas = c.createCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+  background(ctx, W, H, '#ff6b9d');
+
+  panel(ctx, 32, 32, W - 64, 110, 24, 'rgba(255,255,255,0.10)', '#ffd166');
+  text(ctx, '💍  RELATIONSHIP STATUS  💍', 72, 88, 44, '#ffd166');
+  text(ctx, String(user.name || 'Player').slice(0, 24), 72, 126, 28, '#ffffff');
+
+  const gx = 72; const gw = W - 144;
+
+  if (user.partner) {
+    const pics = { [user.id]: await fetchProfilePic(user.id), [user.partner.id]: await fetchProfilePic(user.partner.id) };
+    panel(ctx, gx, 172, gw / 2 - 10, 200, 16, 'rgba(255,255,255,0.08)');
+    await drawAvatar(ctx, pics[user.id], gx + gw / 4, 250, 60, user.name[0], '#ff6b9d');
+    text(ctx, user.name, gx + gw / 4 - measureText(ctx, user.name, 26) / 2, 340, 26, '#ffffff', '700');
+    text(ctx, `💍 Since ${new Date(user.partner.since).toLocaleDateString('en-US')}`, gx + gw / 4, 370, 20, '#ffd166', '400');
+    panel(ctx, gx + gw / 2 + 10, 172, gw / 2 - 10, 200, 16, 'rgba(255,255,255,0.08)');
+    await drawAvatar(ctx, pics[user.partner.id], gx + gw * 3 / 4, 250, 60, user.partner.name[0], '#ff6b9d');
+    text(ctx, user.partner.name, gx + gw * 3 / 4 - measureText(ctx, user.partner.name, 26) / 2, 340, 26, '#ffffff', '700');
+    text(ctx, `💍 Partner`, gx + gw * 3 / 4, 370, 20, '#ffd166', '400');
+    const days = Math.floor((Date.now() - new Date(user.partner.since)) / 86400000);
+    text(ctx, `💍 Together for ${days} day${days === 1 ? '' : 's'}`, gx, 420, 24, '#ffffff');
+  } else {
+    panel(ctx, gx, 172, gw, 200, 16, 'rgba(255,255,255,0.08)');
+    text(ctx, '💔 Single', gx + gw / 2 - measureText(ctx, '💔 Single', 40) / 2, 270, 40, '#ef476f');
+    text(ctx, 'Marry someone with !marry @tag', gx + gw / 2 - measureText(ctx, 'Marry someone with !marry @tag', 24) / 2, 320, 24, '#cfd8ff', '400');
+  }
+
+  panel(ctx, 32, H - 64, W - 64, 44, 12, 'rgba(0,0,0,0.3)');
+  text(ctx, `💬 Love is patient — and time flies with your person.`, 72, H - 26, 20, '#ffd166', '400');
+
+  return canvas.toBuffer('image/png');
+}
+
+/* ---------- ANNIVERSARY — gold/rose ---------- */
+
+async function renderAnniversary(user, partner, days) {
+  const c = lib();
+  if (!c) return null;
+  const W = 920; const H = 560;
+  const canvas = c.createCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+  background(ctx, W, H, '#1a1a2e');
+
+  panel(ctx, 32, 32, W - 64, 110, 24, 'rgba(255,255,255,0.08)', '#ffd166');
+  text(ctx, '💍  ANNIVERSARY  💍', 72, 88, 44, '#ffd166');
+  text(ctx, String(user.name || 'Player').slice(0, 24), 72, 126, 28, '#ffffff');
+
+  const pics = { [user.id]: await fetchProfilePic(user.id), [partner.id]: await fetchProfilePic(partner.id) };
+  const gx = 72; const gw = W - 144;
+
+  panel(ctx, gx, 172, gw / 2 - 10, 240, 16, 'rgba(255,255,255,0.08)');
+  await drawAvatar(ctx, pics[user.id], gx + gw / 4, 260, 70, user.name[0], '#ffd166');
+  text(ctx, user.name, gx + gw / 4 - measureText(ctx, user.name, 30) / 2, 370, 30, '#ffffff', '700');
+  text(ctx, '💍 You', gx + gw / 4, 400, 22, '#ffd166', '400');
+
+  panel(ctx, gx + gw / 2 + 10, 172, gw / 2 - 10, 240, 16, 'rgba(255,255,255,0.08)');
+  await drawAvatar(ctx, pics[partner.id], gx + gw * 3 / 4, 260, 70, partner.name[0], '#ff6b9d');
+  text(ctx, partner.name, gx + gw * 3 / 4 - measureText(ctx, partner.name, 30) / 2, 370, 30, '#ffffff', '700');
+  text(ctx, '💍 Your partner', gx + gw * 3 / 4, 400, 22, '#ff6b9d', '400');
+
+  const since = new Date(user.partner.since);
+  text(ctx, `💍 ${days} day${days === 1 ? '' : 's'} together since ${since.toLocaleDateString('en-US')}`, gx, 460, 26, '#ffd166');
+
+  panel(ctx, 32, H - 64, W - 64, 44, 12, 'rgba(0,0,0,0.3)');
+  text(ctx, `💬 ${days >= 365 ? 'One full year! 🎉' : 'Still growing together.'}`, 72, H - 26, 20, '#ffd166', '400');
+
+  return canvas.toBuffer('image/png');
+}
+
+/* ---------- LOVE LETTER — pink/purple ---------- */
+
+async function renderLoveLetter(user, target) {
+  const c = lib();
+  if (!c) return null;
+  const W = 920; const H = 640;
+  const canvas = c.createCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+  background(ctx, W, H, '#ff6b9d');
+
+  panel(ctx, 32, 32, W - 64, 110, 24, 'rgba(255,255,255,0.10)', '#c77dff');
+  text(ctx, '💌  LOVE LETTER  💌', 72, 88, 44, '#c77dff');
+  text(ctx, String(user.name || 'Player').slice(0, 24), 72, 126, 28, '#ffffff');
+
+  const pics = { [user.id]: await fetchProfilePic(user.id), [target.id]: await fetchProfilePic(target.id) };
+  const gx = 72; const gw = W - 144;
+
+  panel(ctx, gx, 172, gw / 2 - 10, 180, 16, 'rgba(255,255,255,0.08)');
+  await drawAvatar(ctx, pics[user.id], gx + gw / 4, 240, 60, user.name[0], '#ff6b9d');
+  text(ctx, user.name, gx + gw / 4 - measureText(ctx, user.name, 26) / 2, 330, 26, '#ffffff', '700');
+  text(ctx, '💌 From', gx + gw / 4, 356, 20, '#c77dff', '400');
+
+  panel(ctx, gx + gw / 2 + 10, 172, gw / 2 - 10, 180, 16, 'rgba(255,255,255,0.08)');
+  await drawAvatar(ctx, pics[target.id], gx + gw * 3 / 4, 240, 60, target.name[0], '#ff6b9d');
+  text(ctx, target.name, gx + gw * 3 / 4 - measureText(ctx, target.name, 26) / 2, 330, 26, '#ffffff', '700');
+  text(ctx, '💌 To', gx + gw * 3 / 4, 356, 20, '#c77dff', '400');
+
+  panel(ctx, gx, 382, gw, 140, 16, 'rgba(255,255,255,0.08)');
+  text(ctx, 'My dearest,', gx + 20, 410, 26, '#ffd166');
+  text(ctx, 'Every moment with you feels like a jackpot.', gx + 20, 440, 24, '#ffffff', '400');
+  text(ctx, 'Forever yours,', gx + 20, 476, 24, '#ffffff', '400');
+  text(ctx, String(user.name || 'Player').slice(0, 24), gx + gw - 20 - measureText(ctx, String(user.name || 'Player').slice(0, 24), 24), 476, 24, '#ffd166');
+
+  panel(ctx, 32, H - 64, W - 64, 44, 12, 'rgba(0,0,0,0.3)');
+  text(ctx, `💬 Love letters are forever.`, 72, H - 26, 20, '#ffd166', '400');
+
+  return canvas.toBuffer('image/png');
+}
+
+/* ---------- FRIENDSHIP TEST — cyan/blue ---------- */
+
+async function renderFriendshipTest(user, target, score, comment) {
+  const c = lib();
+  if (!c) return null;
+  const W = 920; const H = 640;
+  const canvas = c.createCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+  background(ctx, W, H, '#06d6a0');
+
+  panel(ctx, 32, 32, W - 64, 110, 24, 'rgba(255,255,255,0.10)', '#8ecae6');
+  text(ctx, '👯  FRIENDSHIP TEST  👯', 72, 88, 44, '#8ecae6');
+  text(ctx, String(user.name || 'Player').slice(0, 24) + '  ↔  ' + String(target.name || 'Player').slice(0, 24), 72, 126, 30, '#ffffff');
+
+  const pics = { [user.id]: await fetchProfilePic(user.id), [target.id]: await fetchProfilePic(target.id) };
+
+  await drawAvatar(ctx, pics[user.id], 160, 240, 80, user.name[0], '#06d6a0');
+  await drawAvatar(ctx, pics[target.id], 760, 240, 80, target.name[0], '#06d6a0');
+
+  text(ctx, user.name, 100, 350, 28, '#ffffff', '700');
+  text(ctx, target.name, 760 - measureText(ctx, target.name, 28) - 40, 350, 28, '#ffffff', '700');
+  text(ctx, '↔', 440, 340, 60, '#ffd166');
+
+  const barW = W - 240;
+  const barX = 120;
+  const barY = 430;
+  ctx.fillStyle = 'rgba(255,255,255,0.18)';
+  roundRect(ctx, barX, barY, barW, 40, 20); ctx.fill();
+  const fill = Math.max(40, Math.min(barW, barW * score / 100));
+  ctx.fillStyle = score >= 80 ? '#06d6a0' : score >= 50 ? '#ffd166' : '#ef476f';
+  roundRect(ctx, barX, barY, fill, 40, 20); ctx.fill();
+  text(ctx, `${score}/100 — ${comment}`, 460 - measureText(ctx, `${score}/100 — ${comment}`, 28) / 2, 490, 28, '#ffffff');
+
+  panel(ctx, 32, H - 64, W - 64, 44, 12, 'rgba(0,0,0,0.3)');
+  text(ctx, `💬 Friendship is a two-way street.`, 72, H - 26, 20, '#ffd166', '400');
+
+  return canvas.toBuffer('image/png');
+}
+
+/* ---------- SOCIAL RANK — gold/red leaderboard with FB pics ---------- */
+
+async function renderSocialRank(users, pics = {}) {
+  const c = lib();
+  if (!c) return null;
+  const W = 920; const H = 960;
+  const canvas = c.createCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+  background(ctx, W, H, '#ffd166');
+
+  panel(ctx, 32, 32, W - 64, 110, 24, 'rgba(255,255,255,0.08)', '#ef476f');
+  text(ctx, '🏆  SOCIAL LEADERBOARD  🏆', 72, 88, 44, '#ef476f');
+  text(ctx, 'Most married, most besties, most crushes', 72, 122, 20, '#cfd8ff', '400');
+
+  const medals = ['🥇', '🥈', '🥉'];
+  const startY = 174;
+  const rowH = 72;
+  users.slice(0, 10).forEach((r, i) => {
+    const y = startY + i * rowH;
+    const bg = 'rgba(255,255,255,0.05)';
+    panel(ctx, 72, y, W - 144, rowH - 12, 14, bg);
+
+    drawAvatar(ctx, pics[r.id], 104, y + rowH / 2, 28, r.name[0], '#ef476f');
+    text(ctx, `${medals[i] || `${i + 1}.`}  ${r.name}`, 160, y + 34, 26, '#ffffff');
+    text(ctx, `${r.label}`, 160, y + 62, 20, '#cfd8ff', '400');
+
+    const v = `${r.count}`;
+    const vw = measureText(ctx, v, 24);
+    text(ctx, v, W - 104 - vw, y + 40, 24, '#06d6a0');
+  });
+
+  panel(ctx, 32, H - 64, W - 64, 44, 12, 'rgba(0,0,0,0.3)');
+  text(ctx, `💬 Social stats show the real winners.`, 72, H - 26, 20, '#ffd166', '400');
+
+  return canvas.toBuffer('image/png');
+}
+
+/* ---------- RATE — yellow/orange ---------- */
+
+async function renderRate(user, target, score) {
+  const c = lib();
+  if (!c) return null;
+  const W = 920; const H = 560;
+  const canvas = c.createCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+  background(ctx, W, H, '#ffd166');
+
+  panel(ctx, 32, 32, W - 64, 110, 24, 'rgba(255,255,255,0.10)', '#ef476f');
+  text(ctx, '⭐  RATING  ⭐', 72, 88, 44, '#ef476f');
+  text(ctx, String(user.name || 'Player').slice(0, 24) + ' rates ' + String(target.name || 'Player').slice(0, 24), 72, 126, 30, '#ffffff');
+
+  const pics = { [user.id]: await fetchProfilePic(user.id), [target.id]: await fetchProfilePic(target.id) };
+
+  await drawAvatar(ctx, pics[user.id], 160, 250, 80, user.name[0], '#ffd166');
+  await drawAvatar(ctx, pics[target.id], 760, 250, 80, target.name[0], '#ffd166');
+
+  text(ctx, user.name, 100, 370, 28, '#ffffff', '700');
+  text(ctx, target.name, 760 - measureText(ctx, target.name, 28) - 40, 370, 28, '#ffffff', '700');
+
+  const stars = '★'.repeat(score) + '☆'.repeat(10 - score);
+  text(ctx, stars, 460 - measureText(ctx, stars, 72) / 2, 320, 72, '#ff9f1c');
+
+  text(ctx, `${score}/10`, 460 - measureText(ctx, `${score}/10`, 40) / 2, 380, 40, '#ffffff');
+
+  panel(ctx, 32, H - 64, W - 64, 44, 12, 'rgba(0,0,0,0.3)');
+  text(ctx, `💬 Everyone gets a rating.`, 72, H - 26, 20, '#ffd166', '400');
+
+  return canvas.toBuffer('image/png');
+}
+
+/* ---------- MARRY / WEDDING — pink/red ---------- */
+
+async function renderMarry(user, partner) {
+  const c = lib();
+  if (!c) return null;
+  const W = 920; const H = 560;
+  const canvas = c.createCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+  background(ctx, W, H, '#ff6b9d');
+
+  panel(ctx, 32, 32, W - 64, 110, 24, 'rgba(255,255,255,0.10)', '#ffd166');
+  text(ctx, '💍  WEDDING  💍', 72, 88, 44, '#ffd166');
+  text(ctx, String(user.name || 'Player').slice(0, 24) + '  ❤️  ' + String(partner.name || 'Player').slice(0, 24), 72, 126, 30, '#ffffff');
+
+  const pics = { [user.id]: await fetchProfilePic(user.id), [partner.id]: await fetchProfilePic(partner.id) };
+
+  await drawAvatar(ctx, pics[user.id], 200, 260, 100, user.name[0], '#ff6b9d');
+  await drawAvatar(ctx, pics[partner.id], 720, 260, 100, partner.name[0], '#ff6b9d');
+
+  text(ctx, '❤️', 460, 300, 120, '#ffd166');
+
+  text(ctx, user.name, 200 - measureText(ctx, user.name, 30) / 2, 400, 30, '#ffffff', '700');
+  text(ctx, partner.name, 720 - measureText(ctx, partner.name, 30) / 2, 400, 30, '#ffffff', '700');
+  text(ctx, `💍 Married! Congratulations!`, 460 - measureText(ctx, '💍 Married! Congratulations!', 34) / 2, 320, 34, '#ffd166');
+
+  panel(ctx, 32, H - 64, W - 64, 44, 12, 'rgba(0,0,0,0.3)');
+  text(ctx, `💬 Love you forever.`, 72, H - 26, 20, '#ffd166', '400');
+
+  return canvas.toBuffer('image/png');
+}
+
+/* ---------- BESTIE — purple/cyan ---------- */
+
+async function renderBestie(user, target) {
+  const c = lib();
+  if (!c) return null;
+  const W = 920; const H = 520;
+  const canvas = c.createCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+  background(ctx, W, H, '#c77dff');
+
+  panel(ctx, 32, 32, W - 64, 110, 24, 'rgba(255,255,255,0.08)', '#8ecae6');
+  text(ctx, '👯  BESTIE SET  👯', 72, 88, 44, '#8ecae6');
+  text(ctx, String(user.name || 'Player').slice(0, 24), 72, 126, 28, '#ffffff');
+
+  const pics = { [user.id]: await fetchProfilePic(user.id), [target.id]: await fetchProfilePic(target.id) };
+
+  await drawAvatar(ctx, pics[user.id], 200, 260, 80, user.name[0], '#c77dff');
+  await drawAvatar(ctx, pics[target.id], 720, 260, 80, target.name[0], '#06d6a0');
+
+  text(ctx, '💞', 460, 300, 100, '#ffd166');
+  text(ctx, user.name, 200 - measureText(ctx, user.name, 28) / 2, 400, 28, '#ffffff', '700');
+  text(ctx, target.name, 720 - measureText(ctx, target.name, 28) / 2, 400, 28, '#ffffff', '700');
+  text(ctx, `👯 ${target.name} is now ${user.name}'s bestie!`, 460 - measureText(ctx, `👯 ${target.name} is now ${user.name}'s bestie!`, 24) / 2, 320, 24, '#ffffff');
+
+  panel(ctx, 32, H - 64, W - 64, 44, 12, 'rgba(0,0,0,0.3)');
+  text(ctx, `💬 Besties are forever.`, 72, H - 26, 20, '#ffd166', '400');
+
+  return canvas.toBuffer('image/png');
+}
+
+/* ---------- CRUSH — pink ---------- */
+
+async function renderCrush(user, target) {
+  const c = lib();
+  if (!c) return null;
+  const W = 920; const H = 520;
+  const canvas = c.createCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+  background(ctx, W, H, '#ff6b9d');
+
+  panel(ctx, 32, 32, W - 64, 110, 24, 'rgba(255,255,255,0.10)', '#c77dff');
+  text(ctx, '💘  CRUSH SET  💘', 72, 88, 44, '#c77dff');
+  text(ctx, String(user.name || 'Player').slice(0, 24), 72, 126, 28, '#ffffff');
+
+  const pics = { [user.id]: await fetchProfilePic(user.id), [target.id]: await fetchProfilePic(target.id) };
+
+  await drawAvatar(ctx, pics[user.id], 200, 260, 80, user.name[0], '#ff6b9d');
+  await drawAvatar(ctx, pics[target.id], 720, 260, 80, target.name[0], '#ff6b9d');
+
+  text(ctx, '💓', 460, 300, 100, '#ef476f');
+  text(ctx, user.name, 200 - measureText(ctx, user.name, 28) / 2, 400, 28, '#ffffff', '700');
+  text(ctx, target.name, 720 - measureText(ctx, target.name, 28) / 2, 400, 28, '#ffffff', '700');
+  text(ctx, `💘 You now have a crush on ${target.name} (it's a secret)`, 460 - measureText(ctx, `💘 You now have a crush on ${target.name} (it's a secret)`, 22) / 2, 320, 22, '#ffffff');
+
+  panel(ctx, 32, H - 64, W - 64, 44, 12, 'rgba(0,0,0,0.3)');
+  text(ctx, `💬 Shhh — it's your secret crush.`, 72, H - 26, 20, '#ffd166', '400');
+
+  return canvas.toBuffer('image/png');
+}
+
+/* ---------- DIVORCE / BREAKUP — gray/red ---------- */
+
+async function renderDivorce(user, ex, kind) {
+  const c = lib();
+  if (!c) return null;
+  const W = 920; const H = 520;
+  const canvas = c.createCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+  background(ctx, W, H, '#636e72');
+
+  const accent = '#ef476f';
+  const title = kind === 'divorce' ? '💔  DIVORCE  💔' : '💔  BREAKUP  💔';
+
+  panel(ctx, 32, 32, W - 64, 110, 24, 'rgba(255,255,255,0.10)', accent);
+  text(ctx, title, 72, 88, 44, accent);
+  text(ctx, String(user.name || 'Player').slice(0, 24) + '  vs  ' + String(ex.name || 'Player').slice(0, 24), 72, 126, 28, '#ffffff');
+
+  const pics = { [user.id]: await fetchProfilePic(user.id), [ex.id]: await fetchProfilePic(ex.id) };
+
+  await drawAvatar(ctx, pics[user.id], 200, 260, 80, user.name[0], '#636e72');
+  await drawAvatar(ctx, pics[ex.id], 720, 260, 80, ex.name[0], '#636e72');
+
+  text(ctx, '💔', 460, 300, 100, '#ef476f');
+  text(ctx, user.name, 200 - measureText(ctx, user.name, 28) / 2, 400, 28, '#ffffff', '700');
+  text(ctx, ex.name, 720 - measureText(ctx, ex.name, 28) / 2, 400, 28, '#ffffff', '700');
+  text(ctx, kind === 'divorce' ? `${user.name} divorced ${ex.name}.` : `${user.name} and ${ex.name} are no longer together.`, 460 - measureText(ctx, kind === 'divorce' ? `${user.name} divorced ${ex.name}.` : `${user.name} and ${ex.name} are no longer together.`, 22) / 2, 320, 22, '#ffffff');
+
+  panel(ctx, 32, H - 64, W - 64, 44, 12, 'rgba(0,0,0,0.3)');
+  text(ctx, `💬 Some stories just don't have a happy ending.`, 72, H - 26, 20, '#ffd166', '400');
+
+  return canvas.toBuffer('image/png');
+}
+
+/* ---------- GIFT — green/gold ---------- */
+
+async function renderGift(from, to, amount) {
+  const c = lib();
+  if (!c) return null;
+  const W = 920; const H = 520;
+  const canvas = c.createCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+  background(ctx, W, H, '#06d6a0');
+
+  panel(ctx, 32, 32, W - 64, 110, 24, 'rgba(255,255,255,0.10)', '#ffd166');
+  text(ctx, '🎁  CASH GIFT  🎁', 72, 88, 44, '#ffd166');
+  text(ctx, String(from.name || 'Player').slice(0, 24), 72, 126, 28, '#ffffff');
+
+  const pics = { [from.id]: await fetchProfilePic(from.id), [to.id]: await fetchProfilePic(to.id) };
+
+  await drawAvatar(ctx, pics[from.id], 200, 260, 80, from.name[0], '#06d6a0');
+  await drawAvatar(ctx, pics[to.id], 720, 260, 80, to.name[0], '#06d6a0');
+
+  text(ctx, '🎁', 460, 300, 100, '#ffd166');
+  text(ctx, from.name, 200 - measureText(ctx, from.name, 28) / 2, 400, 28, '#ffffff', '700');
+  text(ctx, to.name, 720 - measureText(ctx, to.name, 28) / 2, 400, 28, '#ffffff', '700');
+  text(ctx, `🎁 Gifted $${amount.toLocaleString('en-US')}`, 460 - measureText(ctx, `🎁 Gifted $${amount.toLocaleString('en-US')}`, 32) / 2, 320, 32, '#ffffff');
+
+  panel(ctx, 32, H - 64, W - 64, 44, 12, 'rgba(0,0,0,0.3)');
+  text(ctx, `💬 Kindness is its own reward.`, 72, H - 26, 20, '#ffd166', '400');
+
+  return canvas.toBuffer('image/png');
+}
+
+/* ---------- NICKNAME — cyan ---------- */
+
+async function renderNickname(user) {
+  const c = lib();
+  if (!c) return null;
+  const W = 920; const H = 520;
+  const canvas = c.createCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+  background(ctx, W, H, '#8ecae6');
+
+  panel(ctx, 32, 32, W - 64, 110, 24, 'rgba(255,255,255,0.10)', '#c77dff');
+  text(ctx, '🏷️  NICKNAME  🏷️', 72, 88, 44, '#c77dff');
+  text(ctx, String(user.name || 'Player').slice(0, 24), 72, 126, 28, '#ffffff');
+
+  const pics = { [user.id]: await fetchProfilePic(user.id) };
+  const gx = 72; const gw = W - 144;
+
+  panel(ctx, gx, 172, gw / 2 - 10, 200, 16, 'rgba(255,255,255,0.08)');
+  await drawAvatar(ctx, pics[user.id], gx + gw / 4, 250, 60, user.name[0], '#8ecae6');
+  text(ctx, user.name, gx + gw / 4 - measureText(ctx, user.name, 26) / 2, 340, 26, '#ffffff', '700');
+  text(ctx, '🪪 Display name', gx + gw / 4, 370, 20, '#cfd8ff', '400');
+
+  panel(ctx, gx + gw / 2 + 10, 172, gw / 2 - 10, 200, 16, 'rgba(255,255,255,0.08)');
+  text(ctx, '🏷️', gx + gw * 3 / 4 - 30, 250, 60, '#ffd166');
+  text(ctx, String(user.nickname || 'none'), gx + gw / 2 + 40, 280, 32, '#ffffff', '700');
+  text(ctx, '✏️ Nickname', gx + gw / 2 + 40, 310, 20, '#cfd8ff', '400');
+
+  panel(ctx, 32, H - 64, W - 64, 44, 12, 'rgba(0,0,0,0.3)');
+  text(ctx, `💬 Pick a nickname you love.`, 72, H - 26, 20, '#ffd166', '400');
+
+  return canvas.toBuffer('image/png');
+}
+
+/* ---------- UNFRIEND — gray/red ---------- */
+
+async function renderUnfriend(user, ex) {
+  const c = lib();
+  if (!c) return null;
+  const W = 920; const H = 520;
+  const canvas = c.createCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+  background(ctx, W, H, '#636e72');
+
+  const accent = '#ef476f';
+  panel(ctx, 32, 32, W - 64, 110, 24, 'rgba(255,255,255,0.10)', accent);
+  text(ctx, '💔  UNFRIEND  💔', 72, 88, 44, accent);
+  text(ctx, String(user.name || 'Player').slice(0, 24) + '  vs  ' + String(ex.name || 'Player').slice(0, 24), 72, 126, 28, '#ffffff');
+
+  const pics = { [user.id]: await fetchProfilePic(user.id), [ex.id]: await fetchProfilePic(ex.id) };
+
+  await drawAvatar(ctx, pics[user.id], 200, 260, 80, user.name[0], '#636e72');
+  await drawAvatar(ctx, pics[ex.id], 720, 260, 80, ex.name[0], '#636e72');
+
+  text(ctx, '💔', 460, 300, 100, '#ef476f');
+  text(ctx, user.name, 200 - measureText(ctx, user.name, 28) / 2, 400, 28, '#ffffff', '700');
+  text(ctx, ex.name, 720 - measureText(ctx, ex.name, 28) / 2, 400, 28, '#ffffff', '700');
+  text(ctx, `💔 You and ${ex.name} are no longer besties.`, 460 - measureText(ctx, `💔 You and ${ex.name} are no longer besties.`, 22) / 2, 320, 22, '#ffffff');
+
+  panel(ctx, 32, H - 64, W - 64, 44, 12, 'rgba(0,0,0,0.3)');
+  text(ctx, `💬 Friends come and go.`, 72, H - 26, 20, '#ffd166', '400');
+
+  return canvas.toBuffer('image/png');
+}
+  renderProfile,
+  renderPet,
+  renderBalance,
+  renderNetworth,
+  renderBank,
+  renderTop,
+  renderPetRank,
+  renderPetDex,
+  renderDaily,
+  renderWeekly,
+  renderMonthly,
+  renderWork,
+  renderBeg,
+  renderJackpot,
+  renderLottery,
+  renderScratch,
+  renderTreasure,
+  renderInventory,
+  renderEnergy,
+  renderSkills,
+  renderGarage,
+  renderCrime,
+  renderHeist,
+  renderRace,
+  renderStats,
+  renderBattle,
+  renderDuel,
+  renderArena,
+  renderFarm,
+  renderFarmRank,
+  renderSlots,
+  renderDice,
+  renderCoinflip,
+  renderRPS,
 module.exports = {
   available,
   renderProfile,
@@ -1647,4 +2274,20 @@ module.exports = {
   drawAvatar,
   wealthTier,
   savageFooter,
+  renderCouple,
+  renderShip,
+  renderFriends,
+  renderRelationshipStatus,
+  renderAnniversary,
+  renderLoveLetter,
+  renderFriendshipTest,
+  renderSocialRank,
+  renderRate,
+  renderMarry,
+  renderBestie,
+  renderCrush,
+  renderDivorce,
+  renderGift,
+  renderNickname,
+  renderUnfriend,
 };

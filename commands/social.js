@@ -1,6 +1,7 @@
 'use strict';
 const social = require('../src/services/social');
 const { formatMoney, parseAmount } = require('../src/core/helpers');
+const cards = require('../src/cards');
 
 function needTarget(ctx, verb) {
   const targetID = ctx.targetID();
@@ -18,7 +19,12 @@ module.exports = [
       if (amt == null) throw new Error(`Usage: ${ctx.prefix}gift @tag <amount>`);
       const target = ctx.store.getUser(targetID, ctx.targetName('them'));
       ctx.svc.social.gift(ctx.user, target, amt);
-      await ctx.reply(`🎁 You gifted $${formatMoney(amt)} to ${target.name}!`);
+      const img = await cards.renderGift(ctx.user, target, amt);
+      if (img) {
+        await ctx.replyAttachment(img, `🎁 You gifted $${formatMoney(amt)} to ${target.name}!`);
+      } else {
+        await ctx.reply(`🎁 You gifted $${formatMoney(amt)} to ${target.name}!`);
+      }
     },
   },
   ...Object.keys(social.INTERACTIONS).map((kind) => ({
@@ -35,7 +41,13 @@ module.exports = [
     async execute(ctx) {
       const targetID = needTarget(ctx, 'marry');
       const p = ctx.svc.social.marry(ctx.user, { id: targetID, name: ctx.targetName('them') });
-      await ctx.reply(`💍 ${ctx.user.name} and ${p.name} are now married! Congratulations! 🎉`);
+      const pics = { [ctx.user.id]: await cards.fetchProfilePic(ctx.user.id), [p.id]: await cards.fetchProfilePic(p.id) };
+      const img = await cards.renderMarry(ctx.user, { id: p.id, name: p.name });
+      if (img) {
+        await ctx.replyAttachment(img, `💍 ${ctx.user.name} and ${p.name} are now married! Congratulations! 🎉`);
+      } else {
+        await ctx.reply(`💍 ${ctx.user.name} and ${p.name} are now married! Congratulations! 🎉`);
+      }
     },
   },
   {
@@ -43,7 +55,12 @@ module.exports = [
     description: 'Divorce your partner', usage: 'divorce',
     async execute(ctx) {
       const ex = ctx.svc.social.divorce(ctx.user);
-      await ctx.reply(`💔 ${ctx.user.name} divorced ${ex.name}.`);
+      const img = await cards.renderDivorce(ctx.user, { id: ex.id, name: ex.name }, 'divorce');
+      if (img) {
+        await ctx.replyAttachment(img, `💔 ${ctx.user.name} divorced ${ex.name}.`);
+      } else {
+        await ctx.reply(`💔 ${ctx.user.name} divorced ${ex.name}.`);
+      }
     },
   },
   {
@@ -52,7 +69,12 @@ module.exports = [
     async execute(ctx) {
       const targetID = needTarget(ctx, 'bestie');
       const b = ctx.svc.social.setBestie(ctx.user, { id: targetID, name: ctx.targetName('them') });
-      await ctx.reply(`👯 ${b.name} is now ${ctx.user.name}'s bestie!`);
+      const img = await cards.renderBestie(ctx.user, { id: b.id, name: b.name });
+      if (img) {
+        await ctx.replyAttachment(img, `👯 ${b.name} is now ${ctx.user.name}'s bestie!`);
+      } else {
+        await ctx.reply(`👯 ${b.name} is now ${ctx.user.name}'s bestie!`);
+      }
     },
   },
   {
@@ -60,11 +82,16 @@ module.exports = [
     description: 'Show your partner/bestie', usage: 'couple',
     async execute(ctx) {
       const u = ctx.user;
-      const lines = [
-        u.partner ? `💍 Partner: ${u.partner.name} (since ${new Date(u.partner.since).toLocaleDateString('en-US')})` : '💔 Single — !marry @tag to change that.',
-        u.bestie ? `👯 Bestie: ${u.bestie.name}` : '👯 No bestie yet — !bestie @tag.',
-      ];
-      await ctx.reply(lines.join('\n'));
+      const img = await cards.renderCouple(ctx.user);
+      if (img) {
+        await ctx.replyAttachment(img, `👯 Social circle for ${u.name}:`);
+      } else {
+        const lines = [
+          u.partner ? `💍 Partner: ${u.partner.name} (since ${new Date(u.partner.since).toLocaleDateString('en-US')})` : '💔 Single — !marry @tag to change that.',
+          u.bestie ? `👯 Bestie: ${u.bestie.name}` : '👯 No bestie yet — !bestie @tag.',
+        ];
+        await ctx.reply(lines.join('\n'));
+      }
     },
   },
   {
@@ -75,8 +102,13 @@ module.exports = [
       if (!targetID) throw new Error(`Tag someone to check compatibility: ${ctx.prefix}ship @tag`);
       const target = ctx.store.getUser(targetID, ctx.targetName('them'));
       const c = ctx.svc.social.compatibility(ctx.user, target);
-      const bar = '█'.repeat(Math.round(c.score / 10)) + '░'.repeat(10 - Math.round(c.score / 10));
-      await ctx.reply(`💘 ${ctx.user.name} ❤️ ${target.name}\n${bar} ${c.score}% — ${c.label}`);
+      const img = await cards.renderShip(ctx.user, target, c);
+      if (img) {
+        await ctx.replyAttachment(img, `💘 ${ctx.user.name} ❤️ ${target.name} — ${c.score}% — ${c.label}`);
+      } else {
+        const bar = '█'.repeat(Math.round(c.score / 10)) + '░'.repeat(10 - Math.round(c.score / 10));
+        await ctx.reply(`💘 ${ctx.user.name} ❤️ ${target.name}\n${bar} ${c.score}% — ${c.label}`);
+      }
     },
   },
   {
@@ -87,7 +119,12 @@ module.exports = [
       if (!targetID) throw new Error(`Tag your crush: ${ctx.prefix}crush @tag`);
       const target = ctx.store.getUser(targetID, ctx.targetName('them'));
       ctx.svc.social.setCrush(ctx.user, target);
-      await ctx.reply(`💘 You now have a crush on ${target.name}. (It's a secret — only you can see it.)`);
+      const img = await cards.renderCrush(ctx.user, target);
+      if (img) {
+        await ctx.replyAttachment(img, `💘 You now have a crush on ${target.name}. (It's a secret — only you can see it.)`);
+      } else {
+        await ctx.reply(`💘 You now have a crush on ${target.name}. (It's a secret — only you can see it.)`);
+      }
     },
   },
   {
@@ -95,7 +132,12 @@ module.exports = [
     description: 'Remove your bestie', usage: 'unfriend',
     async execute(ctx) {
       const ex = ctx.svc.social.removeBestie(ctx.user);
-      await ctx.reply(`💔 You and ${ex.name} are no longer besties.`);
+      const img = await cards.renderUnfriend(ctx.user, { id: ex.id, name: ex.name });
+      if (img) {
+        await ctx.replyAttachment(img, `💔 You and ${ex.name} are no longer besties.`);
+      } else {
+        await ctx.reply(`💔 You and ${ex.name} are no longer besties.`);
+      }
     },
   },
   {
@@ -103,12 +145,17 @@ module.exports = [
     description: 'Show your partner, bestie and crush', usage: 'friends',
     async execute(ctx) {
       const u = ctx.user;
-      const lines = ['👯 Your social circle:'];
-      lines.push(u.partner ? `💍 Partner: ${u.partner.name}` : '💔 No partner — !marry @tag');
-      lines.push(u.bestie ? `👯 Bestie: ${u.bestie.name}` : '👯 No bestie — !bestie @tag');
-      lines.push(u.crush ? `💘 Crush: ${u.crush.name}` : '💘 No crush — !crush @tag');
-      lines.push(u.nickname ? `🏷️ Nickname: ${u.nickname}` : '🏷️ No nickname — !nickname <name>');
-      await ctx.reply(lines.join('\n'));
+      const img = await cards.renderFriends(ctx.user);
+      if (img) {
+        await ctx.replyAttachment(img, `👯 Your social circle for ${u.name}:`);
+      } else {
+        const lines = ['👯 Your social circle:'];
+        lines.push(u.partner ? `💍 Partner: ${u.partner.name}` : '💔 No partner — !marry @tag');
+        lines.push(u.bestie ? `👯 Bestie: ${u.bestie.name}` : '👯 No bestie — !bestie @tag');
+        lines.push(u.crush ? `💘 Crush: ${u.crush.name}` : '💘 No crush — !crush @tag');
+        lines.push(u.nickname ? `🏷️ Nickname: ${u.nickname}` : '🏷️ No nickname — !nickname <name>');
+        await ctx.reply(lines.join('\n'));
+      }
     },
   },
   {
@@ -155,8 +202,13 @@ module.exports = [
       if (!targetID) throw new Error(`Tag someone to rate: ${ctx.prefix}rate @tag`);
       const target = ctx.store.getUser(targetID, ctx.targetName('them'));
       const score = Math.floor(Math.random() * 11);
-      const stars = '★'.repeat(score) + '☆'.repeat(10 - score);
-      await ctx.reply(`⭐ ${ctx.user.name} rates ${target.name}: ${score}/10 ${stars}`);
+      const img = await cards.renderRate(ctx.user, target, score);
+      if (img) {
+        await ctx.replyAttachment(img, `⭐ ${ctx.user.name} rates ${target.name}: ${score}/10 ${'★'.repeat(score)}☆`);
+      } else {
+        const stars = '★'.repeat(score) + '☆'.repeat(10 - score);
+        await ctx.reply(`⭐ ${ctx.user.name} rates ${target.name}: ${score}/10 ${stars}`);
+      }
     },
   },
   {
@@ -175,11 +227,16 @@ module.exports = [
     description: 'Show your relationship status', usage: 'relationshipstatus',
     async execute(ctx) {
       const u = ctx.user;
-      if (u.partner) {
-        const since = new Date(u.partner.since).toLocaleDateString('en-US');
-        await ctx.reply(`💍 In a relationship with ${u.partner.name} since ${since}.`);
+      const img = await cards.renderRelationshipStatus(ctx.user);
+      if (img) {
+        await ctx.replyAttachment(img, `💍 Relationship status for ${u.name}:`);
       } else {
-        await ctx.reply('💔 Single — !marry @tag to change that.');
+        if (u.partner) {
+          const since = new Date(u.partner.since).toLocaleDateString('en-US');
+          await ctx.reply(`💍 In a relationship with ${u.partner.name} since ${since}.`);
+        } else {
+          await ctx.reply('💔 Single — !marry @tag to change that.');
+        }
       }
     },
   },
@@ -190,7 +247,12 @@ module.exports = [
       const targetID = ctx.targetID();
       if (!targetID) throw new Error(`Tag who you want to marry: ${ctx.prefix}wedding @tag`);
       const p = ctx.svc.social.marry(ctx.user, { id: targetID, name: ctx.targetName('them') });
-      await ctx.reply(`💍 ${ctx.user.name} and ${p.name} are now married! Congratulations! 🎉`);
+      const img = await cards.renderMarry(ctx.user, { id: p.id, name: p.name });
+      if (img) {
+        await ctx.replyAttachment(img, `💍 ${ctx.user.name} and ${p.name} are now married! Congratulations! 🎉`);
+      } else {
+        await ctx.reply(`💍 ${ctx.user.name} and ${p.name} are now married! Congratulations! 🎉`);
+      }
     },
   },
   {
@@ -198,7 +260,12 @@ module.exports = [
     description: 'Divorce your partner', usage: 'breakup',
     async execute(ctx) {
       const ex = ctx.svc.social.divorce(ctx.user);
-      await ctx.reply(`💔 ${ctx.user.name} and ${ex.name} are no longer together.`);
+      const img = await cards.renderDivorce(ctx.user, { id: ex.id, name: ex.name }, 'breakup');
+      if (img) {
+        await ctx.replyAttachment(img, `💔 ${ctx.user.name} and ${ex.name} are no longer together.`);
+      } else {
+        await ctx.reply(`💔 ${ctx.user.name} and ${ex.name} are no longer together.`);
+      }
     },
   },
   {
@@ -209,7 +276,12 @@ module.exports = [
       if (!u.partner) { await ctx.reply('💔 You have no partner — !marry @tag.'); return; }
       const since = new Date(u.partner.since);
       const days = Math.floor((Date.now() - since) / 86400000);
-      await ctx.reply(`💍 You and ${u.partner.name} have been together for ${days} day${days === 1 ? '' : 's'} (since ${since.toLocaleDateString('en-US')}).`);
+      const img = await cards.renderAnniversary(ctx.user, u.partner, days);
+      if (img) {
+        await ctx.replyAttachment(img, `💍 You and ${u.partner.name} have been together for ${days} day${days === 1 ? '' : 's'} (since ${since.toLocaleDateString('en-US')}).`);
+      } else {
+        await ctx.reply(`💍 You and ${u.partner.name} have been together for ${days} day${days === 1 ? '' : 's'} (since ${since.toLocaleDateString('en-US')}).`);
+      }
     },
   },
   {
@@ -229,17 +301,22 @@ module.exports = [
       const targetID = ctx.targetID();
       if (!targetID) throw new Error(`Tag who to send a love letter to: ${ctx.prefix}loveletter @tag`);
       const target = ctx.store.getUser(targetID, ctx.targetName('them'));
-      const lines = [
-        `💌 A love letter from ${ctx.user.name} to ${target.name}:`,
-        '',
-        'My dearest,',
-        'Every moment with you feels like a jackpot. 💰',
-        'You are my daily reward, my weekly bonus, and my monthly surprise all in one. 🎁',
-        '',
-        'Forever yours,',
-        ctx.user.name,
-      ];
-      await ctx.reply(lines.join('\n'));
+      const img = await cards.renderLoveLetter(ctx.user, target);
+      if (img) {
+        await ctx.replyAttachment(img, `💌 A love letter from ${ctx.user.name} to ${target.name}:\n\nMy dearest,\nEvery moment with you feels like a jackpot. 💰\nYou are my daily reward, my weekly bonus, and my monthly surprise all in one. 🎁\n\nForever yours,\n${ctx.user.name}`);
+      } else {
+        const lines = [
+          `💌 A love letter from ${ctx.user.name} to ${target.name}:`,
+          '',
+          'My dearest,',
+          'Every moment with you feels like a jackpot. 💰',
+          'You are my daily reward, my weekly bonus, and my monthly surprise all in one. 🎁',
+          '',
+          'Forever yours,',
+          ctx.user.name,
+        ];
+        await ctx.reply(lines.join('\n'));
+      }
     },
   },
   {
@@ -256,7 +333,13 @@ module.exports = [
       if (u.partner && u.partner.id === targetID) score += 30;
       score += Math.floor(Math.random() * 11);
       score = Math.min(100, score);
-      await ctx.reply(`👯 Friendship test: ${ctx.user.name} ↔ ${target.name}\n${score}/100 — ${score >= 80 ? 'Best friends forever!' : score >= 50 ? 'Solid friends.' : 'Acquaintances.'}`);
+      const comment = score >= 80 ? 'Best friends forever!' : score >= 50 ? 'Solid friends.' : 'Acquaintances.';
+      const img = await cards.renderFriendshipTest(ctx.user, target, score, comment);
+      if (img) {
+        await ctx.replyAttachment(img, `👯 Friendship test: ${ctx.user.name} ↔ ${target.name}\n${score}/100 — ${comment}`);
+      } else {
+        await ctx.reply(`👯 Friendship test: ${ctx.user.name} ↔ ${target.name}\n${score}/100 — ${comment}`);
+      }
     },
   },
   {
@@ -266,7 +349,12 @@ module.exports = [
       if (!ctx.rawArgs) throw new Error(`Usage: ${ctx.prefix}nickname <your nickname>`);
       const name = String(ctx.rawArgs).trim().slice(0, 30);
       ctx.user.nickname = name;
-      await ctx.reply(`🏷️ Your nickname is now "${name}".`);
+      const img = await cards.renderNickname(ctx.user);
+      if (img) {
+        await ctx.replyAttachment(img, `🏷️ Your nickname is now "${name}".`);
+      } else {
+        await ctx.reply(`🏷️ Your nickname is now "${name}".`);
+      }
     },
   },
   {
@@ -277,13 +365,32 @@ module.exports = [
       const married = users.filter((u) => u.partner).length;
       const besties = users.filter((u) => u.bestie).length;
       const crushes = users.filter((u) => u.crush).length;
-      await ctx.reply(
-        `🏆 Social Leaderboard:\n` +
-        `💍 Married: ${married} couples\n` +
-        `👯 Besties: ${besties} set\n` +
-        `💘 Crushes: ${crushes} active\n` +
-        `👥 Total players: ${users.length}`
-      );
+      const ranked = users
+        .map((u) => {
+          let label = 'Single player';
+          let count = 0;
+          if (u.partner) { label = '💍 Married'; count = 1; }
+          else if (u.bestie) { label = '👯 Has bestie'; count = 1; }
+          else if (u.crush) { label = '💘 Has crush'; count = 1; }
+          return { id: u.id, name: u.name, label, count };
+        })
+        .sort((a, b) => b.count - a.count).slice(0, 10);
+      const pics = {};
+      for (const r of ranked) {
+        pics[r.id] = await cards.fetchProfilePic(r.id);
+      }
+      const img = await cards.renderSocialRank(ranked, pics);
+      if (img) {
+        await ctx.replyAttachment(img, `🏆 Social Leaderboard — ${married} married couples, ${besties} besties, ${crushes} active crushes`);
+      } else {
+        await ctx.reply(
+          `🏆 Social Leaderboard:\n` +
+          `💍 Married: ${married} couples\n` +
+          `👯 Besties: ${besties} set\n` +
+          `💘 Crushes: ${crushes} active\n` +
+          `👥 Total players: ${users.length}`
+        );
+      }
     },
   },
 ];
