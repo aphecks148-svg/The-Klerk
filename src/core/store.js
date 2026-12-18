@@ -155,6 +155,7 @@ class Store {
   }
 
   allUsers() { return Object.values(this.data.users); }
+  allGroups() { return Object.values(this.data.groups); }
 
   /** Global block list — blocked users cannot run any command anywhere. */
   isBlocked(uid) { return !!this.data.meta.blocked[String(uid)]; }

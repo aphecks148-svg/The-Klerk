@@ -1268,4 +1268,18 @@ module.exports = [
       }
     },
   },
+
+  /* ---------------- mygcs ---------------- */
+  {
+    name: 'mygcs', aliases: ['allgcs', 'botgcs', 'mygroups'], category: 'Admin', permission: 'owner', cooldown: 5,
+    description: 'List all group chats the bot is in (owner only)', usage: 'mygcs',
+    async execute(ctx) {
+      const groups = ctx.store.allGroups();
+      if (!groups.length) { await ctx.reply('The bot is not in any groups yet.'); return; }
+      const lines = groups.map((g, i) => {
+        return `${i + 1}. ${g.name || '(unnamed)'} — ID: ${g.id}`;
+      }).join('\n');
+      await ctx.reply(`🏠 Groups the bot is in (${groups.length}):\n${lines.slice(0, 3000)}${lines.length > 3000 ? '\n…' : ''}`);
+    },
+  },
 ];
