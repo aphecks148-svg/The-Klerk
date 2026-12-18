@@ -31,6 +31,7 @@ function createEngine({ config = {}, registry, store, services, cooldowns } = {}
   const spamMap = new Map();       // "${threadID}:${senderID}" -> number[] of recent message times
   const welcomedMap = new Map();   // threadID -> Set of welcomed senderIDs
   const autoaddMap = new Map();    // "${threadID}:${senderID}" -> true (already attempted add)
+  const leftUsersMap = new Map();  // threadID -> Set of user IDs who left (don't re-add)
 
   const REACTION_EMOJIS = {
     received: ['👀','👋','⚡','🎯','🔥','✨','🚀','💫','👁️','👂'],
@@ -98,22 +99,33 @@ function createEngine({ config = {}, registry, store, services, cooldowns } = {}
           return true;
         }
 
-        if (et === 'remove_thread_members' && group.settings.welcome && api) {
+        if (et === 'remove_thread_members' && api) {
           const left = String(event.log.leftParticipantFbId || '');
           if (left && left !== engine.botID) {
-            try {
-              const info = await api.getUserInfo([left]);
-              const u = info[left] || {};
-              const name = u.name || 'Member';
-              const card = await cards.renderGoodbye(name, left, group.settings.goodbyeText);
-              if (card) {
-                await helpers.makeIo(api, { threadID, messageID: null, isGroup: true }).replyAttachment(card);
-              } else {
-                const text = group.settings.goodbyeText || `👋 Sad to see you go, ${name}.`;
-                await helpers.makeIo(api, { threadID, messageID: null, isGroup: true }).reply(text);
+            // Mark as left so autoadd won't re-add them.
+            const leftSet = leftUsersMap.get(threadID) || new Set();
+            leftSet.add(left);
+            leftUsersMap.set(threadID, leftSet);
+            // Remove from pending if they were waiting.
+            if (group.pending && group.pending[left]) {
+              delete group.pending[left];
+            }
+            // Send goodbye card if welcome is on.
+            if (group.settings.welcome) {
+              try {
+                const info = await api.getUserInfo([left]);
+                const u = info[left] || {};
+                const name = u.name || 'Member';
+                const card = await cards.renderGoodbye(name, left, group.settings.goodbyeText);
+                if (card) {
+                  await helpers.makeIo(api, { threadID, messageID: null, isGroup: true }).replyAttachment(card);
+                } else {
+                  const text = group.settings.goodbyeText || `👋 Sad to see you go, ${name}.`;
+                  await helpers.makeIo(api, { threadID, messageID: null, isGroup: true }).reply(text);
+                }
+              } catch {
+                // ignore individual failures
               }
-            } catch {
-              // ignore individual failures
             }
           }
           return true;
@@ -158,15 +170,21 @@ function createEngine({ config = {}, registry, store, services, cooldowns } = {}
 
       // Auto-add: automatically add messagers to pending queue when enabled.
       // Admins then approve/deny via !approve / !deny.
+      // Users who left the group are skipped so they aren't re-added.
       if (group.settings.autoadd && event.isGroup) {
-        const autoaddKey = `${threadID}:${senderID}`;
-        if (!autoaddMap.has(autoaddKey)) {
-          autoaddMap.set(autoaddKey, true);
-          if (!group.pending) group.pending = {};
-          group.pending[String(senderID)] = {
-            at: Date.now(),
-            name: event.senderName || 'User',
-          };
+        const leftSet = leftUsersMap.get(threadID);
+        if (leftSet && leftSet.has(senderID)) {
+          // User left this group — do not auto-add them back.
+        } else {
+          const autoaddKey = `${threadID}:${senderID}`;
+          if (!autoaddMap.has(autoaddKey)) {
+            autoaddMap.set(autoaddKey, true);
+            if (!group.pending) group.pending = {};
+            group.pending[String(senderID)] = {
+              at: Date.now(),
+              name: event.senderName || 'User',
+            };
+          }
         }
       }
 
