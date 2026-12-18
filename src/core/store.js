@@ -84,7 +84,7 @@ function defaultGroup(id, name = '') {
       prefix: null, maintenance: false, pokemonAutoSpawn: true,
       antilink: false, antispam: false, welcome: false, lockgroup: false, slowmode: 0,
       antibot: false, antidelete: false, autokick: false, grouplock: null,
-      welcomeText: null, goodbyeText: null,
+      welcomeText: null, goodbyeText: null, autoreact: true,
     },
     disabled: [], // command names turned off in this chat
     banned: {},   // uid -> {since, name}

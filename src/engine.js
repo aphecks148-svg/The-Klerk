@@ -30,6 +30,21 @@ function createEngine({ config = {}, registry, store, services, cooldowns } = {}
   const spamMap = new Map();       // "${threadID}:${senderID}" -> number[] of recent message times
   const welcomedMap = new Map();   // threadID -> Set of welcomed senderIDs
 
+  const REACTION_EMOJIS = {
+    received: ['👀','👋','⚡','🎯','🔥','✨','🚀','💫','👁️','👂'],
+    success:  ['✅','🎉','✨','🎊','👏','🔥','💯','⭐','🌟','👍'],
+    failure:  ['❌','⚠️','💥','😞','🚫','🔴','☠️','😔','💔','🤦'],
+  };
+  const MAX_MESSAGE_AGE_MS = 5 * 60 * 1000; // skip reactions on messages older than 5 min
+
+  function pickEmoji(pool) { return pool[Math.floor(Math.random() * pool.length)]; }
+
+  function isRecent(event) {
+    const ts = event && event.timestamp;
+    if (!ts) return true;
+    return Date.now() - Number(ts) < MAX_MESSAGE_AGE_MS;
+  }
+
   async function isGroupAdmin(api, event, senderID) {
     if (!event || !event.isGroup || !api || typeof api.getThreadInfo !== 'function') return false;
     const tid = String(event.threadID);
@@ -216,8 +231,8 @@ function createEngine({ config = {}, registry, store, services, cooldowns } = {}
       }
 
       // Auto-react to acknowledge the command was received.
-      if (config.autoReact) {
-        await io.react('👀');
+      if (group.settings.autoreact !== false && config.autoReact !== false && isRecent(event)) {
+        await io.react(pickEmoji(REACTION_EMOJIS.received));
       }
 
       const ctx = {
@@ -233,11 +248,15 @@ function createEngine({ config = {}, registry, store, services, cooldowns } = {}
 
       try {
         await cmd.execute(ctx);
-        if (config.autoReact) await io.react('✅');
+        if (group.settings.autoreact !== false && config.autoReact !== false && isRecent(event)) {
+          await io.react(pickEmoji(REACTION_EMOJIS.success));
+        }
       } catch (err) {
         console.error(`[engine] ${prefix}${cmd.name} failed for ${senderID}:`, err);
         await reply(`⚠️ ${err && err.message ? err.message : 'Something went wrong.'}`);
-        if (config.autoReact) await io.react('❌');
+        if (group.settings.autoreact !== false && config.autoReact !== false && isRecent(event)) {
+          await io.react(pickEmoji(REACTION_EMOJIS.failure));
+        }
       } finally {
         if (typeof store.saveSoon === 'function') store.saveSoon();
       }

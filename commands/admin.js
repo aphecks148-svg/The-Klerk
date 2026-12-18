@@ -708,6 +708,16 @@ module.exports = [
     },
   },
   {
+    name: 'autoreact', aliases: ['react'], category: 'Admin', permission: 'groupAdmin', cooldown: 3,
+    description: 'Toggle auto reactions on commands in this chat', usage: 'autoreact on|off',
+    async execute(ctx) {
+      const v = String(ctx.args[0] || '').toLowerCase();
+      if (v !== 'on' && v !== 'off') throw new Error(`Usage: ${ctx.prefix}autoreact on|off`);
+      ctx.group.settings.autoreact = v === 'on';
+      await ctx.reply(v === 'on' ? '😄 Auto reactions ON — bot will react to commands.' : '😐 Auto reactions OFF.');
+    },
+  },
+  {
     name: 'welcome', aliases: ['welcomemsg'], category: 'Admin', permission: 'groupAdmin', cooldown: 3,
     description: 'Toggle welcome messages in this chat', usage: 'welcome on|off',
     async execute(ctx) {
