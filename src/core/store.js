@@ -64,6 +64,14 @@ function defaultUser(id, name = 'User', defaults = DEFAULTS, now = Date.now()) {
     car: null,
     weapon: null,
     armor: 0, // damage reduction for crime/heist/battle
+    debt: 0,
+    debtUntil: 0,
+    lastWeekly: '',
+    lastMonthly: '',
+    stocks: {}, // ticker -> shares
+    stockBasis: {}, // ticker -> total $ paid (for P/L)
+    businesses: [], // owned business keys
+    pickShieldUntil: 0, // pickpocket immunity timestamp
     createdAt: now,
   };
 }

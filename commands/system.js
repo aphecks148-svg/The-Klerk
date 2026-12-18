@@ -82,7 +82,7 @@ module.exports = [
       }
       if (wanted && !matched) lines.push(`No category "${ctx.args[0]}". Try: ${[...byCat.keys()].join(', ')}`);
       lines.push('', `Tip: ${ctx.prefix}help <category> e.g. ${ctx.prefix}help economy`);
-      await ctx.reply(lines.join('\n').slice(0, 8000));
+await ctx.reply(lines.join('\n').slice(0, 12000));
     },
   },
   {

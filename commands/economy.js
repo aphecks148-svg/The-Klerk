@@ -413,4 +413,83 @@ module.exports = [
       }
     },
   },
+  {
+    name: 'digtreasure', aliases: ['treasure2'], category: 'Economy', cooldown: 5,
+    description: 'Dig for buried treasure (costs $50 + energy)', usage: 'treasure',
+    async execute(ctx) {
+      const r = ctx.svc.economy.treasure(ctx.user);
+      const text = r.amount > 0 ? `🏆 You found $${formatMoney(r.amount)}!` : (r.item ? `🪨 You dug up a ${ctx.svc.items.nameOf(r.item)}.` : '💨 Nothing found this time.');
+      await ctx.reply(`${text}\n💵 Wallet: $${formatMoney(r.money)}`);
+    },
+  },
+  {
+    name: 'pickpocket', aliases: ['steal'], category: 'Economy', cooldown: 8,
+    description: 'Try to pickpocket a random stranger (risky)', usage: 'pickpocket',
+    async execute(ctx) {
+      const r = ctx.svc.economy.pickpocket(ctx.user);
+      if (r.success) await ctx.reply(`🤫 You lifted $${formatMoney(r.amount)}. 💵 Wallet: $${formatMoney(r.money)}`);
+      else await ctx.reply(`🚨 Caught! Fined $${formatMoney(r.fine)} and jailed ${r.jailMinutes}m. 💵 Wallet: $${formatMoney(r.money)}`);
+    },
+  },
+  {
+    name: 'sellgems', aliases: ['sellgem'], category: 'Economy', cooldown: 3,
+    description: 'Sell gems for cash ($1,000 each)', usage: 'sellgems <amount>',
+    async execute(ctx) {
+      if (!ctx.args[0]) throw new Error(`Usage: ${ctx.prefix}sellgems <amount>`);
+      const amt = ctx.svc.economy.assertPositiveInt(ctx.args[0], 'Gem amount');
+      const r = ctx.svc.economy.sellGems(ctx.user, amt);
+      await ctx.reply(`💎 Sold ${r.sold} gems. +$${formatMoney(r.gained)}. 💵 Wallet: $${formatMoney(r.money)} • Gems: ${r.gems}`);
+    },
+  },
+  {
+    name: 'buygems', aliases: ['buygem'], category: 'Economy', cooldown: 3,
+    description: 'Buy gems with cash ($1,200 each)', usage: 'buygems <amount>',
+    async execute(ctx) {
+      if (!ctx.args[0]) throw new Error(`Usage: ${ctx.prefix}buygems <amount>`);
+      const amt = ctx.svc.economy.assertPositiveInt(ctx.args[0], 'Gem amount');
+      const r = ctx.svc.economy.buyGems(ctx.user, amt);
+      await ctx.reply(`💎 Bought ${r.bought} gems. 💵 Wallet: $${formatMoney(r.money)} • Gems: ${r.gems}`);
+    },
+  },
+  {
+    name: 'stocks', aliases: ['stockboard', 'market'], category: 'Economy', cooldown: 3,
+    description: "View today's stock prices", usage: 'stocks',
+    async execute(ctx) {
+      const r = ctx.svc.stocks.todayPrices(Date.now());
+      const lines = Object.entries(r).map(([t, p]) => `${t}: $${formatMoney(p)}`);
+      await ctx.reply(`📈 Today's market:\n${lines.join('\n')}\nTrade with ${ctx.prefix}buyshare <ticker> <shares> / ${ctx.prefix}sellshare <ticker> <shares>.`);
+    },
+  },
+  {
+    name: 'buyshare', aliases: ['buystock'], category: 'Economy', cooldown: 3,
+    description: 'Buy shares of a stock', usage: 'buyshare <ticker> <shares>',
+    async execute(ctx) {
+      if (!ctx.args[0] || !ctx.args[1]) throw new Error(`Usage: ${ctx.prefix}buyshare <ticker> <shares>`);
+      const ticker = String(ctx.args[0]).toUpperCase();
+      const shares = ctx.svc.economy.assertPositiveInt(ctx.args[1], 'Shares');
+      const r = ctx.svc.stocks.buyStock(ctx.user, ticker, shares);
+      await ctx.reply(`📈 Bought ${r.shares} x ${r.ticker} @ $${formatMoney(r.price)} (fee $${formatMoney(r.fee)}). 💵 Wallet: $${formatMoney(r.money)}`);
+    },
+  },
+  {
+    name: 'sellshare', aliases: ['sellstock'], category: 'Economy', cooldown: 3,
+    description: 'Sell shares of a stock', usage: 'sellshare <ticker> <shares>',
+    async execute(ctx) {
+      if (!ctx.args[0] || !ctx.args[1]) throw new Error(`Usage: ${ctx.prefix}sellshare <ticker> <shares>`);
+      const ticker = String(ctx.args[0]).toUpperCase();
+      const shares = ctx.svc.economy.assertPositiveInt(ctx.args[1], 'Shares');
+      const r = ctx.svc.stocks.sellStock(ctx.user, ticker, shares);
+      await ctx.reply(`📉 Sold ${r.shares} x ${r.ticker} @ $${formatMoney(r.price)} (fee $${formatMoney(r.fee)}). P/L: $${formatMoney(r.profit)}. 💵 Wallet: $${formatMoney(r.money)}`);
+    },
+  },
+  {
+    name: 'portfolio', aliases: ['holdings'], category: 'Economy', cooldown: 3,
+    description: 'View your stock portfolio', usage: 'portfolio',
+    async execute(ctx) {
+      const r = ctx.svc.stocks.portfolio(ctx.user);
+      if (!r.rows.length) { await ctx.reply('📉 No holdings. Buy with !buyshare.'); return; }
+      const lines = r.rows.map((x) => `${x.emoji} ${x.ticker} x${x.shares} — $${formatMoney(x.value)} (P/L $${formatMoney(x.profit)})`);
+      await ctx.reply(`📊 Portfolio ($${formatMoney(r.totalValue)}, P/L $${formatMoney(r.profit)}):\n${lines.join('\n')}`);
+    },
+  },
 ];

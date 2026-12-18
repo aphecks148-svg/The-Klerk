@@ -12,6 +12,8 @@ const ai = require('./ai');
 const tools = require('./tools');
 const quests = require('./quests');
 const pokemon = require('./pokemon');
+const stocks = require('./stocks');
+const businesses = require('./businesses');
 
 /**
  * createServices wires the pure service functions to this bot's rng, clock
@@ -43,7 +45,7 @@ function createServices({ config = {}, rng = Math.random, nowFn = Date.now } = {
   }
 
   return {
-    raw: { economy, items, pets, farming, gathering, gta, rpg, games, social, ai, tools, quests, pokemon },
+raw: { economy, items, pets, farming, gathering, gta, rpg, games, social, ai, tools, quests, pokemon, stocks, businesses },
     economy: {
       // pure, no env needed
       addMoney: economy.addMoney, spendMoney: economy.spendMoney,
@@ -53,18 +55,74 @@ function createServices({ config = {}, rng = Math.random, nowFn = Date.now } = {
       maxHp: economy.maxHp, ensureHp: economy.ensureHp, skillLevel: economy.skillLevel,
       assertPositiveInt: economy.assertPositiveInt,
       JOBS: economy.JOBS,
+      assertPositiveInt: economy.assertPositiveInt, // was missing -> !loan crashed
+      applyOverdueInterest: economy.applyOverdueInterest,
+      GEM_SELL_PRICE: economy.GEM_SELL_PRICE, GEM_BUY_PRICE: economy.GEM_BUY_PRICE,
       // env-bound (+ quest tracking)
       regen: (u) => economy.regen(u, env()),
       spendEnergy: (u, amt) => economy.spendEnergy(u, amt, env()),
-      daily: (u) => { const r = economy.daily(u, env()); const late = economy.applyOverdueInterest(u, env()); track(u, 'daily'); return sweepBank(u, r, env()); },
-      work: (u) => { const r = economy.work(u, env()); const late = economy.applyOverdueInterest(u, env()); track(u, 'work'); track(u, 'earn', r.pay); return sweepBank(u, { ...r, pay: r.pay }, env()); },
+      daily: (u) => {
+        const r = economy.daily(u, env());
+        const late = economy.applyOverdueInterest(u, env());
+        const biz = businesses.dailyIncome(u);
+        if (biz.total > 0) economy.addMoney(u, biz.total);
+        track(u, 'daily');
+        return sweepBank(u, { ...r, lateFee: late.fee, businessIncome: biz.total, businessNames: biz.names, money: u.money }, env());
+      },
+      work: (u) => {
+        const r = economy.work(u, env());
+        const late = economy.applyOverdueInterest(u, env());
+        track(u, 'work');
+        track(u, 'earn', r.pay);
+        return sweepBank(u, { ...r, lateFee: late.fee, pay: r.pay }, env());
+      },
       weekly: (u) => { const r = economy.weekly(u, env()); track(u, 'weekly'); return r; },
       monthly: (u) => { const r = economy.monthly(u, env()); track(u, 'monthly'); return r; },
       beg: (u) => { const r = economy.beg(u, env()); const late = economy.applyOverdueInterest(u, env()); track(u, 'beg'); if (r.success) track(u, 'earn', r.amount); return sweepBank(u, { ...r, pay: r.amount }, env()); },
       jackpot: (u) => { const r = economy.jackpot(u, env()); track(u, 'gamble'); return r; },
       loan: (u, amt) => { const r = economy.loan(u, amt, env()); track(u, 'loan'); return r; },
       loanpay: (u, amt) => { const r = economy.loanpay(u, amt, env()); const late = economy.applyOverdueInterest(u, env()); return { ...r, lateFee: late.fee }; },
-      networth: (u) => economy.networth(u),
+      scratch: (u) => { const r = economy.scratch(u, env()); track(u, 'gamble'); if (r.payout) track(u, 'earn', r.payout); return r; },
+      treasure: (u) => { const r = economy.treasure(u, env()); track(u, 'treasure'); if (r.amount) track(u, 'earn', r.amount); return r; },
+      sellGems: (u, qty) => { const r = economy.sellGems(u, qty); track(u, 'earn', r.total); return r; },
+      buyGems: (u, qty) => economy.buyGems(u, qty),
+      pickpocket: (u, victim) => { const r = economy.pickpocket(u, victim, env()); if (r.success) track(u, 'pickpocket'); return r; },
+      // True net worth: wallet + bank - debt + inventory + gems + pets
+      // (species price + level) + car/weapon (actual prices) + stocks +
+      // businesses. (Was: dead binding + flat $5k/$2k guesses, debt ignored.)
+      networth: (u) => {
+        const invValue = Object.entries(u.inventory || {})
+          .reduce((s, [k, q]) => s + ((items.PRICES[k] || 0) * (q || 0)), 0);
+        const petValue = (u.pets || []).reduce((s, p) => {
+          const sp = pets.SPECIES[p.species];
+          return s + (sp ? sp.price : 0) + (p.level || 1) * 50;
+        }, 0);
+        const carValue = u.car && gta.CARS[u.car] ? gta.CARS[u.car].price : 0;
+        const weaponValue = u.weapon && gta.WEAPONS[u.weapon] ? gta.WEAPONS[u.weapon].price : 0;
+        const stockValue = stocks.portfolio(u, env()).totalValue;
+        const bizValue = businesses.ownedList(u).reduce((s, b) => s + b.price, 0);
+        const gemsValue = (u.gems || 0) * economy.GEM_SELL_PRICE;
+        const parts = {
+          money: u.money || 0, bank: u.bank || 0, debt: u.debt || 0,
+          inventory: invValue, gems: gemsValue, pets: petValue,
+          car: carValue, weapon: weaponValue, stocks: stockValue, businesses: bizValue,
+        };
+        const total = parts.money + parts.bank - parts.debt + invValue + gemsValue
+          + petValue + carValue + weaponValue + stockValue + bizValue;
+        return { total, parts };
+      },
+    },
+    stocks: {
+      todayPrices: () => stocks.todayPrices(nowFn()),
+      buyStock: (u, ticker, shares) => { const r = stocks.buyStock(u, ticker, shares, env()); track(u, 'stockbuy'); return r; },
+      sellStock: (u, ticker, shares) => { const r = stocks.sellStock(u, ticker, shares, env()); track(u, 'stocksell'); if (r.proceeds) track(u, 'earn', r.proceeds); return r; },
+      portfolio: (u) => stocks.portfolio(u, env()),
+    },
+    businesses: {
+      businessList: (u) => businesses.businessList(u),
+      buyBusiness: (u, key) => businesses.buyBusiness(u, key),
+      ownedList: (u) => businesses.ownedList(u),
+      dailyIncome: (u) => businesses.dailyIncome(u),
     },
     items: {
       ...items,
@@ -131,18 +189,24 @@ function createServices({ config = {}, rng = Math.random, nowFn = Date.now } = {
       },
     },
     gta: {
-      doJob: (u, job) => { const r = gta.doJob(u, job, env()); track(u, 'job'); track(u, 'earn', r.pay); return r; },
-      crime: (u) => { const r = gta.crime(u, env()); if (r.success) { track(u, 'crime'); track(u, 'earn', r.pay); } return r; },
-      heist: (u) => { const r = gta.heist(u, env()); if (r.success) { track(u, 'heist'); track(u, 'earn', r.pay); } return r; },
-      race: (u) => gta.race(u, env()),
-      dragrace: (u) => gta.dragRace(u, env()),
-      drift: (u) => gta.driftRace(u, env()),
-      bribe: (u) => gta.bribe(u, env()),
-      buyCar: gta.buyCar, buyWeapon: gta.buyWeapon, buyArmor: gta.buyArmor, sellCar: gta.sellCar,
-      garageStatus: (u) => gta.garageStatus(u, nowFn()),
-      isJailed: (u) => gta.isJailed(u, nowFn()),
-      criminalRecord: (u) => gta.criminalRecord(u),
-    },
+        doJob: (u, job) => { const r = gta.doJob(u, job, env()); track(u, 'job'); track(u, 'earn', r.pay); return r; },
+        crime: (u) => { const r = gta.crime(u, env()); if (r.success) { track(u, 'crime'); track(u, 'earn', r.pay); } return r; },
+        heist: (u) => { const r = gta.heist(u, env()); if (r.success) { track(u, 'heist'); track(u, 'earn', r.pay); } return r; },
+        race: (u) => gta.race(u, env()),
+        dragrace: (u) => gta.dragRace(u, env()),
+        drift: (u) => gta.driftRace(u, env()),
+        bribe: (u) => gta.bribe(u, env()),
+        buyCar: gta.buyCar, buyWeapon: gta.buyWeapon, buyArmor: gta.buyArmor, sellCar: gta.sellCar,
+        garageStatus: (u) => gta.garageStatus(u, nowFn()),
+        isJailed: (u) => gta.isJailed(u, nowFn()),
+        criminalRecord: (u) => gta.criminalRecord(u),
+        chopshop: (u) => gta.chopshop(u, env()),
+        tune: (u) => gta.tune(u, env()),
+        wash: (u) => gta.wash(u, env()),
+        gtastash: (u) => gta.gtastash(u, env()),
+        gtaransom: (u) => gta.gtaransom(u, env()),
+        gtacut: (u) => gta.gtacut(u, env()),
+      },
     rpg: {
       MONSTERS: rpg.MONSTERS,
       BOSSES: rpg.BOSSES,
