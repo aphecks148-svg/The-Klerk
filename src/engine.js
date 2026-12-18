@@ -79,6 +79,18 @@ function createEngine({ config = {}, registry, store, services, cooldowns } = {}
         if (et === 'add_thread_members' && group.settings.welcome && api) {
           const added = (event.log.addedParticipants || []).map(String);
           const actor = String(event.log.actorFbId || '');
+          // If the bot itself was added, mark the group as pending owner approval.
+          if (engine.botID && added.includes(String(engine.botID))) {
+            store.addPendingGroup(threadID, {
+              addedBy: actor || 'unknown',
+              name: group.name || 'Group',
+            });
+            try {
+              const io = helpers.makeIo(api, { threadID, messageID: null, isGroup: true });
+              await io.reply('👋 Thanks for adding me! I need owner approval before I can work in this group. The owner will approve me shortly.');
+            } catch {}
+            return true;
+          }
           for (const uid of added) {
             if (uid === engine.botID) continue;
             try {
@@ -188,16 +200,24 @@ function createEngine({ config = {}, registry, store, services, cooldowns } = {}
         }
       }
 
-      // Auto-spawn a pokemon every 15 minutes in chats where enabled
-      // (requires at least one manual !pokespawn to start the cycle)
-      if (group.settings.pokemonAutoSpawn !== false && !group.pokemonSpawn) {
-        const lastSpawn = group.pokemonLastSpawnAt || 0;
-        if (lastSpawn > 0 && Date.now() - lastSpawn > pokemon.SPAWN_INTERVAL_MIN * 60000) {
-          pokemon.spawnPokemon(group, Math.random, Date.now());
-        }
+      // Group approval: bot only works in owner-approved groups.
+      // If no groups are approved yet (first run), allow all groups.
+      const parsed = parseCommand(event.body, prefix);
+      const allowedGroups = store.data.meta.allowedGroups || [];
+      const isApproved = allowedGroups.includes(threadID);
+      if (allowedGroups.length === 0 || isApproved) {
+        // allow commands through
+      } else if (parsed && parsed.name === 'approvegc') {
+        // allow owner approval command through
+      } else {
+        const pending = store.pendingGroups();
+        const isPending = !!pending[String(threadID)];
+        await reply(isPending
+          ? '⏳ This group is pending owner approval. The bot owner will approve it shortly.'
+          : '🚫 This group is not approved for bot use. Ask the bot owner to approve it with !approvegc.');
+        return true;
       }
 
-      const parsed = parseCommand(event.body, prefix);
 
       // Muted users cannot run commands in this group.
       const mute = group.muted && group.muted[senderID];

@@ -1282,4 +1282,43 @@ module.exports = [
       await ctx.reply(`🏠 Groups the bot is in (${groups.length}):\n${lines.slice(0, 3000)}${lines.length > 3000 ? '\n…' : ''}`);
     },
   },
+
+  /* ---------------- approvegc / denygc / pendinggcs ---------------- */
+  {
+    name: 'approvegc', aliases: ['allowgc'], category: 'Admin', permission: 'owner', cooldown: 3,
+    description: 'Approve a group for bot use (owner only)', usage: 'approvegc <groupID>',
+    async execute(ctx) {
+      const gid = ctx.args[0] || ctx.threadID;
+      if (!gid) throw new Error(`Usage: ${ctx.prefix}approvegc <groupID>`);
+      const groups = ctx.store.allGroups();
+      const g = groups.find((x) => String(x.id) === String(gid));
+      if (!g) throw new Error(`Group ${gid} not found in tracked groups.`);
+      ctx.store.approveGroup(gid, g.name || 'Group');
+      await ctx.reply(`✅ Group "${g.name || gid}" (${gid}) approved. The bot can now work there.`);
+    },
+  },
+  {
+    name: 'denygc', aliases: ['disallowgc'], category: 'Admin', permission: 'owner', cooldown: 3,
+    description: 'Deny a pending group (owner only)', usage: 'denygc <groupID>',
+    async execute(ctx) {
+      const gid = ctx.args[0] || ctx.threadID;
+      if (!gid) throw new Error(`Usage: ${ctx.prefix}denygc <groupID>`);
+      ctx.store.denyGroup(gid);
+      await ctx.reply(`❌ Group ${gid} denied and removed from pending.`);
+    },
+  },
+  {
+    name: 'pendinggcs', aliases: ['pendinggroups', 'gcpending'], category: 'Admin', permission: 'owner', cooldown: 3,
+    description: 'List groups pending owner approval (owner only)', usage: 'pendinggcs',
+    async execute(ctx) {
+      const pending = ctx.store.pendingGroups();
+      const ids = Object.keys(pending);
+      if (!ids.length) { await ctx.reply('✅ No groups pending approval.'); return; }
+      const lines = ids.map((gid) => {
+        const p = pending[gid];
+        return `• ${p.name || gid} (${gid}) — added by ${p.addedBy || 'unknown'} on ${new Date(p.at).toLocaleString()}`;
+      }).join('\n');
+      await ctx.reply(`⏳ Groups pending approval (${ids.length}):\n${lines.slice(0, 3000)}${lines.length > 3000 ? '\n…' : ''}`);
+    },
+  },
 ];

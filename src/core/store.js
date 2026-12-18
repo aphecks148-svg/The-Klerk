@@ -105,7 +105,19 @@ class Store {
   constructor(filePath = null, defaults = DEFAULTS) {
     this.path = filePath && filePath !== ':memory:' ? filePath : null;
     this.defaults = { ...DEFAULTS, ...defaults };
-    this.data = { users: {}, groups: {}, meta: { createdAt: Date.now(), blocked: {}, botAdmins: [], botName: null, botBio: null } };
+    this.data = { 
+      users: {}, 
+      groups: {}, 
+      meta: { 
+        createdAt: Date.now(), 
+        blocked: {}, 
+        botAdmins: [], 
+        botName: null, 
+        botBio: null,
+        allowedGroups: [],   // group IDs approved by owner — bot only works in these
+        pendingGroups: {},   // gid -> {at, addedBy, name} — groups awaiting owner approval
+      } 
+    };
     this._timer = null;
   }
 
@@ -161,6 +173,33 @@ class Store {
   isBlocked(uid) { return !!this.data.meta.blocked[String(uid)]; }
   blockUser(uid, name) { this.data.meta.blocked[String(uid)] = { name, at: Date.now() }; }
   unblockUser(uid) { delete this.data.meta.blocked[String(uid)]; }
+
+  /** Group approval system — bot only works in owner-approved groups. */
+  isGroupAllowed(gid) {
+    return (this.data.meta.allowedGroups || []).includes(String(gid));
+  }
+  addPendingGroup(gid, info) {
+    const meta = this.data.meta;
+    meta.pendingGroups = meta.pendingGroups || {};
+    meta.pendingGroups[String(gid)] = { at: Date.now(), ...info };
+  }
+  approveGroup(gid) {
+    const meta = this.data.meta;
+    meta.allowedGroups = meta.allowedGroups || [];
+    const key = String(gid);
+    if (!meta.allowedGroups.includes(key)) meta.allowedGroups.push(key);
+    if (meta.pendingGroups && meta.pendingGroups[key]) delete meta.pendingGroups[key];
+    return true;
+  }
+  denyGroup(gid) {
+    const meta = this.data.meta;
+    meta.pendingGroups = meta.pendingGroups || {};
+    delete meta.pendingGroups[String(gid)];
+    return true;
+  }
+  pendingGroups() {
+    return this.data.meta.pendingGroups || {};
+  }
 
   /** Bot admins beyond config.ownerIds. */
   isBotAdmin(uid) {
