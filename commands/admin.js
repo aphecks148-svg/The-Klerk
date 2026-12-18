@@ -1127,4 +1127,80 @@ module.exports = [
       }
     },
   },
+
+  /* ---------------- gclist ---------------- */
+  {
+    name: 'gclist', aliases: ['gc list', 'members', 'memberlist'], category: 'Admin', permission: 'groupAdmin', cooldown: 5,
+    description: 'List all members of this group chat', usage: 'gclist',
+    async execute(ctx) {
+      const api = ctx.api || {};
+      if (typeof api.getThreadInfo !== 'function') throw new Error('This Facebook client cannot fetch thread info.');
+      try {
+        const info = await api.getThreadInfo(String(ctx.threadID));
+        const participants = (info && info.participantIDs) || [];
+        if (!participants.length) { await ctx.reply('No members found.'); return; }
+        const userInfo = await api.getUserInfo(participants.map(String));
+        const lines = participants.map((uid, i) => {
+          const u = userInfo[String(uid)];
+          const name = u ? (u.name || uid) : uid;
+          const pfp = u && u.thumbSrc ? '🖼️' : '❌';
+          return `${i + 1}. ${pfp} ${name} (${uid})`;
+        }).join('\n');
+        await ctx.reply(`👥 Group members (${participants.length}):\n${lines.slice(0, 3000)}${lines.length > 3000 ? '\n…' : ''}`);
+      } catch (err) {
+        throw new Error(`Couldn't fetch members: ${err.message}`);
+      }
+    },
+  },
+
+  /* ---------------- gccleanup ---------------- */
+  {
+    name: 'gccleanup', aliases: ['gcclean', 'cleangc'], category: 'Admin', permission: 'owner', cooldown: 10,
+    description: 'Remove suspended/disabled accounts and accounts with no profile picture from this group (owner only)', usage: 'gccleanup',
+    async execute(ctx) {
+      const api = ctx.api || {};
+      if (typeof api.getThreadInfo !== 'function') throw new Error('This Facebook client cannot fetch thread info.');
+      if (typeof api.removeUserFromGroup !== 'function') throw new Error('This Facebook client cannot remove members.');
+      try {
+        const info = await api.getThreadInfo(String(ctx.threadID));
+        const participants = (info && info.participantIDs) || [];
+        if (!participants.length) { await ctx.reply('No members found.'); return; }
+
+        const userInfo = await api.getUserInfo(participants.map(String));
+        const toRemove = [];
+        for (const uid of participants) {
+          const u = userInfo[String(uid)];
+          if (!u) {
+            toRemove.push({ id: uid, reason: 'suspended/disabled (no profile data)' });
+            continue;
+          }
+          if (!u.thumbSrc) {
+            toRemove.push({ id: uid, reason: 'no profile picture' });
+          }
+        }
+
+        if (!toRemove.length) {
+          await ctx.reply('✅ No accounts to remove — all members have profiles.');
+          return;
+        }
+
+        let removed = 0;
+        let failed = 0;
+        for (const m of toRemove) {
+          try {
+            await api.removeUserFromGroup(String(m.id), String(ctx.threadID));
+            removed += 1;
+            await new Promise(resolve => setTimeout(resolve, 1500));
+          } catch {
+            failed += 1;
+          }
+        }
+
+        const lines = toRemove.map((m, i) => `${i + 1}. ${m.id} — ${m.reason}`).join('\n');
+        await ctx.reply(`🧹 GC cleanup done:\n✅ Removed: ${removed}\n❌ Failed: ${failed}\n\n${lines.slice(0, 2000)}${lines.length > 2000 ? '\n…' : ''}`);
+      } catch (err) {
+        throw new Error(`GC cleanup failed: ${err.message}`);
+      }
+    },
+  },
 ];
