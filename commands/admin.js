@@ -1026,6 +1026,18 @@ module.exports = [
     },
   },
 
+  /* ---------------- autoadd ---------------- */
+  {
+    name: 'autoadd', aliases: ['autoaddmember'], category: 'Admin', permission: 'groupAdmin', cooldown: 3,
+    description: 'Auto-add users who message the bot to this group', usage: 'autoadd on|off',
+    async execute(ctx) {
+      const v = String(ctx.args[0] || '').toLowerCase();
+      if (v !== 'on' && v !== 'off') throw new Error(`Usage: ${ctx.prefix}autoadd on|off`);
+      ctx.group.settings.autoadd = v === 'on';
+      await ctx.reply(v === 'on' ? '📥 Auto-add ON — new messagers will be added to the group.' : '✅ Auto-add OFF.');
+    },
+  },
+
   /* ---------------- setwelcome ---------------- */
   {
     name: 'setwelcome', aliases: ['setwelcometext'], category: 'Admin', permission: 'groupAdmin', cooldown: 3,

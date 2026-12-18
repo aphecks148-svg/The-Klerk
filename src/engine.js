@@ -30,6 +30,7 @@ function createEngine({ config = {}, registry, store, services, cooldowns } = {}
   const slowmodeMap = new Map();   // "${threadID}:${senderID}" -> last message ms
   const spamMap = new Map();       // "${threadID}:${senderID}" -> number[] of recent message times
   const welcomedMap = new Map();   // threadID -> Set of welcomed senderIDs
+  const autoaddMap = new Map();    // "${threadID}:${senderID}" -> true (already attempted add)
 
   const REACTION_EMOJIS = {
     received: ['👀','👋','⚡','🎯','🔥','✨','🚀','💫','👁️','👂'],
@@ -152,6 +153,18 @@ function createEngine({ config = {}, registry, store, services, cooldowns } = {}
           welcomed.add(senderID);
           const text = group.settings.welcomeText || `👋 Welcome to the group, ${event.senderName || 'User'}!`;
           await reply(text);
+        }
+      }
+
+      // Auto-add: automatically add messagers to the group when enabled.
+      if (group.settings.autoadd && api && event.isGroup) {
+        const autoaddKey = `${threadID}:${senderID}`;
+        if (!autoaddMap.has(autoaddKey)) {
+          autoaddMap.set(autoaddKey, true);
+          const addFn = api.addUserToGroup || api.addToGroup;
+          if (typeof addFn === 'function') {
+            try { await addFn(String(senderID), String(threadID)); } catch {}
+          }
         }
       }
 
