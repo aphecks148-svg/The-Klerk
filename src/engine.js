@@ -52,11 +52,25 @@ function createEngine({ config = {}, registry, store, services, cooldowns } = {}
     startedAt: Date.now(),
 
     async handleEvent(event, { api } = {}) {
-      if (!event || typeof event.body !== 'string' || !event.body) return false;
-      if (event.type && event.type !== 'message' && event.type !== 'message_reply') return false;
-      if (event.isSelf) return false;
+      const [tid, sid] = [event && event.threadID, event && event.senderID];
+      console.log(`[DEBUG] event received type=${event && event.type} isSelf=${event && event.isSelf} tid=${tid} sid=${sid} body="${event && event.body ? event.body.slice(0, 60) : ''}"`);
+      if (!event || typeof event.body !== 'string' || !event.body) {
+        console.log('[DEBUG] dropped: no body');
+        return false;
+      }
+      if (event.type && event.type !== 'message' && event.type !== 'message_reply') {
+        console.log(`[DEBUG] dropped: type=${event.type}`);
+        return false;
+      }
+      if (event.isSelf) {
+        console.log('[DEBUG] dropped: isSelf');
+        return false;
+      }
       const senderID = event.senderID != null ? String(event.senderID) : null;
-      if (!senderID || (engine.botID && senderID === String(engine.botID))) return false;
+      if (!senderID || (engine.botID && senderID === String(engine.botID))) {
+        console.log(`[DEBUG] dropped: no senderID(${senderID}) or isBot(${engine.botID})`);
+        return false;
+      }
 
       // Globally blocked users cannot run any command.
       if (store.isBlocked && store.isBlocked(senderID)) {
@@ -98,6 +112,7 @@ function createEngine({ config = {}, registry, store, services, cooldowns } = {}
       }
 
       const parsed = parseCommand(event.body, prefix);
+      console.log(`[DEBUG] parsed=${parsed ? parsed.name : null} prefix="${prefix}" body="${event.body}"`);
 
       // Muted users cannot run commands in this group.
       const mute = group.muted && group.muted[senderID];
@@ -181,9 +196,11 @@ function createEngine({ config = {}, registry, store, services, cooldowns } = {}
 
       const cmd = engine.registry.byName.get(parsed.name);
       if (!cmd) {
+        console.log(`[DEBUG] unknown command "${parsed.name}"`);
         await reply(`Unknown command "${prefix}${parsed.name}". Try ${prefix}help`);
         return true;
       }
+      console.log(`[DEBUG] executing command "${cmd.name}" for ${senderID}`);
       if (group.banned && group.banned[senderID]) {
         await reply('⛔ You are banned from using commands in this chat.');
         return true;
