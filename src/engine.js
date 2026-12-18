@@ -246,8 +246,10 @@ function createEngine({ config = {}, registry, store, services, cooldowns } = {}
         targetName: (fallback) => helpers.targetName(event, fallback),
       };
 
+      console.log(`[engine] executing "${cmd.name}" for ${senderID} in ${threadID} prefix="${prefix}" body="${event.body.slice(0,80)}"`);
       try {
         await cmd.execute(ctx);
+        console.log(`[engine] "${cmd.name}" completed for ${senderID}`);
         if (group.settings.autoreact !== false && config.autoReact !== false && isRecent(event)) {
           await io.react(pickEmoji(REACTION_EMOJIS.success));
         }

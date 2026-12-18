@@ -112,9 +112,11 @@ function makeIo(api, event) {
     }
     try {
       const res = api.sendMessage(body, threadID, messageID, isSingleUser);
-      return res && typeof res.then === 'function' ? await res : res;
+      const result = res && typeof res.then === 'function' ? await res : res;
+      console.log(`[io] sendMessage OK thread=${threadID} msgID=${messageID} singleUser=${isSingleUser} bodyLen=${String(body.body || '').length}`);
+      return result;
     } catch (err) {
-      console.error(`[io] sendMessage failed on thread ${threadID}: ${err && err.message}`);
+      console.error(`[io] sendMessage FAILED thread=${threadID} msgID=${messageID} singleUser=${isSingleUser}: ${err && err.message}`);
       return null;
     }
   }
