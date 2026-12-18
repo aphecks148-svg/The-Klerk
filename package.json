@@ -4,17 +4,27 @@
   "description": "The Klerk — advanced Facebook Messenger bot: economy, pets, GTA street life, RPG, games, AI, social, farming, hunting, fishing, mining, canvas cards",
   "main": "index.js",
   "type": "commonjs",
-  "engines": { "node": "22.x" },
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "start": "node index.js",
     "test": "node test/core.test.js && node test/services.test.js && node test/dispatch.test.js && node test/quests-tools.test.js && node test/pets-expanded.test.js",
     "check": "node -e \"const {loadCommands}=require('./src/core/loader');const r=loadCommands('./commands');console.log(r.list.length+' commands loaded');for(const c of r.list)console.log(c.name)\""
   },
-  "keywords": ["facebook", "messenger", "bot", "rpg", "economy", "pets", "ws3-fca"],
+  "keywords": [
+    "facebook",
+    "messenger",
+    "bot",
+    "rpg",
+    "economy",
+    "pets",
+    "ws3-fca"
+  ],
   "author": "Aphecks iKon Klerk",
   "license": "MIT",
   "dependencies": {
-    "@napi-rs/canvas": "^1.0.9",
+    "@napi-rs/canvas": "^1.2.1",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "mongoose": "^8.24.5",

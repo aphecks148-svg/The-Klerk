@@ -86,6 +86,24 @@ which is why the whole game is testable on a phone with a mock API.
 `commands/<domain>.js` are thin adapters on top. Details and the recipe for
 adding a new system: [ARCHITECTURE.md](ARCHITECTURE.md).
 
+## Canvas Cards
+
+The bot renders rich canvas cards for the economy status commands (when
+`@napi-rs/canvas` is installed). Falls back to plain text automatically if
+canvas isn't available.
+
+| Command | Card |
+|---|---|
+| `!balance` | Wallet / bank / gems with wealth-tier savage header, XP/HP/energy bars, savage footer |
+| `!networth` | Full net-worth breakdown (cash, bank, inventory, pets, car, weapon) with savage header/footer |
+| `!top` | Richest players leaderboard with medal ranks and savage footer |
+| `!profile` | Player profile with level, XP, skills, stats |
+| `!pet` | Active pet card with stats bars |
+
+Wealth tiers: `BROKE AS A JOKE` → `PAYCHECK TO PAYCHECK` → `GETTING THERE` →
+`BALLIN' OUT OF CONTROL` → `WALKING ATM` → `LEGENDARY BILLIONAIRE`, each with
+its own color and emoji.
+
 ## Tuning
 
 Game balance lives in `config.js` → `tuning` (daily reward, energy regen,

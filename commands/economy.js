@@ -1,6 +1,7 @@
 'use strict';
 const { formatMoney, parseAmount, bar } = require('../src/core/helpers');
 const economy = require('../src/services/economy');
+const cards = require('../src/cards');
 
 const SHOP = { pet_food: 50, herb: 25, honey: 80, potion: 100, water: 10, medicine: 120, ball: 150, bone: 200 };
 
@@ -17,15 +18,23 @@ module.exports = [
     async execute(ctx) {
       const u = ctx.user;
       economy.ensureHp(u);
-      const cur = (u.xp || 0) - economy.xpThreshold(u.level || 1);
-      const next = economy.xpThreshold((u.level || 1) + 1) - economy.xpThreshold(u.level || 1);
-      await ctx.reply([
-        `💵 Cash $${formatMoney(u.money)}`,
-        `🏦 Bank $${formatMoney(u.bank)} (earns interest on !daily)`,
-        `💎 Gems ${u.gems || 0}`,
-        `⭐ Lv.${u.level} ${bar(cur, next, 12)} ${formatMoney(cur)}/${formatMoney(next)} XP`,
-        `❤️ HP ${Math.floor(u.hp)}/${economy.maxHp(u)} • ⚡ ${Math.floor(u.energy || 0)}/100`,
-      ].join('\n'));
+      economy.regen(u, {});
+      const img = cards.renderBalance(u);
+      if (img) {
+        const cur = (u.xp || 0) - economy.xpThreshold(u.level || 1);
+        const next = economy.xpThreshold((u.level || 1) + 1) - economy.xpThreshold(u.level || 1);
+        await ctx.replyAttachment(img, `💰 ${u.name}'s Balance — Cash $${formatMoney(u.money)} • Bank $${formatMoney(u.bank)} • Gems ${u.gems || 0} • Lv.${u.level}`);
+      } else {
+        const cur = (u.xp || 0) - economy.xpThreshold(u.level || 1);
+        const next = economy.xpThreshold((u.level || 1) + 1) - economy.xpThreshold(u.level || 1);
+        await ctx.reply([
+          `💵 Cash $${formatMoney(u.money)}`,
+          `🏦 Bank $${formatMoney(u.bank)} (earns interest on !daily)`,
+          `💎 Gems ${u.gems || 0}`,
+          `⭐ Lv.${u.level} ${bar(cur, next, 12)} ${formatMoney(cur)}/${formatMoney(next)} XP`,
+          `❤️ HP ${Math.floor(u.hp)}/${economy.maxHp(u)} • ⚡ ${Math.floor(u.energy || 0)}/100`,
+        ].join('\n'));
+      }
     },
   },
   {
@@ -82,8 +91,13 @@ module.exports = [
         .map((u) => ({ name: u.name, total: (u.money || 0) + (u.bank || 0) }))
         .sort((a, b) => b.total - a.total).slice(0, 10);
       if (!ranked.length) { await ctx.reply('Nobody has a wallet yet — !daily to start.'); return; }
-      const lines = ranked.map((r, i) => `${i + 1}. ${r.name} — $${formatMoney(r.total)}`);
-      await ctx.reply(`🏆 Richest players:\n${lines.join('\n')}`);
+      const img = cards.renderTop(ranked, ctx.user.name);
+      if (img) {
+        await ctx.replyAttachment(img, `🏆 Richest players — #1 ${ranked[0].name} ($${formatMoney(ranked[0].total)})`);
+      } else {
+        const lines = ranked.map((r, i) => `${i + 1}. ${r.name} — $${formatMoney(r.total)}`);
+        await ctx.reply(`🏆 Richest players:\n${lines.join('\n')}`);
+      }
     },
   },
   {
@@ -178,12 +192,17 @@ module.exports = [
       const carValue = u.car ? 5000 : 0;
       const weaponValue = u.weapon ? 2000 : 0;
       const total = money + bank + inventoryValue + petValue + carValue + weaponValue;
-      await ctx.reply(
-        `💰 Net Worth: $${formatMoney(total)}\n` +
-        `💵 Cash $${formatMoney(money)} • 🏦 Bank $${formatMoney(bank)}\n` +
-        `🎒 Inventory $${formatMoney(inventoryValue)} • 🐾 Pets $${formatMoney(petValue)}\n` +
-        `🚗 Car $${formatMoney(carValue)} • 🔫 Weapon $${formatMoney(weaponValue)}`
-      );
+      const img = cards.renderNetworth(u);
+      if (img) {
+        await ctx.replyAttachment(img, `💰 ${u.name}'s Net Worth — $${formatMoney(total)}`);
+      } else {
+        await ctx.reply(
+          `💰 Net Worth: $${formatMoney(total)}\n` +
+          `💵 Cash $${formatMoney(money)} • 🏦 Bank $${formatMoney(bank)}\n` +
+          `🎒 Inventory $${formatMoney(inventoryValue)} • 🐾 Pets $${formatMoney(petValue)}\n` +
+          `🚗 Car $${formatMoney(carValue)} • 🔫 Weapon $${formatMoney(weaponValue)}`
+        );
+      }
     },
   },
   {
