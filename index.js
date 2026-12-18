@@ -8,10 +8,22 @@ const { createEngine, connectMessenger } = require('./src/engine');
 const { startServer } = require('./src/server');
 
 async function main() {
-  const store = new Store(
-    config.storePath,
-    { starterMoney: config.tuning.starterMoney, energyMax: config.tuning.energyMax },
-  ).load();
+  let store;
+  if (config.mongoUri) {
+    const { MongoStore } = require('./src/core/mongoStore');
+    store = new MongoStore(
+      config.mongoUri,
+      { starterMoney: config.tuning.starterMoney, energyMax: config.tuning.energyMax },
+    );
+    await store.load();
+    console.log(`[${config.botName}] using MongoDB store (${config.mongoUri})`);
+  } else {
+    store = new Store(
+      config.storePath,
+      { starterMoney: config.tuning.starterMoney, energyMax: config.tuning.energyMax },
+    ).load();
+    console.log(`[${config.botName}] using JSON store at ${config.storePath}`);
+  }
 
   const registry = loadCommands(path.join(__dirname, 'commands'));
   const engine = createEngine({ config, registry, store });
@@ -20,9 +32,6 @@ async function main() {
   console.log(`[${config.botName}] ${registry.list.length} commands loaded, prefix "${config.prefix}"`);
   if (!config.ownerIds.length) {
     console.log('[BOOT] WARNING: ADMIN_IDS is empty — nobody can use owner commands. Set it in .env.');
-  }
-  if (config.mongoUri) {
-    console.log('[BOOT] MONGO_URI set — Mongoose schemas are in src/db/models.js (phase 2 adapter). JSON store active for now.');
   }
 
   const hasAppState = !!String(config.appstate || '').trim()
