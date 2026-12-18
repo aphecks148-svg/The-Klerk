@@ -269,7 +269,7 @@ function connectMessenger(config, engine, { onLogin } = {}) {
     try { appState = loadAppState(config); } catch (err) { reject(err); return; }
 
     const options = {
-      listenEvents: false,
+      listenEvents: true,
       listenTyping: false,
       autoMarkRead: false,
       autoMarkDelivery: false,
