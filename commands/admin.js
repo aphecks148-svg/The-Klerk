@@ -1038,6 +1038,59 @@ module.exports = [
     },
   },
 
+  /* ---------------- pending / approve / deny ---------------- */
+  {
+    name: 'pending', aliases: ['pendinglist', 'awaiting'], category: 'Admin', permission: 'groupAdmin', cooldown: 3,
+    description: 'List users pending group approval', usage: 'pending',
+    async execute(ctx) {
+      const pend = ctx.group.pending || {};
+      const ids = Object.keys(pend);
+      if (!ids.length) { await ctx.reply('✅ No users pending approval.'); return; }
+      const lines = ids.map((uid) => {
+        const p = pend[uid];
+        return `• ${p.name || uid} (${uid}) — ${new Date(p.at).toLocaleString()}`;
+      }).join('\n');
+      await ctx.reply(`⏳ Pending approval (${ids.length}):\n${lines.slice(0, 3000)}${lines.length > 3000 ? '\n…' : ''}`);
+    },
+  },
+  {
+    name: 'approve', aliases: ['accept', 'addpending'], category: 'Admin', permission: 'groupAdmin', cooldown: 3,
+    description: 'Approve a pending user and add them to the group', usage: 'approve @user|<id>',
+    async execute(ctx) {
+      const targetID = ctx.targetID();
+      if (!targetID) throw new Error(`Usage: ${ctx.prefix}approve @user|<id>`);
+      const pend = ctx.group.pending || {};
+      if (!pend[String(targetID)]) {
+        throw new Error(`${ctx.targetName('them')} is not pending approval.`);
+      }
+      const api = ctx.api || {};
+      const addFn = api.addUserToGroup || api.addToGroup;
+      if (typeof addFn !== 'function') throw new Error('This Facebook client cannot add members.');
+      try { await addFn(String(targetID), String(ctx.threadID)); } catch (err) {
+        throw new Error(`Couldn't add ${ctx.targetName('them')}: ${err.message}`);
+      }
+      delete pend[String(targetID)];
+      logModAction(ctx.group, ctx.senderID, ctx.user.name, targetID, pend[String(targetID)]?.name || targetID, 'approve');
+      await ctx.reply(`✅ ${pend[String(targetID)]?.name || targetID} approved and added to the group.`);
+    },
+  },
+  {
+    name: 'deny', aliases: ['reject', 'removepending'], category: 'Admin', permission: 'groupAdmin', cooldown: 3,
+    description: 'Deny a pending user and remove them from the queue', usage: 'deny @user|<id>',
+    async execute(ctx) {
+      const targetID = ctx.targetID();
+      if (!targetID) throw new Error(`Usage: ${ctx.prefix}deny @user|<id>`);
+      const pend = ctx.group.pending || {};
+      if (!pend[String(targetID)]) {
+        throw new Error(`${ctx.targetName('them')} is not pending approval.`);
+      }
+      const name = pend[String(targetID)].name || targetID;
+      delete pend[String(targetID)];
+      logModAction(ctx.group, ctx.senderID, ctx.user.name, targetID, name, 'deny');
+      await ctx.reply(`❌ ${name} denied and removed from pending.`);
+    },
+  },
+
   /* ---------------- setwelcome ---------------- */
   {
     name: 'setwelcome', aliases: ['setwelcometext'], category: 'Admin', permission: 'groupAdmin', cooldown: 3,

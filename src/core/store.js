@@ -94,6 +94,7 @@ function defaultGroup(id, name = '') {
     whitelist: {},// uid -> bypasses antilink/antispam/blacklist
     blacklist: [],// banned words in this group
     deletedMsgs: [],// {mid, by, at} for antidelete
+    pending: {},  // uid -> {at, name} — users awaiting group approval
     botBlockList: {},// uid -> {since} for antibot
     pokemonSpawn: null, // {active, name, emoji, type, rarity, catchRate, cp, spawnAt, expiresAt}
     pokemonLastSpawnAt: 0,

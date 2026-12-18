@@ -156,15 +156,17 @@ function createEngine({ config = {}, registry, store, services, cooldowns } = {}
         }
       }
 
-      // Auto-add: automatically add messagers to the group when enabled.
-      if (group.settings.autoadd && api && event.isGroup) {
+      // Auto-add: automatically add messagers to pending queue when enabled.
+      // Admins then approve/deny via !approve / !deny.
+      if (group.settings.autoadd && event.isGroup) {
         const autoaddKey = `${threadID}:${senderID}`;
         if (!autoaddMap.has(autoaddKey)) {
           autoaddMap.set(autoaddKey, true);
-          const addFn = api.addUserToGroup || api.addToGroup;
-          if (typeof addFn === 'function') {
-            try { await addFn(String(senderID), String(threadID)); } catch {}
-          }
+          if (!group.pending) group.pending = {};
+          group.pending[String(senderID)] = {
+            at: Date.now(),
+            name: event.senderName || 'User',
+          };
         }
       }
 
