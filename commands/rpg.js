@@ -1,5 +1,6 @@
 'use strict';
 const { formatMoney } = require('../src/core/helpers');
+const cards = require('../src/cards');
 
 function battleText(ctx, r) {
   const lines = [
@@ -202,15 +203,26 @@ module.exports = [
     description: 'Show your guild info and members', usage: 'guildinfo',
     async execute(ctx) {
       const info = ctx.svc.rpg.guildinfo(ctx.user);
-      const lines = [
-        `🏰 Guild: ${info.g.name} (ID: ${info.g.id})`,
-        `👑 Leader: <@${info.g.owner}>`,
-        `👥 Members: ${info.members.length}/20`,
-      ];
-      for (const m of info.members) {
-        lines.push(`  ${m.id === info.g.owner ? '👑' : '👤'} ${m.id} (${m.role === 'leader' ? 'Leader' : 'Member'})`);
+      const byId = new Map(ctx.store.allUsers().map((u) => [String(u.id), u]));
+      const members = info.members.map((m) => ({
+        id: String(m.id),
+        name: (byId.get(String(m.id)) || {}).name || m.id,
+        role: m.role || (String(m.id) === String(info.g.owner) ? 'leader' : 'member'),
+      }));
+      const img = await cards.renderGuildCard(info.g, members, ctx.user);
+      if (img) {
+        await ctx.replyAttachment(img, `🏰 ${info.g.name} — ${members.length}/20 members`);
+      } else {
+        const lines = [
+          `🏰 Guild: ${info.g.name} (ID: ${info.g.id})`,
+          `👑 Leader: <@${info.g.owner}>`,
+          `👥 Members: ${info.members.length}/20`,
+        ];
+        for (const m of members) {
+          lines.push(`  ${m.role === 'leader' ? '👑' : '👤'} ${m.name} (${m.role === 'leader' ? 'Leader' : 'Member'})`);
+        }
+        await ctx.reply(lines.join('\n'));
       }
-      await ctx.reply(lines.join('\n'));
     },
   },
   {

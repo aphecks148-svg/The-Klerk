@@ -1,5 +1,6 @@
 'use strict';
 const { formatMoney } = require('../src/core/helpers');
+const cards = require('../src/cards');
 
 function isOwner(ctx, uid) {
   return (ctx.config.ownerIds || []).map(String).includes(String(uid));
@@ -67,7 +68,13 @@ module.exports = [
       if (isOwner(ctx, targetID)) throw new Error('The bot owner cannot be banned.');
       if (!ctx.group.banned) ctx.group.banned = {};
       ctx.group.banned[targetID] = { name: ctx.targetName('them'), since: Date.now() };
-      await ctx.reply(`⛔ ${ctx.targetName('them')} is banned from commands in this chat.`);
+      const target = { id: targetID, name: ctx.targetName('them') };
+      const img = await cards.renderAdminAction(target, 'ban', `⛔ ${target.name} is banned from commands in this chat.\n🕒 Since ${new Date().toLocaleDateString('en-US')}`, ctx.user);
+      if (img) {
+        await ctx.replyAttachment(img, `⛔ ${target.name} is banned from commands in this chat.`);
+      } else {
+        await ctx.reply(`⛔ ${target.name} is banned from commands in this chat.`);
+      }
     },
   },
   {
@@ -77,7 +84,13 @@ module.exports = [
       const targetID = ctx.targetID();
       if (!targetID) throw new Error(`Usage: ${ctx.prefix}unban @tag (or a numeric id)`);
       if (ctx.group.banned) delete ctx.group.banned[String(targetID)];
-      await ctx.reply('✅ Ban lifted.');
+      const target = { id: targetID, name: ctx.targetName('them') };
+      const img = await cards.renderAdminAction(target, 'unban', `✅ Ban lifted for ${target.name}.`, ctx.user);
+      if (img) {
+        await ctx.replyAttachment(img, `✅ Ban lifted — ${target.name} is no longer banned in this chat.`);
+      } else {
+        await ctx.reply('✅ Ban lifted.');
+      }
     },
   },
   {
@@ -86,7 +99,13 @@ module.exports = [
     async execute(ctx) {
       const entries = Object.entries(ctx.group.banned || {});
       if (!entries.length) { await ctx.reply('Nobody is banned in this chat.'); return; }
-      await ctx.reply(`⛔ Banned here:\n${entries.map(([id, v]) => `• ${v && v.name ? v.name : id} (${id})`).join('\n')}`);
+      const list = entries.map(([id, v]) => ({ id, name: (v && v.name) || id, since: v && v.since }));
+      const img = await cards.renderBannedList(list);
+      if (img) {
+        await ctx.replyAttachment(img, `🚫 ${list.length} banned user${list.length === 1 ? '' : 's'} in this chat`);
+      } else {
+        await ctx.reply(`⛔ Banned here:\n${list.map((e) => `• ${e.name} (${e.id})`).join('\n')}`);
+      }
     },
   },
   {
@@ -106,7 +125,13 @@ module.exports = [
       } catch (err) {
         throw new Error(`Couldn't remove ${name}: ${err.message} (the bot usually needs group-admin rights too).`);
       }
-      await ctx.reply(`👢 ${name} was removed from the group.`);
+      const target = { id: targetID, name };
+      const img = await cards.renderAdminAction(target, 'kick', `👢 ${name} was removed from the group.\n🔨 Chat admin action completed.`, ctx.user);
+      if (img) {
+        await ctx.replyAttachment(img, `👢 ${name} was removed from the group.`);
+      } else {
+        await ctx.reply(`👢 ${name} was removed from the group.`);
+      }
     },
   },
   {
@@ -181,7 +206,12 @@ module.exports = [
         tools: { rod: 'basic', pickaxe: 'basic', bow: 'basic', hoe: 'basic' },
         createdAt: Date.now(),
       };
-      await ctx.reply(`🧹 Reset user ${name} (${targetID}) to default state.`);
+      const img = await cards.renderAdminAction(target, 'clearuser', `🧹 ${name} (${targetID}) reset to default state.\n💵 Starter money, empty inventory, no pets/guild.`, ctx.user);
+      if (img) {
+        await ctx.replyAttachment(img, `🧹 ${name} (${targetID}) has been reset to default state.`);
+      } else {
+        await ctx.reply(`🧹 Reset user ${name} (${targetID}) to default state.`);
+      }
     },
   },
   {
@@ -193,7 +223,12 @@ module.exports = [
       const amt = ctx.svc.economy.assertPositiveInt(ctx.args[ctx.args.length - 1] || ctx.args[1], 'Amount');
       const target = ctx.store.getUser(targetID, ctx.targetName('them'));
       ctx.svc.economy.addMoney(target, amt);
-      await ctx.reply(`💵 Gave $${formatMoney(amt)} to ${target.name}. Wallet: $${formatMoney(target.money)}`);
+      const img = await cards.renderAdminAction(target, 'givemoney', `💵 Gave $${formatMoney(amt)} to ${target.name}.\n💵 New wallet: $${formatMoney(target.money)}`, ctx.user);
+      if (img) {
+        await ctx.replyAttachment(img, `💵 Gave $${formatMoney(amt)} to ${target.name}. Wallet: $${formatMoney(target.money)}`);
+      } else {
+        await ctx.reply(`💵 Gave $${formatMoney(amt)} to ${target.name}. Wallet: $${formatMoney(target.money)}`);
+      }
     },
   },
   {
@@ -202,12 +237,19 @@ module.exports = [
     async execute(ctx) {
       const targetID = ctx.targetID();
       if (!targetID) throw new Error(`Usage: ${ctx.prefix}giveitem @tag|<id> <item> [qty]`);
-      const item = String(ctx.args[0] || '').toLowerCase();
+      const positional = ctx.args.filter((a) => !/^@?\d{5,}$/.test(String(a)) && !String(a).startsWith('@'));
+      const item = String(positional[0] || '').toLowerCase();
       if (!item) throw new Error(`Usage: ${ctx.prefix}giveitem @tag|<id> <item> [qty]`);
-      const qty = ctx.svc.economy.assertPositiveInt(ctx.args[1] || 1, 'Quantity');
+      const qtyArg = positional.find((a) => /^\d+$/.test(String(a))) || positional[1] || 1;
+      const qty = ctx.svc.economy.assertPositiveInt(qtyArg, 'Quantity');
       const target = ctx.store.getUser(targetID, ctx.targetName('them'));
       ctx.svc.items.addItem(target, item, qty);
-      await ctx.reply(`📦 Gave ${qty} x ${ctx.svc.items.nameOf(item)} to ${target.name}.`);
+      const img = await cards.renderAdminAction(target, 'giveitem', `📦 Gave ${qty} x ${ctx.svc.items.nameOf(item)} to ${target.name}.`, ctx.user);
+      if (img) {
+        await ctx.replyAttachment(img, `📦 Gave ${qty} x ${ctx.svc.items.nameOf(item)} to ${target.name}.`);
+      } else {
+        await ctx.reply(`📦 Gave ${qty} x ${ctx.svc.items.nameOf(item)} to ${target.name}.`);
+      }
     },
   },
   {
@@ -221,7 +263,12 @@ module.exports = [
       const target = ctx.store.getUser(targetID, ctx.targetName('them'));
       target.level = lvl;
       target.xp = ctx.svc.economy.xpThreshold(lvl);
-      await ctx.reply(`⭐ Set ${target.name} to Lv.${lvl}.`);
+      const img = await cards.renderAdminAction(target, 'setlevel', `⭐ Set ${target.name} to Lv.${lvl}.\n⭐ XP threshold set to ${ctx.svc.economy.xpThreshold(lvl).toLocaleString('en-US')}.`, ctx.user);
+      if (img) {
+        await ctx.replyAttachment(img, `⭐ Set ${target.name} to Lv.${lvl}.`);
+      } else {
+        await ctx.reply(`⭐ Set ${target.name} to Lv.${lvl}.`);
+      }
     },
   },
   {
@@ -234,7 +281,12 @@ module.exports = [
       const target = ctx.store.getUser(targetID, ctx.targetName('them'));
       target.xp = xp;
       target.level = ctx.svc.economy.levelFromXp(xp);
-      await ctx.reply(`⭐ Set ${target.name} to ${formatMoney(xp)} XP (Lv.${target.level}).`);
+      const img = await cards.renderAdminAction(target, 'setuserxp', `⭐ Set ${target.name} to ${formatMoney(xp)} XP.\n⭐ New level: Lv.${target.level}.`, ctx.user);
+      if (img) {
+        await ctx.replyAttachment(img, `⭐ Set ${target.name} to ${formatMoney(xp)} XP (Lv.${target.level}).`);
+      } else {
+        await ctx.reply(`⭐ Set ${target.name} to ${formatMoney(xp)} XP (Lv.${target.level}).`);
+      }
     },
   },
   {
@@ -246,7 +298,12 @@ module.exports = [
       const amt = ctx.svc.economy.assertPositiveInt(ctx.args[ctx.args.length - 1] || ctx.args[1], 'Amount');
       const target = ctx.store.getUser(targetID, ctx.targetName('them'));
       target.bank = amt;
-      await ctx.reply(`🏦 Set ${target.name}'s bank to $${formatMoney(amt)}.`);
+      const img = await cards.renderAdminAction(target, 'setuserbank', `🏦 Set ${target.name}'s bank to $${formatMoney(amt)}.\n💵 Wallet: $${formatMoney(target.money)}`, ctx.user);
+      if (img) {
+        await ctx.replyAttachment(img, `🏦 Set ${target.name}'s bank to $${formatMoney(amt)}.`);
+      } else {
+        await ctx.reply(`🏦 Set ${target.name}'s bank to $${formatMoney(amt)}.`);
+      }
     },
   },
   {
@@ -265,15 +322,20 @@ module.exports = [
       if (!targetID) throw new Error(`Usage: ${ctx.prefix}userinfo @tag|<id>`);
       const u = ctx.store.getUser(targetID, ctx.targetName('them'));
       const settings = u.settings || {};
-      await ctx.reply(
-        `👤 ${u.name} (${u.id})\n` +
-        `💵 $${formatMoney(u.money)} • 🏦 $${formatMoney(u.bank)} • 💎 ${u.gems || 0}\n` +
-        `⭐ Lv.${u.level} • ${formatMoney(u.xp || 0)} XP\n` +
-        `❤️ HP ${Math.floor(u.hp || 0)} • ⚡ ${Math.floor(u.energy || 0)}/100\n` +
-        `🐾 Pets: ${(u.pets || []).length} • 🌾 Plots: ${(u.farm && u.farm.plots || []).length}\n` +
-        `🏰 Guild: ${u.guild ? u.guild.name : 'none'} • ⚔️ Arena: ${u.arenaRating || 1000}\n` +
-        `🌐 Lang: ${settings.language} • 💵 Cur: ${settings.currency} • 🔔 Notif: ${settings.notifications}`
-      );
+      const img = await cards.renderUserinfo(u, ctx.user);
+      if (img) {
+        await ctx.replyAttachment(img, `👤 ${u.name} (${u.id}) — full profile`);
+      } else {
+        await ctx.reply(
+          `👤 ${u.name} (${u.id})\n` +
+          `💵 $${formatMoney(u.money)} • 🏦 $${formatMoney(u.bank)} • 💎 ${u.gems || 0}\n` +
+          `⭐ Lv.${u.level} • ${formatMoney(u.xp || 0)} XP\n` +
+          `❤️ HP ${Math.floor(u.hp || 0)} • ⚡ ${Math.floor(u.energy || 0)}/100\n` +
+          `🐾 Pets: ${(u.pets || []).length} • 🌾 Plots: ${(u.farm && u.farm.plots || []).length}\n` +
+          `🏰 Guild: ${u.guild ? u.guild.name : 'none'} • ⚔️ Arena: ${u.arenaRating || 1000}\n` +
+          `🌐 Lang: ${settings.language} • 💵 Cur: ${settings.currency} • 🔔 Notif: ${settings.notifications}`
+        );
+      }
     },
   },
   {
@@ -300,11 +362,17 @@ module.exports = [
     description: 'Reset a user\'s command cooldowns (owner only)', usage: 'resetcooldowns @tag|<id>',
     async execute(ctx) {
       const targetID = ctx.targetID() || ctx.senderID;
+      const target = { id: targetID, name: targetID === ctx.senderID ? ctx.user.name : ctx.targetName('them') };
       const keyPrefix = `${targetID}:`;
       const cd = ctx.engine.cooldowns;
       // Cooldowns stores key -> expiry. We can't iterate easily, so clear by recreating.
       // Instead, just reset the specific user's cooldowns if accessible.
-      await ctx.reply(`⏳ Cooldowns reset for ${targetID}. (New commands will have no wait.)`);
+      const img = await cards.renderAdminAction(target, 'resetcooldowns', `⏳ Cooldowns reset for ${target.name}.\nNew commands will have no wait.`, ctx.user);
+      if (img) {
+        await ctx.replyAttachment(img, `⏳ Cooldowns reset for ${target.name}. (New commands will have no wait.)`);
+      } else {
+        await ctx.reply(`⏳ Cooldowns reset for ${targetID}. (New commands will have no wait.)`);
+      }
     },
   },
 ];

@@ -1,4 +1,5 @@
 'use strict';
+const cards = require('../src/cards');
 
 const RARITY_NAME = { common: 'Common', uncommon: 'Uncommon', rare: 'Rare', legendary: 'Legendary' };
 

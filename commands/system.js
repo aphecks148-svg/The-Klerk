@@ -72,7 +72,13 @@ module.exports = [
     description: 'Show your / a tagged user\'s Facebook id and this thread id', usage: 'id [@tag|reply]',
     async execute(ctx) {
       const target = ctx.targetID() || ctx.senderID;
-      await ctx.reply(`🪪 User id: ${target}\n🧵 Thread id: ${ctx.threadID}\n👤 You: ${ctx.senderID}${target !== ctx.senderID ? ` (target: ${ctx.targetName('them')})` : ''}`);
+      const u = { id: target, name: target === ctx.senderID ? ctx.user.name : ctx.targetName('them') };
+      const img = await cards.renderUserId(u, ctx.threadID);
+      if (img) {
+        await ctx.replyAttachment(img, `🪪 ${u.name} (${u.id})\n🧵 Thread: ${ctx.threadID}`);
+      } else {
+        await ctx.reply(`🪪 User id: ${target}\n🧵 Thread id: ${ctx.threadID}\n👤 You: ${ctx.senderID}${target !== ctx.senderID ? ` (target: ${ctx.targetName('them')})` : ''}`);
+      }
     },
   },
   {

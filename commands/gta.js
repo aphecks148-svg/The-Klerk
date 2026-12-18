@@ -1,6 +1,7 @@
 'use strict';
 const gta = require('../src/services/gta');
 const { formatMoney, duration } = require('../src/core/helpers');
+const cards = require('../src/cards');
 
 function jailText(r) {
   return `\n🚔 Busted! You're in jail for ${duration(r.jailMs)} — !bribe ($500) gets you out.`;

@@ -21,6 +21,9 @@ function createEngine({ config = {}, registry, store, services, cooldowns } = {}
   if (!registry || !registry.byName) throw new Error('createEngine: registry {byName,list} required');
   if (!store) throw new Error('createEngine: store required');
   const svc = services || createServices({ config });
+  if (config && !config.tuning && svc.raw && svc.raw.economy && svc.raw.economy.DEFAULT_TUNING) {
+    config.tuning = { ...svc.raw.economy.DEFAULT_TUNING };
+  }
   const cd = cooldowns || new Cooldowns();
   const adminCache = new Map(); // threadID -> {admins:Set, expires}
 

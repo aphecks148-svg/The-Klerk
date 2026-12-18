@@ -90,7 +90,12 @@ module.exports = [
       const amt = amountFrom(ctx, 'pay @tag <amount>');
       const target = ctx.store.getUser(targetID, ctx.targetName('them'));
       ctx.svc.economy.transfer(ctx.user, target, amt);
-      await ctx.reply(`💸 You paid $${formatMoney(amt)} to ${target.name}.`);
+      const img = await cards.renderPay(ctx.user, target, amt);
+      if (img) {
+        await ctx.replyAttachment(img, `💸 You paid $${formatMoney(amt)} to ${target.name}. Wallet: $${formatMoney(ctx.user.money)}`);
+      } else {
+        await ctx.reply(`💸 You paid $${formatMoney(amt)} to ${target.name}. Wallet: $${formatMoney(ctx.user.money)}`);
+      }
     },
   },
   {

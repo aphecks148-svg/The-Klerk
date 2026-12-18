@@ -193,7 +193,12 @@ module.exports = [
     async execute(ctx) {
       const target = targetUser(ctx, 'petgift');
       const pet = ctx.svc.pets.giftPet(ctx.user, target);
-      await ctx.reply(`🎁 You gifted ${pet.name} to ${target.name}! Take good care of it.`);
+      const img = await cards.renderPetGift(ctx.user, target, pet);
+      if (img) {
+        await ctx.replyAttachment(img, `🎁 You gifted ${pet.name} to ${target.name}! Take good care of it.`);
+      } else {
+        await ctx.reply(`🎁 You gifted ${pet.name} to ${target.name}! Take good care of it.`);
+      }
     },
   },
   {
@@ -205,7 +210,12 @@ module.exports = [
       const babyName = hasMention ? ctx.args.slice(1).join(' ') : ctx.rawArgs;
       const { baby, mine, theirs } = ctx.svc.pets.breed(ctx.user, target, babyName || undefined);
       const s = sp(baby);
-      await ctx.reply(`🐣 ${mine.name} + ${theirs.name} had a baby: ${s.emoji} ${baby.name} the ${s.label} (trait: ${baby.trait})!\nFee $${formatMoney(petsSvc.BREED_FEE)} paid. Feed/trains: !feed, !train, !water.`);
+      const img = await cards.renderPetBreed(ctx.user, target, mine, theirs, baby);
+      if (img) {
+        await ctx.replyAttachment(img, `🐣 ${mine.name} + ${theirs.name} had a baby: ${s.emoji} ${baby.name} the ${s.label} (trait: ${baby.trait})!\nFee $${formatMoney(petsSvc.BREED_FEE)} paid. Feed/trains: !feed, !train, !water.`);
+      } else {
+        await ctx.reply(`🐣 ${mine.name} + ${theirs.name} had a baby: ${s.emoji} ${baby.name} the ${s.label} (trait: ${baby.trait})!\nFee $${formatMoney(petsSvc.BREED_FEE)} paid. Feed/trains: !feed, !train, !water.`);
+      }
     },
   },
   {
@@ -251,7 +261,12 @@ module.exports = [
     async execute(ctx) {
       const target = targetUser(ctx, 'pettrade');
       const r = ctx.svc.pets.tradePets(ctx.user, target);
-      await ctx.reply(`🤝 Trade complete! You now have ${r.mine.name}; ${target.name} now has ${r.theirs.name}.`);
+      const img = await cards.renderPetTrade(ctx.user, target, r.mine, r.theirs);
+      if (img) {
+        await ctx.replyAttachment(img, `🤝 Trade complete! You now have ${r.mine.name}; ${target.name} now has ${r.theirs.name}.`);
+      } else {
+        await ctx.reply(`🤝 Trade complete! You now have ${r.mine.name}; ${target.name} now has ${r.theirs.name}.`);
+      }
     },
   },
   {
@@ -432,9 +447,16 @@ module.exports = [
     async execute(ctx) {
       const target = targetUser(ctx, 'petarena');
       const r = ctx.svc.pets.arena(ctx.user, target);
-      await ctx.reply(r.win
-        ? `🏆 Arena win! ${r.mine.name} beat ${r.theirs.name} (${target.name}) in ${r.rounds} rounds! +${r.xpGain} pet XP.`
-        : `💀 Arena loss: ${r.theirs.name} (${target.name}) beat ${r.mine.name} in ${r.rounds} rounds. +${r.xpGain} pet XP for the effort.`);
+      const img = await cards.renderPetArena(ctx.user, target, r);
+      if (img) {
+        await ctx.replyAttachment(img, r.win
+          ? `🏆 Arena win! ${r.mine.name} beat ${r.theirs.name} (${target.name}) in ${r.rounds} rounds! +${r.xpGain} pet XP.`
+          : `💀 Arena loss: ${r.theirs.name} (${target.name}) beat ${r.mine.name} in ${r.rounds} rounds. +${r.xpGain} pet XP for the effort.`);
+      } else {
+        await ctx.reply(r.win
+          ? `🏆 Arena win! ${r.mine.name} beat ${r.theirs.name} (${target.name}) in ${r.rounds} rounds! +${r.xpGain} pet XP.`
+          : `💀 Arena loss: ${r.theirs.name} (${target.name}) beat ${r.mine.name} in ${r.rounds} rounds. +${r.xpGain} pet XP for the effort.`);
+      }
     },
   },
   {

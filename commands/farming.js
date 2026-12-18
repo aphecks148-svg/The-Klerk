@@ -2,6 +2,7 @@
 const farming = require('../src/services/farming');
 const items = require('../src/services/items');
 const { formatMoney, duration } = require('../src/core/helpers');
+const cards = require('../src/cards');
 
 module.exports = [
   {

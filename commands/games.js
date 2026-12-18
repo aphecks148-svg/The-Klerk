@@ -1,5 +1,6 @@
 'use strict';
 const { formatMoney, parseAmount } = require('../src/core/helpers');
+const cards = require('../src/cards');
 
 function betFrom(ctx, usage) {
   const bet = parseAmount(ctx.args[0]);
@@ -317,8 +318,13 @@ module.exports = [
       if (!targetID) throw new Error(`Tag someone to rate: ${ctx.prefix}hotornot @tag`);
       const target = ctx.store.getUser(targetID, ctx.targetName('them'));
       const score = Math.floor(Math.random() * 11);
-      const stars = '❤️'.repeat(score) + '🤍'.repeat(10 - score);
-      await ctx.reply(`🔥 ${ctx.user.name} rates ${target.name}: ${score}/10 ${stars}`);
+      const img = await cards.renderHotOrNot(ctx.user, target, score);
+      if (img) {
+        await ctx.replyAttachment(img, `🔥 ${ctx.user.name} rates ${target.name}: ${score}/10 ${'❤️'.repeat(score)}${'🤍'.repeat(10 - score)}`);
+      } else {
+        const stars = '❤️'.repeat(score) + '🤍'.repeat(10 - score);
+        await ctx.reply(`🔥 ${ctx.user.name} rates ${target.name}: ${score}/10 ${stars}`);
+      }
     },
   },
   {
@@ -329,7 +335,12 @@ module.exports = [
       if (!targetID) throw new Error(`Tag someone to guess their age: ${ctx.prefix}guessage @tag`);
       const target = ctx.store.getUser(targetID, ctx.targetName('them'));
       const guess = Math.floor(Math.random() * 40) + 15;
-      await ctx.reply(`🎂 I guess ${target.name} is ${guess} years old.`);
+      const img = await cards.renderGuessAge(ctx.user, target, guess);
+      if (img) {
+        await ctx.replyAttachment(img, `🎂 I guess ${target.name} is ${guess} years old.`);
+      } else {
+        await ctx.reply(`🎂 I guess ${target.name} is ${guess} years old.`);
+      }
     },
   },
 ];

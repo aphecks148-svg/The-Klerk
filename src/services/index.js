@@ -40,6 +40,7 @@ function createServices({ config = {}, rng = Math.random, nowFn = Date.now } = {
       addXP: economy.addXP, addSkillXp: economy.addSkillXp,
       levelFromXp: economy.levelFromXp, xpThreshold: economy.xpThreshold,
       maxHp: economy.maxHp, ensureHp: economy.ensureHp, skillLevel: economy.skillLevel,
+      assertPositiveInt: economy.assertPositiveInt,
       JOBS: economy.JOBS,
       // env-bound (+ quest tracking)
       regen: (u) => economy.regen(u, env()),
