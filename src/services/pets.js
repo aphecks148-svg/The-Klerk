@@ -17,15 +17,50 @@ const items = require('./items');
  * saved by older versions keep working.
  */
 const SPECIES = {
-  rabbit: { label: 'Rabbit', emoji: '🐰', tier: 'Common', price: 80, hp: 45, atk: 6, def: 3 },
-  cat: { label: 'Cat', emoji: '🐱', tier: 'Common', price: 150, hp: 55, atk: 9, def: 4 },
-  dog: { label: 'Dog', emoji: '🐶', tier: 'Common', price: 150, hp: 65, atk: 10, def: 5 },
-  owl: { label: 'Owl', emoji: '🦉', tier: 'Rare', price: 400, hp: 60, atk: 14, def: 6 },
-  fox: { label: 'Fox', emoji: '🦊', tier: 'Rare', price: 600, hp: 65, atk: 15, def: 7 },
-  wolf: { label: 'Wolf', emoji: '🐺', tier: 'Epic', price: 1200, hp: 85, atk: 19, def: 9 },
-  panda: { label: 'Panda', emoji: '🐼', tier: 'Epic', price: 1500, hp: 110, atk: 16, def: 13 },
-  dragon: { label: 'Dragon', emoji: '🐉', tier: 'Legendary', price: 6000, hp: 130, atk: 28, def: 14 },
-  phoenix: { label: 'Phoenix', emoji: '🦅', tier: 'Legendary', price: 8000, hp: 120, atk: 30, def: 12 },
+  /* ---------- Common ---------- */
+  rabbit: { label: 'Rabbit', emoji: '🐰', tier: 'Common', price: 200, hp: 45, atk: 6, def: 3 },
+  cat: { label: 'Cat', emoji: '🐱', tier: 'Common', price: 300, hp: 55, atk: 9, def: 4 },
+  dog: { label: 'Dog', emoji: '🐶', tier: 'Common', price: 350, hp: 65, atk: 10, def: 5 },
+  hamster: { label: 'Hamster', emoji: '🐹', tier: 'Common', price: 250, hp: 40, atk: 5, def: 2 },
+  goldfish: { label: 'Goldfish', emoji: '🐟', tier: 'Common', price: 180, hp: 35, atk: 4, def: 1 },
+
+  /* ---------- Uncommon ---------- */
+  owl: { label: 'Owl', emoji: '🦉', tier: 'Uncommon', price: 800, hp: 70, atk: 14, def: 6 },
+  fox: { label: 'Fox', emoji: '🦊', tier: 'Uncommon', price: 1000, hp: 75, atk: 15, def: 7 },
+  parrot: { label: 'Parrot', emoji: '🦜', tier: 'Uncommon', price: 900, hp: 60, atk: 13, def: 5 },
+  deer: { label: 'Deer', emoji: '🦌', tier: 'Uncommon', price: 1200, hp: 85, atk: 12, def: 8 },
+  raccoon: { label: 'Raccoon', emoji: '🦝', tier: 'Uncommon', price: 950, hp: 70, atk: 11, def: 7 },
+
+  /* ---------- Rare ---------- */
+  wolf: { label: 'Wolf', emoji: '🐺', tier: 'Rare', price: 2500, hp: 95, atk: 19, def: 9 },
+  panda: { label: 'Panda', emoji: '🐼', tier: 'Rare', price: 3000, hp: 110, atk: 16, def: 13 },
+  tiger: { label: 'Tiger', emoji: '🐯', tier: 'Rare', price: 3500, hp: 105, atk: 21, def: 10 },
+  leopard: { label: 'Leopard', emoji: '🐆', tier: 'Rare', price: 4000, hp: 95, atk: 22, def: 11 },
+  red_panda: { label: 'Red Panda', emoji: '🦥', tier: 'Rare', price: 4500, hp: 90, atk: 14, def: 12 },
+
+  /* ---------- Epic ---------- */
+  dragon: { label: 'Dragon', emoji: '🐉', tier: 'Epic', price: 8000, hp: 130, atk: 28, def: 14 },
+  phoenix: { label: 'Phoenix', emoji: '🦅', tier: 'Epic', price: 10000, hp: 120, atk: 30, def: 12 },
+  griffin: { label: 'Griffin', emoji: '🦁', tier: 'Epic', price: 12000, hp: 140, atk: 26, def: 15 },
+  kraken: { label: 'Kraken', emoji: '🐙', tier: 'Epic', price: 14000, hp: 150, atk: 24, def: 17 },
+  cerberus: { label: 'Cerberus', emoji: '🐕‍🦺', tier: 'Epic', price: 15000, hp: 160, atk: 27, def: 16 },
+
+  /* ---------- Legendary ---------- */
+  hydra: { label: 'Hydra', emoji: '🐉', tier: 'Legendary', price: 20000, hp: 180, atk: 34, def: 18 },
+  basilisk: { label: 'Basilisk', emoji: '🐍', tier: 'Legendary', price: 22000, hp: 150, atk: 36, def: 14 },
+  chimera: { label: 'Chimera', emoji: '🐐', tier: 'Legendary', price: 26000, hp: 170, atk: 32, def: 19 },
+  roc: { label: 'Roc', emoji: '🦅', tier: 'Legendary', price: 30000, hp: 160, atk: 38, def: 15 },
+  behemoth: { label: 'Behemoth', emoji: '🐘', tier: 'Legendary', price: 35000, hp: 200, atk: 30, def: 22 },
+
+  /* ---------- Mythic ---------- */
+  primal_dragon: { label: 'Primal Dragon', emoji: '🐲', tier: 'Mythic', price: 45000, hp: 220, atk: 42, def: 24 },
+  world_turtle: { label: 'World Turtle', emoji: '🐢', tier: 'Mythic', price: 50000, hp: 260, atk: 28, def: 30 },
+  void_serpent: { label: 'Void Serpent', emoji: '🐍', tier: 'Mythic', price: 55000, hp: 200, atk: 45, def: 22 },
+
+  /* ---------- Divine ---------- */
+  celestial_phoenix: { label: 'Celestial Phoenix', emoji: '🔥', tier: 'Divine', price: 75000, hp: 250, atk: 50, def: 28 },
+  primordial_dragon: { label: 'Primordial Dragon', emoji: '🌌', tier: 'Divine', price: 100000, hp: 300, atk: 60, def: 35 },
+
   // Evolution-only (price 0 = not directly adoptable)
   hare: { label: 'Hare', emoji: '🐇', tier: 'Rare', price: 0, hp: 70, atk: 12, def: 6 },
   lynx: { label: 'Lynx', emoji: '🐈‍⬛', tier: 'Epic', price: 0, hp: 90, atk: 20, def: 10 },

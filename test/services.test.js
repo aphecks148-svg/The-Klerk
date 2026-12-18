@@ -96,7 +96,7 @@ test('pets: adopt spends cash, feed/training mutate the right fields', () => {
   const u = defaultUser('u', 'U');
   const pet = svc.pets.adopt(u, 'cat', 'Felix');
   assert.equal(pet.name, 'Felix');
-  assert.equal(u.money, 350);
+  assert.equal(u.money, 200);
   svc.items.addItem(u, 'pet_food', 1);
   svc.pets.feed(u);
   assert.equal(pet.hunger, 100);
