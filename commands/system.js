@@ -57,6 +57,22 @@ module.exports = [
     },
   },
   {
+    name: 'sing', aliases: ['song', 'audio'], category: 'System', cooldown: 10,
+    description: 'Play a song (send an audio file URL or use default sample)', usage: 'sing [mp3_url]',
+    async execute(ctx) {
+      const audioUrl = ctx.args[0] || 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3';
+      try {
+        const res = await fetch(audioUrl, { timeout: 20000 });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const buffer = Buffer.from(await res.arrayBuffer());
+        if (buffer.length > 25 * 1024 * 1024) throw new Error('Audio file too large (max 25MB).');
+        await ctx.replyAttachment(buffer, '🎵 Now playing:');
+      } catch (err) {
+        await ctx.reply(`❌ Couldn't load audio: ${err.message}\nTry: ${ctx.prefix}sing <mp3_url>`);
+      }
+    },
+  },
+  {
     name: 'help', aliases: ['menu', 'commands'], category: 'System',
     description: 'List commands, optionally for one category', usage: 'help [category]',
     async execute(ctx) {
