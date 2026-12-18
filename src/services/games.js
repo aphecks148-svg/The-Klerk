@@ -40,7 +40,7 @@ function slots(user, bet, opts = {}) {
     payout = amount * reels[0].mult;
     kind = 'jackpot';
   } else if (reels[0].emoji === reels[1].emoji || reels[1].emoji === reels[2].emoji || reels[0].emoji === reels[2].emoji) {
-    payout = amount * 2;
+    payout = Math.floor(amount * 1.1);
     kind = 'pair';
   }
   if (payout) economy.addMoney(user, payout);

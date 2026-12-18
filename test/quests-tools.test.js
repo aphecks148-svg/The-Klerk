@@ -71,7 +71,8 @@ test('farming: hoe bonus adds +1 crop on harvest', () => {
   const { svc, setNow } = makeSvc(() => 0);
   const u = defaultUser('u', 'U');
   u.tools.hoe = 'reinforced'; // 10% bonus, rng=0 always passes
-  svc.farming.plant(u, 'carrot');
+  svc.items.addItem(u, 'carrot', 1); // buy seeds first
+  svc.farming.plant(u, 'carrot'); // consumes 1 seed
   setNow(T0 + 61000);
   const r = svc.farming.harvest(u);
   assert.equal(r.harvested[0].qty, 3); // base 2 + hoe bonus 1

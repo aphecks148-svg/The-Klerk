@@ -95,6 +95,7 @@ module.exports = [
       const qty = ctx.svc.economy.assertPositiveInt(ctx.args[1] || 1, 'Quantity');
       const cost = crop.seed * qty;
       ctx.svc.economy.spendMoney(ctx.user, cost, `${crop.label} seeds x${qty}`);
+      ctx.svc.items.addItem(ctx.user, String(ctx.args[0]).toLowerCase(), qty);
       await ctx.reply(`🛒 Bought ${qty} x ${crop.label} seeds for $${formatMoney(cost)}. Plant with ${ctx.prefix}plant ${ctx.args[0]}. Wallet: $${formatMoney(ctx.user.money)}`);
     },
   },
@@ -176,7 +177,7 @@ module.exports = [
     name: 'milk', aliases: ['collectmilk'], category: 'Farming', cooldown: 3,
     description: 'Collect milk from your cows', usage: 'milk',
     async execute(ctx) {
-      const r = ctx.svc.farming.collectProducts(ctx.user);
+      const r = ctx.svc.farming.collectProducts(ctx.user, { product: 'milk' });
       const milk = r.collected.find((c) => c.product === 'milk');
       if (!milk) { await ctx.reply('🥛 No milk ready — feed your cows with !feedanimals and wait.'); return; }
       await ctx.reply(`🥛 Collected ${milk.qty} x Milk for $${formatMoney(milk.value)}. 💵 Wallet: $${formatMoney(r.money)}`);
@@ -186,7 +187,7 @@ module.exports = [
     name: 'eggs', aliases: ['collecteggs'], category: 'Farming', cooldown: 3,
     description: 'Collect eggs from your chickens', usage: 'eggs',
     async execute(ctx) {
-      const r = ctx.svc.farming.collectProducts(ctx.user);
+      const r = ctx.svc.farming.collectProducts(ctx.user, { product: 'eggs' });
       const eggs = r.collected.find((c) => c.product === 'eggs');
       if (!eggs) { await ctx.reply('🥚 No eggs ready — feed your chickens with !feedanimals and wait.'); return; }
       await ctx.reply(`🥚 Collected ${eggs.qty} x Eggs for $${formatMoney(eggs.value)}. 💵 Wallet: $${formatMoney(r.money)}`);
@@ -228,7 +229,7 @@ module.exports = [
     name: 'honey', aliases: ['collecthoney'], category: 'Farming', cooldown: 3,
     description: 'Collect honey from your beehives', usage: 'honey',
     async execute(ctx) {
-      const r = ctx.svc.farming.collectProducts(ctx.user);
+      const r = ctx.svc.farming.collectProducts(ctx.user, { product: 'honey' });
       const honey = r.collected.find((c) => c.product === 'honey');
       if (!honey) { await ctx.reply('🍯 No honey ready — feed your bees with !feedanimals and wait.'); return; }
       await ctx.reply(`🍯 Collected ${honey.qty} x Honey for $${formatMoney(honey.value)}. 💵 Wallet: $${formatMoney(r.money)}`);
@@ -262,6 +263,25 @@ module.exports = [
     async execute(ctx) {
       const r = ctx.svc.farming.buyLand(ctx.user);
       await ctx.reply(`📈 Farm expanded! You now have ${r.extraPlots} extra plots (${r.maxPlots} total). Cost: $${formatMoney(r.cost)}. Wallet: $${formatMoney(r.money)}`);
+    },
+  },
+  {
+    name: 'farmtend', aliases: ['tendfarm'], category: 'Farming', cooldown: 5,
+    description: 'Harvest all ready plots and auto-sell the crops', usage: 'farmtend',
+    async execute(ctx) {
+      const r = ctx.svc.farming.harvest(ctx.user);
+      if (!r.harvested.length) {
+        await ctx.reply(`🚜 Nothing ready to tend — plant with ${ctx.prefix}plant <crop>.`);
+        return;
+      }
+      let totalSold = 0;
+      const lines = [];
+      for (const h of r.harvested) {
+        const sell = ctx.svc.items.sellItem(ctx.user, h.crop, h.qty);
+        totalSold += sell.total;
+        lines.push(`• ${h.label} x${h.qty} → $${formatMoney(sell.total)}${h.bonus ? ' (hoe bonus)' : ''}`);
+      }
+      await ctx.reply(`🚜 Farm tended!\n${lines.join('\n')}\n💰 Sold for $${formatMoney(totalSold)}. 💵 Wallet: $${formatMoney(ctx.user.money)}`);
     },
   },
 ];

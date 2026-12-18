@@ -1,7 +1,21 @@
 'use strict';
-const { formatMoney } = require('../src/core/helpers');
+const { formatMoney, moneyOf } = require('../src/core/helpers');
 const cards = require('../src/cards');
+function formatBanDate(ts, user) {
+  const s = (user && user.settings) || {};
+  const d = new Date(Number(ts) || Date.now());
+  try {
+    return d.toLocaleString(s.language || 'en-US', { timeZone: s.timezone || 'UTC' });
+  } catch {
+    return d.toLocaleDateString(s.language || 'en-US');
+  }
+}
 
+function logModAction(group, actorID, actorName, targetID, targetName, action) {
+  if (!group.modLog) group.modLog = [];
+  group.modLog.unshift({ actor: actorID, actorName, target: targetID || '', targetName: targetName || '', action, at: Date.now() });
+  if (group.modLog.length > 100) group.modLog.length = 100;
+}
 function isOwner(ctx, uid) {
   return (ctx.config.ownerIds || []).map(String).includes(String(uid));
 }
@@ -20,11 +34,13 @@ module.exports = [
       if (!val) throw new Error(`Usage: ${ctx.prefix}setprefix <symbol> e.g. ${ctx.prefix}setprefix ? — or "default" to reset.`);
       if (val === 'default') {
         ctx.group.settings.prefix = null;
+        logModAction(ctx.group, ctx.senderID, ctx.user.name, null, 'setprefix', 'setprefix');
         await ctx.reply(`Prefix reset to the bot default "${ctx.config.prefix}".`);
         return;
       }
       if (val.length > 3 || /\s/.test(val)) throw new Error('Prefix must be 1-3 characters with no spaces.');
       ctx.group.settings.prefix = val;
+      logModAction(ctx.group, ctx.senderID, ctx.user.name, null, 'setprefix', 'setprefix');
       await ctx.reply(`Prefix changed to "${val}" for this chat. Try: ${val}ping`);
     },
   },
@@ -35,6 +51,7 @@ module.exports = [
       const v = String(ctx.args[0] || '').toLowerCase();
       if (v !== 'on' && v !== 'off') throw new Error(`Usage: ${ctx.prefix}maintenance on|off (currently ${ctx.group.settings.maintenance ? 'ON' : 'OFF'})`);
       ctx.group.settings.maintenance = v === 'on';
+      logModAction(ctx.group, ctx.senderID, ctx.user.name, null, 'maintenance', 'maintenance');
       await ctx.reply(v === 'on' ? '🛠️ Maintenance ON for this chat (only the bot owner can run commands).' : '✅ Maintenance OFF — commands resumed.');
     },
   },
@@ -45,6 +62,7 @@ module.exports = [
       const cmd = resolveCommand(ctx, ctx.args[0]);
       if (!cmd) throw new Error(`Unknown command "${ctx.args[0]}".`);
       if (!ctx.group.disabled.includes(cmd.name)) ctx.group.disabled.push(cmd.name);
+      logModAction(ctx.group, ctx.senderID, ctx.user.name, null, cmd.name, 'disable');
       await ctx.reply(`🚫 ${ctx.prefix}${cmd.name} disabled in this chat.`);
     },
   },
@@ -55,6 +73,7 @@ module.exports = [
       const cmd = resolveCommand(ctx, ctx.args[0]);
       if (!cmd) throw new Error(`Unknown command "${ctx.args[0]}".`);
       ctx.group.disabled = ctx.group.disabled.filter((n) => n !== cmd.name);
+      logModAction(ctx.group, ctx.senderID, ctx.user.name, null, cmd.name, 'enable');
       await ctx.reply(`✅ ${ctx.prefix}${cmd.name} enabled in this chat.`);
     },
   },
@@ -68,8 +87,9 @@ module.exports = [
       if (isOwner(ctx, targetID)) throw new Error('The bot owner cannot be banned.');
       if (!ctx.group.banned) ctx.group.banned = {};
       ctx.group.banned[targetID] = { name: ctx.targetName('them'), since: Date.now() };
+      logModAction(ctx.group, ctx.senderID, ctx.user.name, targetID, ctx.targetName('them'), 'ban');
       const target = { id: targetID, name: ctx.targetName('them') };
-      const img = await cards.renderAdminAction(target, 'ban', `⛔ ${target.name} is banned from commands in this chat.\n🕒 Since ${new Date().toLocaleDateString('en-US')}`, ctx.user);
+      const img = await cards.renderAdminAction(target, 'ban', `⛔ ${target.name} is banned from commands in this chat.\n🕒 Since ${formatBanDate(Date.now(), ctx.user)}`, ctx.user);
       if (img) {
         await ctx.replyAttachment(img, `⛔ ${target.name} is banned from commands in this chat.`);
       } else {
@@ -84,6 +104,7 @@ module.exports = [
       const targetID = ctx.targetID();
       if (!targetID) throw new Error(`Usage: ${ctx.prefix}unban @tag (or a numeric id)`);
       if (ctx.group.banned) delete ctx.group.banned[String(targetID)];
+      logModAction(ctx.group, ctx.senderID, ctx.user.name, targetID, ctx.targetName('them'), 'unban');
       const target = { id: targetID, name: ctx.targetName('them') };
       const img = await cards.renderAdminAction(target, 'unban', `✅ Ban lifted for ${target.name}.`, ctx.user);
       if (img) {
@@ -125,6 +146,7 @@ module.exports = [
       } catch (err) {
         throw new Error(`Couldn't remove ${name}: ${err.message} (the bot usually needs group-admin rights too).`);
       }
+      logModAction(ctx.group, ctx.senderID, ctx.user.name, targetID, name, 'kick');
       const target = { id: targetID, name };
       const img = await cards.renderAdminAction(target, 'kick', `👢 ${name} was removed from the group.\n🔨 Chat admin action completed.`, ctx.user);
       if (img) {
@@ -145,8 +167,8 @@ module.exports = [
         `🛠️ Maintenance: ${g.settings.maintenance ? 'ON' : 'off'}`,
         `🚫 Disabled commands: ${(g.disabled || []).join(', ') || 'none'}`,
         `⛔ Banned users: ${Object.keys(g.banned || {}).length}`,
-        `👥 Players tracked here: ${Object.keys(ctx.store.data.groups).length ? '—' : '0'} chats total in store: ${Object.keys(ctx.store.data.groups).length}`,
-        `💵 Your wallet: $${formatMoney(ctx.user.money)}`,
+        `👥 Users tracked in store: ${ctx.store.allUsers().length} • 🧵 Chats: ${Object.keys(ctx.store.data.groups).length}`,
+        `💵 Your wallet: ${moneyOf(ctx.user, ctx.user.money)}`,
       ].join('\n'));
     },
   },
@@ -163,6 +185,7 @@ module.exports = [
     description: 'Send a message to every tracked user (owner only)', usage: 'broadcast <message>',
     async execute(ctx) {
       if (!ctx.rawArgs) throw new Error(`Usage: ${ctx.prefix}broadcast <message>`);
+      if (!ctx.api || typeof ctx.api.sendMessage !== 'function') throw new Error('Messenger API not available — cannot broadcast.');
       const users = ctx.store.allUsers();
       let sent = 0;
       for (const u of users) {
@@ -190,22 +213,17 @@ module.exports = [
     async execute(ctx) {
       const targetID = ctx.targetID();
       if (!targetID) throw new Error(`Usage: ${ctx.prefix}clearuser @tag|<id>`);
+      if (isOwner(ctx, targetID) && String(targetID) !== ctx.senderID) {
+        throw new Error("You can't reset another owner's data.");
+      }
       const target = ctx.store.getUser(targetID, ctx.targetName('them'));
       const name = target.name;
-      ctx.store.data.users[targetID] = {
-        id: targetID, name, money: ctx.store.defaults.starterMoney, bank: 0, gems: 0,
-        xp: 0, level: 1, hp: null, energy: ctx.store.defaults.energyMax, energyUpdatedAt: Date.now(),
-        lastDailyDate: '', dailyStreak: 0, inventory: {}, pets: [], activePet: -1,
-        farm: { plots: [] }, skills: {}, stats: {}, partner: null, bestie: null, crush: null,
-        nickname: null, guild: null, arenaRating: 1000, duelsWon: 0, duelsLost: 0,
-        settings: { language: 'en', timezone: 'UTC', currency: '$', currencyPosition: 'before',
-          notifications: true, dateFormat: 'YYYY-MM-DD', timeFormat: '12', maxDisplay: 10,
-          defaultCategory: '', showXP: true, energyNotify: true, dailyReminder: true,
-          theme: 'default', footerText: '', levelUpNotify: true, spamProtection: true,
-          antiBan: true, reactionEnabled: true },
-        tools: { rod: 'basic', pickaxe: 'basic', bow: 'basic', hoe: 'basic' },
-        createdAt: Date.now(),
-      };
+      const fresh = ctx.store.defaultUser(targetID, name);
+      fresh.money = ctx.store.defaults.starterMoney;
+      fresh.energy = ctx.store.defaults.energyMax;
+      fresh.settings = target.settings || fresh.settings; // keep the user's preferences
+      ctx.store.data.users[targetID] = fresh;
+      logModAction(ctx.group, ctx.senderID, ctx.user.name, targetID, name, 'clearuser');
       const img = await cards.renderAdminAction(target, 'clearuser', `🧹 ${name} (${targetID}) reset to default state.\n💵 Starter money, empty inventory, no pets/guild.`, ctx.user);
       if (img) {
         await ctx.replyAttachment(img, `🧹 ${name} (${targetID}) has been reset to default state.`);
@@ -223,6 +241,7 @@ module.exports = [
       const amt = ctx.svc.economy.assertPositiveInt(ctx.args[ctx.args.length - 1] || ctx.args[1], 'Amount');
       const target = ctx.store.getUser(targetID, ctx.targetName('them'));
       ctx.svc.economy.addMoney(target, amt);
+      logModAction(ctx.group, ctx.senderID, ctx.user.name, targetID, target.name, 'givemoney');
       const img = await cards.renderAdminAction(target, 'givemoney', `💵 Gave $${formatMoney(amt)} to ${target.name}.\n💵 New wallet: $${formatMoney(target.money)}`, ctx.user);
       if (img) {
         await ctx.replyAttachment(img, `💵 Gave $${formatMoney(amt)} to ${target.name}. Wallet: $${formatMoney(target.money)}`);
@@ -244,6 +263,7 @@ module.exports = [
       const qty = ctx.svc.economy.assertPositiveInt(qtyArg, 'Quantity');
       const target = ctx.store.getUser(targetID, ctx.targetName('them'));
       ctx.svc.items.addItem(target, item, qty);
+      logModAction(ctx.group, ctx.senderID, ctx.user.name, targetID, target.name, 'giveitem');
       const img = await cards.renderAdminAction(target, 'giveitem', `📦 Gave ${qty} x ${ctx.svc.items.nameOf(item)} to ${target.name}.`, ctx.user);
       if (img) {
         await ctx.replyAttachment(img, `📦 Gave ${qty} x ${ctx.svc.items.nameOf(item)} to ${target.name}.`);
@@ -263,6 +283,7 @@ module.exports = [
       const target = ctx.store.getUser(targetID, ctx.targetName('them'));
       target.level = lvl;
       target.xp = ctx.svc.economy.xpThreshold(lvl);
+      logModAction(ctx.group, ctx.senderID, ctx.user.name, targetID, target.name, 'setlevel');
       const img = await cards.renderAdminAction(target, 'setlevel', `⭐ Set ${target.name} to Lv.${lvl}.\n⭐ XP threshold set to ${ctx.svc.economy.xpThreshold(lvl).toLocaleString('en-US')}.`, ctx.user);
       if (img) {
         await ctx.replyAttachment(img, `⭐ Set ${target.name} to Lv.${lvl}.`);
@@ -281,6 +302,7 @@ module.exports = [
       const target = ctx.store.getUser(targetID, ctx.targetName('them'));
       target.xp = xp;
       target.level = ctx.svc.economy.levelFromXp(xp);
+      logModAction(ctx.group, ctx.senderID, ctx.user.name, targetID, target.name, 'setuserxp');
       const img = await cards.renderAdminAction(target, 'setuserxp', `⭐ Set ${target.name} to ${formatMoney(xp)} XP.\n⭐ New level: Lv.${target.level}.`, ctx.user);
       if (img) {
         await ctx.replyAttachment(img, `⭐ Set ${target.name} to ${formatMoney(xp)} XP (Lv.${target.level}).`);
@@ -298,6 +320,7 @@ module.exports = [
       const amt = ctx.svc.economy.assertPositiveInt(ctx.args[ctx.args.length - 1] || ctx.args[1], 'Amount');
       const target = ctx.store.getUser(targetID, ctx.targetName('them'));
       target.bank = amt;
+      logModAction(ctx.group, ctx.senderID, ctx.user.name, targetID, target.name, 'setuserbank');
       const img = await cards.renderAdminAction(target, 'setuserbank', `🏦 Set ${target.name}'s bank to $${formatMoney(amt)}.\n💵 Wallet: $${formatMoney(target.money)}`, ctx.user);
       if (img) {
         await ctx.replyAttachment(img, `🏦 Set ${target.name}'s bank to $${formatMoney(amt)}.`);
@@ -362,17 +385,38 @@ module.exports = [
     description: 'Reset a user\'s command cooldowns (owner only)', usage: 'resetcooldowns @tag|<id>',
     async execute(ctx) {
       const targetID = ctx.targetID() || ctx.senderID;
+      if (isOwner(ctx, targetID) && String(targetID) !== ctx.senderID) {
+        throw new Error("You can't reset another owner's cooldowns.");
+      }
       const target = { id: targetID, name: targetID === ctx.senderID ? ctx.user.name : ctx.targetName('them') };
-      const keyPrefix = `${targetID}:`;
       const cd = ctx.engine.cooldowns;
-      // Cooldowns stores key -> expiry. We can't iterate easily, so clear by recreating.
-      // Instead, just reset the specific user's cooldowns if accessible.
+      cd.clearUser(targetID);
+      logModAction(ctx.group, ctx.senderID, ctx.user.name, targetID, target.name, 'resetcooldowns');
       const img = await cards.renderAdminAction(target, 'resetcooldowns', `⏳ Cooldowns reset for ${target.name}.\nNew commands will have no wait.`, ctx.user);
       if (img) {
         await ctx.replyAttachment(img, `⏳ Cooldowns reset for ${target.name}. (New commands will have no wait.)`);
       } else {
         await ctx.reply(`⏳ Cooldowns reset for ${targetID}. (New commands will have no wait.)`);
       }
+    },
+  },
+  {
+    name: 'adminaudit', aliases: ['modlog'], category: 'Admin', permission: 'groupAdmin', cooldown: 3,
+    description: 'Recent moderation actions in this chat', usage: 'adminaudit [page]',
+    async execute(ctx) {
+      const page = Math.max(1, ctx.svc.economy.assertPositiveInt(ctx.args[0] || 1, 'Page'));
+      const log = (ctx.group.modLog || []).slice(0);
+      if (!log.length) { await ctx.reply('No moderation actions logged yet.'); return; }
+      const perPage = 8;
+      const totalPages = Math.ceil(log.length / perPage);
+      if (page > totalPages) throw new Error(`Page ${page} doesn't exist — there are ${totalPages} page${totalPages === 1 ? '' : 's'}.`);
+      const slice = log.slice((page - 1) * perPage, page * perPage);
+      const lines = slice.map((e) => {
+        const when = new Date(e.at).toLocaleString('en-US', { timeZone: 'UTC' });
+        const who = e.targetName || e.target || '(command)';
+        return `• ${when} — ${e.actorName} \`${e.action}\` on ${who}`;
+      });
+      await ctx.reply(`📋 Mod log — page ${page}/${totalPages}:\n${lines.join('\n')}`);
     },
   },
 ];

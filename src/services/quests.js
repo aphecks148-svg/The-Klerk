@@ -27,6 +27,7 @@ const QUEST_POOL = [
   { id: 'feed1', label: 'Feed your pet', metric: 'feed', target: 1, rewardMoney: 150, rewardXp: 10 },
   { id: 'daily1', label: 'Claim your daily reward', metric: 'daily', target: 1, rewardMoney: 200, rewardXp: 10 },
   { id: 'boss1', label: "Beat today's RPG boss", metric: 'boss', target: 1, rewardMoney: 1000, rewardXp: 50, rewardGems: 1 },
+  { id: 'ai2', label: 'Ask the AI 2 questions', metric: 'aiUse', target: 2, rewardMoney: 200, rewardXp: 10 },
 ];
 const DAILY_COUNT = 3;
 const BONUS_MONEY = 750;

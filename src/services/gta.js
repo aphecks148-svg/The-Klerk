@@ -87,7 +87,7 @@ function doJob(user, jobKey, opts = {}) {
 
 function crimeChance(user) {
   const armorReduction = user.armor && ARMOR[user.armor] ? ARMOR[user.armor].wantedReduction : 0;
-  return Math.max(0.3, 0.72 - (user.wanted || 0) * 0.04) + weaponBonus(user) + armorReduction;
+  return Math.min(1, Math.max(0.3, 0.72 - (user.wanted || 0) * 0.04) + weaponBonus(user) + armorReduction);
 }
 
 function armorDef(user) {

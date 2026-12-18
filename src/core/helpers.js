@@ -1,9 +1,32 @@
 'use strict';
 const { Readable } = require('stream');
 
-/** 1234567 -> "1,234,567" */
+/** 1234567 -> "1,234,567" (plain number, no currency symbol). */
 function formatMoney(n) {
   return Math.floor(Number(n) || 0).toLocaleString('en-US');
+}
+
+/** Format money using a user's settings (currency + position), e.g. "$1,234" or "1,234 €". */
+function moneyOf(user, n) {
+  const s = (user && user.settings) || {};
+  const num = Math.floor(Number(n) || 0).toLocaleString('en-US');
+  const cur = s.currency || '$';
+  const pos = s.currencyPosition || 'before';
+  return pos === 'before' ? `${cur}${num}` : `${num}${cur}`;
+}
+
+/** Format a timestamp honoring the user's dateFormat/timezone settings. */
+function formatDate(ts, user) {
+  const s = (user && user.settings) || {};
+  const d = new Date(Number(ts) || Date.now());
+  try {
+    return d.toLocaleString(s.language || 'en-US', {
+      timeZone: s.timezone || 'UTC',
+      dateFormat: s.dateFormat || undefined,
+    });
+  } catch {
+    return d.toLocaleDateString(s.language || 'en-US');
+  }
 }
 
 /** "1k" -> 1000, "2.5m" -> 2500000, "500" -> 500, junk -> null */
@@ -115,4 +138,4 @@ function makeIo(api, event) {
   };
 }
 
-module.exports = { formatMoney, parseAmount, bar, duration, targetID, targetName, makeIo };
+module.exports = { formatMoney, moneyOf, formatDate, parseAmount, bar, duration, targetID, targetName, makeIo };

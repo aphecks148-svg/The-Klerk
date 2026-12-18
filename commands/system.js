@@ -1,21 +1,22 @@
 'use strict';
 const cards = require('../src/cards');
 const economy = require('../src/services/economy');
-const { formatMoney, bar, duration } = require('../src/core/helpers');
+const { formatMoney, bar, duration, moneyOf } = require('../src/core/helpers');
 
 function profileText(ctx) {
   const u = ctx.user;
   economy.ensureHp(u);
-  const cur = (u.xp || 0) - economy.xpThreshold(u.level || 1);
-  const next = economy.xpThreshold((u.level || 1) + 1) - economy.xpThreshold(u.level || 1);
+  const showXP = (u.settings && u.settings.showXP) !== false;
+  const cur = showXP ? (u.xp || 0) - economy.xpThreshold(u.level || 1) : 0;
+  const next = showXP ? economy.xpThreshold((u.level || 1) + 1) - economy.xpThreshold(u.level || 1) : 0;
   const skillLine = Object.entries(u.skills || {})
     .map(([s, xp]) => `${s} Lv.${economy.skillLevel(xp)}`).join(' • ');
   const lines = [
-    `👤 ${u.name} — Lv.${u.level} ${bar(cur, next, 12)} ${cur.toLocaleString('en-US')}/${next.toLocaleString('en-US')} XP`,
-    `💵 Cash $${formatMoney(u.money)} • 🏦 Bank $${formatMoney(u.bank)} • 💎 ${u.gems || 0}`,
+    `👤 ${u.name} — Lv.${u.level}${showXP ? ` ${bar(cur, next, 12)} ${cur.toLocaleString('en-US')}/${next.toLocaleString('en-US')} XP` : ''}`,
+    `💵 Cash ${moneyOf(u, u.money)} • 🏦 Bank ${moneyOf(u, u.bank)} • 💎 ${u.gems || 0}`,
     `❤️ HP ${Math.floor(u.hp)}/${economy.maxHp(u)} • ⚡ Energy ${Math.floor(u.energy || 0)}/100`,
-    `🎯 ${skillLine}`,
   ];
+  if (showXP && skillLine) lines.push(`🎯 ${skillLine}`);
   if (u.pet && u.pet.name) lines.push(`🐾 Pet: ${u.pet.name}`);
   const pet = (ctx.svc.pets.activePet(u));
   if (pet) lines.push(`🐾 Pet: ${pet.name} (Lv.${pet.level})`);
@@ -24,7 +25,26 @@ function profileText(ctx) {
   if (ctx.svc.gta.isJailed(u)) lines.push('⛓️ Currently in jail — !bribe to get out.');
   if (u.partner) lines.push(`💍 Partner: ${u.partner.name}`);
   if (u.bestie) lines.push(`👯 Bestie: ${u.bestie.name}`);
+  const badges = checkBadges(u);
+  if (badges.length) lines.push(`🏆 Badges: ${badges.length} earned`);
   return lines.join('\n');
+}
+
+function checkBadges(u) {
+  const s = u.stats || {};
+  const badges = [];
+  const money = (u.money || 0) + (u.bank || 0);
+  if ((s.daily || 0) >= 1) badges.push({ id: 'first_steps', emoji: '👣', name: 'First Steps', desc: 'Claimed your first daily' });
+  if ((s.worked || 0) >= 10) badges.push({ id: 'worker', emoji: '💼', name: 'Worker', desc: 'Worked 10 times' });
+  if (((s.slots || 0) + (s.dice || 0) + (s.coinflips || 0) + (s.rps || 0)) >= 10) badges.push({ id: 'gambler', emoji: '🎰', name: 'Gambler', desc: 'Played 10 casino games' });
+  if (((s.hunt || 0) + (s.fish || 0) + (s.mine || 0)) >= 25) badges.push({ id: 'hunter', emoji: '🏹', name: 'Hunter', desc: 'Gathered 25 times' });
+  if ((s.harvests || 0) >= 20) badges.push({ id: 'farmer', emoji: '🚜', name: 'Farmer', desc: 'Harvested 20 crops' });
+  if ((s.crimes || 0) >= 50) badges.push({ id: 'crime_lord', emoji: '🕵️', name: 'Crime Lord', desc: 'Committed 50 crimes' });
+  if ((s.petsCaught || 0) >= 10) badges.push({ id: 'pet_master', emoji: '🐾', name: 'Pet Master', desc: 'Caught 10 pets' });
+  if ((s.duelsWon || 0) >= 10) badges.push({ id: 'duelist', emoji: '⚔️', name: 'Duelist', desc: 'Won 10 duels' });
+  if (money >= 100000) badges.push({ id: 'tycoon', emoji: '💰', name: 'Tycoon', desc: 'Net worth $100,000+' });
+  if (u.partner || u.bestie) badges.push({ id: 'socialite', emoji: '💞', name: 'Socialite', desc: 'Has a partner or bestie' });
+  return badges;
 }
 
 module.exports = [
@@ -47,15 +67,20 @@ module.exports = [
         if (!byCat.has(c.category)) byCat.set(c.category, []);
         byCat.get(c.category).push(c);
       }
+      const maxDisplay = (ctx.user.settings && ctx.user.settings.maxDisplay) || 50;
       const lines = [`${ctx.config.botName || 'The Klerk'} — ${list.length} commands (prefix ${ctx.prefix})`];
+      let matched = false;
       for (const [cat, cmds] of [...byCat.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
         if (wanted && cat.toLowerCase() !== wanted) continue;
+        matched = true;
         lines.push('', `📂 ${cat} (${cmds.length}):`);
-        for (const c of cmds) {
-          lines.push(`  ${ctx.prefix}${c.name}${c.usage ? ` <${c.usage}>` : ''}`);
+        const shown = cmds.slice(0, maxDisplay);
+        for (const c of shown) {
+          lines.push(`  ${ctx.prefix}${c.name}${c.usage ? ` ${c.usage}` : ''}`);
         }
+        if (cmds.length > maxDisplay) lines.push(`   …and ${cmds.length - maxDisplay} more (use ${ctx.prefix}setmaxdisplay to raise the limit).`);
       }
-      if (wanted && !lines.length) lines.push(`No category "${ctx.args[0]}". Try: ${[...byCat.keys()].join(', ')}`);
+      if (wanted && !matched) lines.push(`No category "${ctx.args[0]}". Try: ${[...byCat.keys()].join(', ')}`);
       lines.push('', `Tip: ${ctx.prefix}help <category> e.g. ${ctx.prefix}help economy`);
       await ctx.reply(lines.join('\n').slice(0, 8000));
     },
@@ -131,6 +156,19 @@ module.exports = [
         lines.push('💡 Each gathering level gives +1% lucky rare chance (cap 20%).');
         await ctx.reply(lines.join('\n'));
       }
+    },
+  },
+  {
+    name: 'badges', aliases: ['achievements'], category: 'System', cooldown: 3,
+    description: 'Your earned milestone badges', usage: 'badges',
+    async execute(ctx) {
+      const badges = checkBadges(ctx.user);
+      if (!badges.length) {
+        await ctx.reply(`🏆 No badges yet — keep playing to earn them! Try ${ctx.prefix}daily, ${ctx.prefix}work, ${ctx.prefix}plant, ${ctx.prefix}crime, ${ctx.prefix}duel.`);
+        return;
+      }
+      const lines = badges.map((b) => `${b.emoji} ${b.name} — ${b.desc}`);
+      await ctx.reply(`🏆 ${ctx.user.name}'s badges (${badges.length}):\n${lines.join('\n')}`);
     },
   },
   {

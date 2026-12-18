@@ -31,6 +31,17 @@ function createServices({ config = {}, rng = Math.random, nowFn = Date.now } = {
     try { quests.bump(user, metric, amount, { now: nowFn() }); } catch { /* quests never break actions */ }
   };
 
+  /** Sweep `autobankPct` % of a payout into the bank (bankroll setting). */
+  function sweepBank(user, result, envOpts) {
+    const pct = (user.settings && user.settings.autobankPct) || 0;
+    if (!pct || pct <= 0) return result;
+    const pay = result.pay != null ? result.pay : result.reward;
+    const sweep = Math.floor((pay || 0) * pct / 100);
+    if (sweep <= 0) return result;
+    economy.deposit(user, sweep);
+    return { ...result, swept: sweep, money: user.money, bank: user.bank };
+  }
+
   return {
     raw: { economy, items, pets, farming, gathering, gta, rpg, games, social, ai, tools, quests, pokemon },
     economy: {
@@ -45,20 +56,20 @@ function createServices({ config = {}, rng = Math.random, nowFn = Date.now } = {
       // env-bound (+ quest tracking)
       regen: (u) => economy.regen(u, env()),
       spendEnergy: (u, amt) => economy.spendEnergy(u, amt, env()),
-      daily: (u) => { const r = economy.daily(u, env()); track(u, 'daily'); return r; },
-      work: (u) => { const r = economy.work(u, env()); track(u, 'work'); track(u, 'earn', r.pay); return r; },
+      daily: (u) => { const r = economy.daily(u, env()); const late = economy.applyOverdueInterest(u, env()); track(u, 'daily'); return sweepBank(u, r, env()); },
+      work: (u) => { const r = economy.work(u, env()); const late = economy.applyOverdueInterest(u, env()); track(u, 'work'); track(u, 'earn', r.pay); return sweepBank(u, { ...r, pay: r.pay }, env()); },
       weekly: (u) => { const r = economy.weekly(u, env()); track(u, 'weekly'); return r; },
       monthly: (u) => { const r = economy.monthly(u, env()); track(u, 'monthly'); return r; },
-      beg: (u) => { const r = economy.beg(u, env()); track(u, 'beg'); if (r.success) track(u, 'earn', r.amount); return r; },
+      beg: (u) => { const r = economy.beg(u, env()); const late = economy.applyOverdueInterest(u, env()); track(u, 'beg'); if (r.success) track(u, 'earn', r.amount); return sweepBank(u, { ...r, pay: r.amount }, env()); },
       jackpot: (u) => { const r = economy.jackpot(u, env()); track(u, 'gamble'); return r; },
       loan: (u, amt) => { const r = economy.loan(u, amt, env()); track(u, 'loan'); return r; },
-      loanpay: (u, amt) => { const r = economy.loanpay(u, amt, env()); return r; },
+      loanpay: (u, amt) => { const r = economy.loanpay(u, amt, env()); const late = economy.applyOverdueInterest(u, env()); return { ...r, lateFee: late.fee }; },
       networth: (u) => economy.networth(u),
     },
     items: {
       ...items,
-      sellItem: (u, item, qty) => { const r = items.sellItem(u, item, qty); track(u, 'earn', r.total); return r; },
-      sellAll: (u) => { const r = items.sellAll(u); track(u, 'earn', r.total); return r; },
+      sellItem: (u, item, qty) => { const r = items.sellItem(u, item, qty); track(u, 'earn', r.total); u.stats.soldTotal = (u.stats.soldTotal || 0) + r.total; return r; },
+      sellAll: (u) => { const r = items.sellAll(u); track(u, 'earn', r.total); u.stats.soldTotal = (u.stats.soldTotal || 0) + r.total; return r; },
     },
     pets: {
       petStats: pets.petStats, activePet: pets.activePet, addPetXp: pets.addPetXp,
@@ -133,6 +144,8 @@ function createServices({ config = {}, rng = Math.random, nowFn = Date.now } = {
       criminalRecord: (u) => gta.criminalRecord(u),
     },
     rpg: {
+      MONSTERS: rpg.MONSTERS,
+      BOSSES: rpg.BOSSES,
       playerStats: rpg.playerStats,
       battle: (u, opts = {}) => { const r = rpg.battle(u, { ...env(), ...opts }); track(u, 'battle'); return r; },
       boss: (u) => { const r = rpg.battle(u, { ...env(), boss: true }); track(u, 'battle'); if (r.win) track(u, 'boss'); return r; },

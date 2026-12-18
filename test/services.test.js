@@ -57,8 +57,10 @@ test('xp levels use rising thresholds', () => {
 test('farming: seeds cost cash, harvest only when ready, yields land in inventory', () => {
   const { svc, setNow } = makeSvc();
   const u = defaultUser('u', 'U');
-  svc.farming.plant(u, 'carrot');
-  assert.equal(u.money, 490);
+  svc.items.addItem(u, 'carrot', 1); // buy seeds first
+  svc.farming.plant(u, 'carrot'); // consumes 1 seed, no cash spent
+  assert.equal(u.money, 500);
+  assert.equal(svc.items.countItem(u, 'carrot'), 0); // seed consumed
   assert.throws(() => svc.farming.harvest(u), /Nothing ready/);
   setNow(T0 + 61000);
   const r = svc.farming.harvest(u);

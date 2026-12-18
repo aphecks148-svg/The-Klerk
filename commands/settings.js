@@ -187,11 +187,13 @@ module.exports = [
     },
   },
   {
-    name: 'setspam', aliases: ['spamprotection'], category: 'Settings', cooldown: 3,
-    description: 'Toggle spam protection', usage: 'setspam',
+    name: 'setbankroll', aliases: ['autobank'], category: 'Settings', cooldown: 3,
+    description: 'Auto-deposit a % of daily/work/beg earnings into the bank', usage: 'setbankroll <0-100>',
     async execute(ctx) {
-      const on = toggleSetting(ctx.user, 'spamProtection');
-      await ctx.reply(`🛡️ Spam protection ${on ? 'ON' : 'OFF'}.`);
+      const n = ctx.svc.economy.assertPositiveInt(ctx.args[0], 'Bankroll percent');
+      if (n > 100) throw new Error('Bankroll percent must be 0-100.');
+      setSetting(ctx.user, 'autobankPct', n);
+      await ctx.reply(`🏦 Bankroll set to ${n}% — that share of daily/work/beg earnings sweeps into your bank automatically.`);
     },
   },
   {

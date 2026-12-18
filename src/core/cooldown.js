@@ -24,6 +24,13 @@ class Cooldowns {
 
   clear(key) { this.until.delete(key); }
   clearAll() { this.until.clear(); }
+  /** Remove every cooldown key that ends in `:<uid>` (i.e. all commands for one user). */
+  clearUser(uid) {
+    const suffix = `:${String(uid)}`;
+    for (const key of this.until.keys()) {
+      if (key.endsWith(suffix)) this.until.delete(key);
+    }
+  }
 }
 
 module.exports = { Cooldowns };

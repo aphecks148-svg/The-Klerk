@@ -3,6 +3,14 @@ const economy = require('./economy');
 const items = require('./items');
 const tools = require('./tools');
 
+const WEATHER_KEYS = ['sunny', 'rainy', 'drought', 'storm'];
+const WEATHER = {
+  sunny: { label: 'Sunny', emoji: '☀️' },
+  rainy: { label: 'Rainy', emoji: '🌧️' },
+  drought: { label: 'Drought', emoji: '🏜️' },
+  storm: { label: 'Storm', emoji: '⛈️' },
+};
+
 /**
  * The three gathering loops — hunt, fish, mine. One function, three loot
  * tables (items.LOOT). Each trip costs energy, grants the matching skill xp
@@ -29,10 +37,19 @@ function doGather(user, kind, opts = {}) {
   const skillBefore = economy.skillLevel((user.skills || {})[kind] || 0);
   const tool = tools.toolOf(user, kind);
 
+  // Weather affects gathering: sunny boosts rare chance, storm cuts it.
+  // Picked by hour (deterministic) so it never consumes the action rng.
+  const weatherKey = WEATHER_KEYS[Math.floor(((opts && opts.now) || Date.now()) / 3600000) % WEATHER_KEYS.length];
+  const weather = WEATHER[weatherKey];
+  let weatherLuck = 0;
+  if (weatherKey === 'sunny') weatherLuck = 5;
+  else if (weatherKey === 'drought') weatherLuck = -5;
+  else if (weatherKey === 'storm') weatherLuck = -10;
+
   // Main drop, with skill-luck rare re-roll.
   let loot = items.pickWeighted(items.LOOT[kind], rng);
   let lucky = false;
-  const luckChance = Math.min(0.2, skillBefore * 0.01);
+  const luckChance = Math.min(0.2, Math.max(0, (skillBefore * 0.01) + (weatherLuck / 100)));
   if (!loot.rare && rng() < luckChance) {
     const reroll = items.pickWeighted(items.LOOT[kind], rng);
     if (reroll.rare) { loot = reroll; lucky = true; }
@@ -63,6 +80,7 @@ function doGather(user, kind, opts = {}) {
     skillLevel: skill.level,
     skillGained: skill.gained,
     energyLeft: Math.floor(user.energy || 0),
+    weather: { key: weatherKey, label: weather.label, emoji: weather.emoji },
   };
 }
 

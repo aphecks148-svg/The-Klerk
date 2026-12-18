@@ -93,7 +93,7 @@ function createEngine({ config = {}, registry, store, services, cooldowns } = {}
         return false;
       }
 
-      const cmd = registry.byName.get(parsed.name);
+      const cmd = engine.registry.byName.get(parsed.name);
       if (!cmd) {
         await reply(`Unknown command "${prefix}${parsed.name}". Try ${prefix}help`);
         return true;

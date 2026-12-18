@@ -20,6 +20,8 @@ module.exports = Object.keys(gathering.KINDS).map((kind) => ({
     lines.push(`🧰 +1 ${r.name} (sells $${formatMoney(r.sellPrice)}) — !sell ${r.item} when ready.`);
     if (r.bonusLoot) lines.push(`🔧 ${r.tool.tierLabel} bonus: +1 ${r.bonusLoot.name}${r.bonusLoot.rare ? ' ✨ RARE!' : ''}! Upgrade with !upgrade.`);
     lines.push(`🎯 ${kind} Lv.${r.skillLevel}${r.skillGained ? ' 🎉 LEVEL UP!' : ''} • ⚡ ${r.energyLeft}/100`);
+    const w = r.weather;
+    if (w) lines.push(`${w.emoji} Weather: ${w.label} — ${w.key === 'sunny' ? 'rare boost!' : w.key === 'storm' ? 'rare chance down.' : ''}`);
     await ctx.reply(lines.join('\n'));
   },
 }));

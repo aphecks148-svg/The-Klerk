@@ -168,9 +168,11 @@ function weekly(user, opts = {}) {
   if (user.lastWeekly === thisWeek) {
     throw new Error("You already claimed this week's weekly reward — come back next week!");
   }
-  const streak = user.lastWeekly ? 1 : 1;
+  const prevWeek = weekString(now - 7 * 86400000);
+  const streak = user.lastWeekly === prevWeek ? (user.weeklyStreak || 0) + 1 : 1;
+  user.weeklyStreak = streak;
   const base = 5000;
-  const reward = base;
+  const reward = base + Math.min(streak - 1, 4) * 500;
   user.lastWeekly = thisWeek;
   user.money = (user.money || 0) + reward;
   addXP(user, 25);
@@ -208,9 +210,9 @@ function jackpot(user, opts = {}) {
   const rng = rngOf(opts);
   const cost = 100;
   spendMoney(user, cost, 'jackpot ticket');
-  const win = rng() < 0.05;
+  const win = rng() < 0.02;
   if (win) {
-    const payout = cost * 50;
+    const payout = 2500;
     addMoney(user, payout);
     return { win: true, payout, money: user.money };
   }
@@ -245,6 +247,19 @@ function loanpay(user, amount, opts = {}) {
   return { paid: payable, remaining: user.debt, money: user.money };
 }
 
+/** If a loan is overdue, add a 10% late fee and push the due date back 7 days. */
+function applyOverdueInterest(user, opts = {}) {
+  const now = nowOf(opts);
+  const debt = user.debt || 0;
+  if (debt > 0 && user.debtUntil && now > user.debtUntil) {
+    const fee = Math.ceil(debt * 0.10);
+    user.debt = debt + fee;
+    user.debtUntil = now + 7 * 86400000;
+    return { fee, debt: user.debt, overdue: true };
+  }
+  return { fee: 0, debt, overdue: false };
+}
+
 function work(user, opts = {}) {
   const rng = rngOf(opts);
   spendEnergy(user, 8, opts);
@@ -261,5 +276,5 @@ module.exports = {
   xpThreshold, levelFromXp, maxHp, ensureHp, addXP, skillLevel, addSkillXp,
   addMoney, spendMoney, transfer, deposit, withdraw,
   regen, spendEnergy, daily, weekly, monthly, beg, jackpot, loan, loanpay,
-  work, assertPositiveInt, dayString,
+  work, assertPositiveInt, dayString, applyOverdueInterest,
 };

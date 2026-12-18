@@ -43,10 +43,12 @@ module.exports = [
     async execute(ctx) {
       const r = ctx.svc.economy.daily(ctx.user);
       const img = await cards.renderDaily(ctx.user, r);
+      const late = r.lateFee ? ` ⚠️ Late fee on debt: $${formatMoney(r.lateFee)}` : '';
+      const swept = r.swept ? ` 🏦 Swept $${formatMoney(r.swept)} to bank` : '';
       if (img) {
-        await ctx.replyAttachment(img, `🎁 Daily claimed! +$${formatMoney(r.reward)} (streak day ${r.streak})${r.interest ? ` + $${formatMoney(r.interest)} bank interest` : ''}.`);
+        await ctx.replyAttachment(img, `🎁 Daily claimed! +$${formatMoney(r.reward)} (streak day ${r.streak})${r.interest ? ` + $${formatMoney(r.interest)} bank interest` : ''}${late}${swept}.`);
       } else {
-        await ctx.reply(`🎁 Daily claimed! +$${formatMoney(r.reward)} (streak day ${r.streak})${r.interest ? ` + $${formatMoney(r.interest)} bank interest` : ''}.\n💵 $${formatMoney(r.money)} • 🏦 $${formatMoney(r.bank)}`);
+        await ctx.reply(`🎁 Daily claimed! +$${formatMoney(r.reward)} (streak day ${r.streak})${r.interest ? ` + $${formatMoney(r.interest)} bank interest` : ''}${late}${swept}.\n💵 $${formatMoney(r.money)} • 🏦 $${formatMoney(r.bank)}`);
       }
     },
   },
@@ -56,10 +58,11 @@ module.exports = [
     async execute(ctx) {
       const r = ctx.svc.economy.work(ctx.user);
       const img = await cards.renderWork(ctx.user, r);
+      const late = r.lateFee ? ` ⚠️ Late fee on debt: $${formatMoney(r.lateFee)}` : '';
       if (img) {
-        await ctx.replyAttachment(img, `💼 You worked as a ${r.job} and earned $${formatMoney(r.pay)}.\n💵 Wallet: $${formatMoney(r.money)}${r.levelsGained ? ' • ⭐ LEVEL UP!' : ''}`);
+        await ctx.replyAttachment(img, `💼 You worked as a ${r.job} and earned $${formatMoney(r.pay)}.\n💵 Wallet: $${formatMoney(r.money)}${r.levelsGained ? ' • ⭐ LEVEL UP!' : ''}${late}`);
       } else {
-        await ctx.reply(`💼 You worked as a ${r.job} and earned $${formatMoney(r.pay)}.\n💵 Wallet: $${formatMoney(r.money)}${r.levelsGained ? ' • ⭐ LEVEL UP!' : ''}`);
+        await ctx.reply(`💼 You worked as a ${r.job} and earned $${formatMoney(r.pay)}.\n💵 Wallet: $${formatMoney(r.money)}${r.levelsGained ? ' • ⭐ LEVEL UP!' : ''}${late}`);
       }
     },
   },
@@ -106,12 +109,35 @@ module.exports = [
         .map((u) => ({ id: u.id, name: u.name, total: (u.money || 0) + (u.bank || 0) }))
         .sort((a, b) => b.total - a.total).slice(0, 10);
       if (!ranked.length) { await ctx.reply('Nobody has a wallet yet — !daily to start.'); return; }
-      const img = await cards.renderTop(ranked, ctx.user.name);
+      const pics = {};
+      for (const r of ranked) { pics[r.id] = await cards.fetchProfilePic(r.id); }
+      const img = await cards.renderTop(ranked, ctx.user.name, pics);
       if (img) {
         await ctx.replyAttachment(img, `🏆 Richest players — #1 ${ranked[0].name} ($${formatMoney(ranked[0].total)})`);
       } else {
         const lines = ranked.map((r, i) => `${i + 1}. ${r.name} — $${formatMoney(r.total)}`);
         await ctx.reply(`🏆 Richest players:\n${lines.join('\n')}`);
+      }
+    },
+  },
+  {
+    name: 'traderrank', aliases: ['merchanttop'], category: 'Economy', cooldown: 5,
+    description: 'Top sellers — total earned from !sell / !sellall', usage: 'traderrank',
+    async execute(ctx) {
+      const users = ctx.store.allUsers();
+      const ranked = users
+        .map((u) => ({ id: u.id, name: u.name, sold: u.stats.soldTotal || 0 }))
+        .filter((r) => r.sold > 0)
+        .sort((a, b) => b.sold - a.sold).slice(0, 10);
+      if (!ranked.length) { await ctx.reply('No traders yet — sell something with !sell or !sellall.'); return; }
+      const pics = {};
+      for (const r of ranked) { pics[r.id] = await cards.fetchProfilePic(r.id); }
+      const img = await cards.renderTop(ranked.map((r) => ({ ...r, total: r.sold })), ctx.user.name, pics);
+      if (img) {
+        await ctx.replyAttachment(img, `💰 Top Traders — #1 ${ranked[0].name} ($${formatMoney(ranked[0].sold)} sold)`);
+      } else {
+        const lines = ranked.map((r, i) => `${i + 1}. ${r.name} — $${formatMoney(r.sold)} sold`);
+        await ctx.reply(`💰 Top Traders:\n${lines.join('\n')}`);
       }
     },
   },
@@ -200,13 +226,14 @@ module.exports = [
     async execute(ctx) {
       const r = ctx.svc.economy.beg(ctx.user);
       const img = await cards.renderBeg(ctx.user, r);
+      const late = r.lateFee ? ` ⚠️ Late fee on debt: $${formatMoney(r.lateFee)}` : '';
       if (img) {
-        await ctx.replyAttachment(img, r.success ? `🙏 Someone took pity and gave you $${formatMoney(r.amount)}.` : '🙁 Nobody gave you anything today. Try again later.');
+        await ctx.replyAttachment(img, r.success ? `🙏 Someone took pity and gave you $${formatMoney(r.amount)}.${late}` : `🙁 Nobody gave you anything today. Try again later.${late}`);
       } else {
         if (r.success) {
-          await ctx.reply(`🙏 Someone took pity and gave you $${formatMoney(r.amount)}. 💵 Wallet: $${formatMoney(r.money)}`);
+          await ctx.reply(`🙏 Someone took pity and gave you $${formatMoney(r.amount)}. 💵 Wallet: $${formatMoney(r.money)}${late}`);
         } else {
-          await ctx.reply(`🙁 Nobody gave you anything today. Try again later. ⚡ Energy spent.`);
+          await ctx.reply(`🙁 Nobody gave you anything today. Try again later. ⚡ Energy spent.${late}`);
         }
       }
     },
@@ -262,7 +289,7 @@ module.exports = [
   },
   {
     name: 'jackpot', aliases: ['jack'], category: 'Economy', cooldown: 5,
-    description: 'Buy a $100 jackpot ticket — 5% chance to win $5,000', usage: 'jackpot',
+    description: 'Buy a $100 jackpot ticket — 2% chance to win $2,500', usage: 'jackpot',
     async execute(ctx) {
       const r = ctx.svc.economy.jackpot(ctx.user);
       const img = await cards.renderJackpot(ctx.user, r);
@@ -378,10 +405,11 @@ module.exports = [
       if (!ctx.args[0]) throw new Error(`Usage: ${ctx.prefix}loanpay <amount>`);
       const amt = ctx.svc.economy.assertPositiveInt(ctx.args[0], 'Repayment amount');
       const r = ctx.svc.economy.loanpay(ctx.user, amt);
+      const late = r.lateFee ? ` ⚠️ Late fee added: $${formatMoney(r.lateFee)}` : '';
       if (r.remaining <= 0) {
-        await ctx.reply(`✅ Loan paid off in full! You paid $${formatMoney(r.paid)}. 💵 Wallet: $${formatMoney(r.money)}`);
+        await ctx.reply(`✅ Loan paid off in full! You paid $${formatMoney(r.paid)}. 💵 Wallet: $${formatMoney(r.money)}${late}`);
       } else {
-        await ctx.reply(`💸 Paid $${formatMoney(r.paid)} toward your loan. Remaining debt: $${formatMoney(r.remaining)}.\n💵 Wallet: $${formatMoney(r.money)}`);
+        await ctx.reply(`💸 Paid $${formatMoney(r.paid)} toward your loan. Remaining debt: $${formatMoney(r.remaining)}.\n💵 Wallet: $${formatMoney(r.money)}${late}`);
       }
     },
   },

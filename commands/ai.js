@@ -8,8 +8,10 @@ function aiPersona(name, emoji, system, usage, desc) {
   return {
     name, category: 'AI', cooldown: 10, description: desc, usage,
     async execute(ctx) {
-      if (!ctx.rawArgs) throw new Error(`Usage: ${ctx.prefix}${usage}`);
+      const needsArgs = usage && usage.includes('<');
+      if (needsArgs && !ctx.rawArgs) throw new Error(`Usage: ${ctx.prefix}${usage}`);
       const answer = await ctx.svc.ai.ask(ctx.rawArgs, { system });
+      try { ctx.svc.quests.bump(ctx.user, 'aiUse', 1); } catch { /* quests never break actions */ }
       await ctx.reply(`${emoji} ${String(answer).slice(0, 4500)}`);
     },
   };
@@ -23,6 +25,7 @@ module.exports = [
       if (!ctx.rawArgs) throw new Error(`Usage: ${ctx.prefix}ask <your question>`);
       const repliedText = ctx.event.messageReply && ctx.event.messageReply.body;
       const answer = await ctx.svc.ai.ask(ctx.rawArgs, { repliedText });
+      try { ctx.svc.quests.bump(ctx.user, 'aiUse', 1); } catch { /* quests never break actions */ }
       await ctx.reply(`🤖 ${String(answer).slice(0, 4500)}`);
     },
   },
@@ -33,6 +36,7 @@ module.exports = [
       const text = (ctx.event.messageReply && ctx.event.messageReply.body) || ctx.rawArgs;
       if (!text) throw new Error(`Reply to the message to summarize, or paste text: ${ctx.prefix}summarize <text>`);
       const answer = await ctx.svc.ai.ask('Summarize the message above in a few short lines.', { repliedText: text });
+      try { ctx.svc.quests.bump(ctx.user, 'aiUse', 1); } catch { /* quests never break actions */ }
       await ctx.reply(`📝 ${String(answer).slice(0, 4500)}`);
     },
   },

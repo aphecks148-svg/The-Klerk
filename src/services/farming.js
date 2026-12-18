@@ -47,7 +47,9 @@ function plant(user, cropKey, opts = {}) {
   if (user.farm.plots.length >= maxPlots(user)) {
     throw new Error(`All ${maxPlots(user)} plots are planted. Harvest with !harvest (level up for more plots).`);
   }
-  economy.spendMoney(user, crop.seed, `${crop.label} seeds`);
+  const have = items.countItem(user, key);
+  if (have < 1) throw new Error(`You don't own any ${crop.label} seeds — buy some with ${'!buyseed ' + key}.`);
+  items.removeItem(user, key, 1);
   const plot = { crop: key, plantedAt: now, readyAt: now + crop.growMin * 60000 };
   user.farm.plots.push(plot);
   economy.addSkillXp(user, 'farm', 2);
@@ -95,7 +97,7 @@ function status(user, opts = {}) {
 
 function buyLand(user, opts = {}) {
   const now = opts.now != null ? opts.now : Date.now();
-  const cost = 1000 + (user.farm && user.farm.extraPlots ? user.farm.extraPlots * 1000 : 0) * 500;
+  const cost = 1000 + ((user.farm && user.farm.extraPlots) || 0) * 500;
   if (!user.farm) user.farm = { plots: [], extraPlots: 0 };
   economy.spendMoney(user, cost, 'farm land expansion');
   user.farm.extraPlots = (user.farm.extraPlots || 0) + 1;
@@ -143,6 +145,7 @@ function feedAnimals(user, opts = {}) {
 
 function collectProducts(user, opts = {}) {
   const now = opts.now != null ? opts.now : Date.now();
+  const productFilter = opts.product;
   if (!user.farm || !user.farm.animals) throw new Error("You don't own any animals — buy one with !buyanimal cow|chicken|sheep|pig.");
   const animalKeys = Object.keys(ANIMALS);
   let totalValue = 0;
@@ -157,6 +160,7 @@ function collectProducts(user, opts = {}) {
     const ready = (now - lastProduced) > animal.produceMin * 60000;
     if (hungry) continue;
     if (!ready) continue;
+    if (productFilter && animal.product !== productFilter) continue;
     const qty = count;
     const value = animal.productPrice * qty;
     items.addItem(user, animal.product, qty);
@@ -192,13 +196,13 @@ function waterCrop(user, cropKey, opts = {}) {
 
 function fertilize(user, cropKey, opts = {}) {
   const now = opts.now != null ? opts.now : Date.now();
-  const cost = 50;
-  economy.spendMoney(user, cost, 'fertilizer');
   if (!user.farm || !user.farm.plots.length) throw new Error("You have no crops planted.");
   const key = String(cropKey || '').trim().toLowerCase();
   const plot = user.farm.plots.find((p) => p.crop === key);
   if (!plot) throw new Error(`You have no ${key} planted.`);
   if (plot.readyAt <= now) throw new Error(`That ${key} is already ready to harvest.`);
+  const cost = 50;
+  economy.spendMoney(user, cost, 'fertilizer');
   const bonus = 0.5;
   plot.readyAt = Math.max(now, plot.readyAt - Math.floor((plot.readyAt - now) * bonus));
   economy.addSkillXp(user, 'farm', 2);

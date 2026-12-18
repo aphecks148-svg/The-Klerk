@@ -105,6 +105,40 @@ module.exports = [
     },
   },
   {
+    name: 'duelchallenge', aliases: ['stakeduel', 'betduel'], category: 'RPG', cooldown: 15,
+    description: 'Duel another player with a cash stake — winner takes the pot', usage: 'duelchallenge @tag <amount>',
+    async execute(ctx) {
+      const targetID = ctx.targetID();
+      if (!targetID) throw new Error(`Tag who you want to duel: ${ctx.prefix}duelchallenge @tag <amount>`);
+      const amt = ctx.svc.economy.assertPositiveInt(ctx.args[ctx.args.length - 1] || ctx.args[1], 'Stake');
+      if (amt < 50) throw new Error('Minimum stake is $50.');
+      if ((ctx.user.money || 0) < amt) throw new Error(`You don't have $${formatMoney(amt)} to stake.`);
+      const target = ctx.store.getUser(targetID, ctx.targetName('them'));
+      if ((target.money || 0) < amt) throw new Error(`${target.name} doesn't have $${formatMoney(amt)} to stake.`);
+      // Lock both stakes, run the duel, winner takes the pot.
+      ctx.svc.economy.spendMoney(ctx.user, amt, `duel stake vs ${target.name}`);
+      ctx.svc.economy.spendMoney(target, amt, `duel stake vs ${ctx.user.name}`);
+      const r = ctx.svc.rpg.duel(ctx.user, target);
+      const pot = amt * 2;
+      if (r.win) {
+        ctx.svc.economy.addMoney(ctx.user, pot);
+      } else {
+        ctx.svc.economy.addMoney(target, pot);
+      }
+      const showXP = (ctx.user.settings && ctx.user.settings.showXP) !== false;
+      const xpLine = showXP ? ` +15 XP` : '';
+      const img = await cards.renderDuel(ctx.user, target, r);
+      const outcome = r.win
+        ? `🏆 You won! Took $${formatMoney(pot)} from ${target.name}.${xpLine}`
+        : `💀 You lost... $${formatMoney(amt)} went to ${target.name}.`;
+      if (img) {
+        await ctx.replyAttachment(img, outcome);
+      } else {
+        await ctx.reply(`⚔️ Staked duel ($${formatMoney(amt)} each): ${ctx.user.name} vs ${target.name}\n${r.log.join('\n')}\n${outcome}\n🏆 Your arena rating: ${ctx.user.arenaRating || 1000}`);
+      }
+    },
+  },
+  {
     name: 'arena', aliases: ['arenarank', 'pvprank'], category: 'RPG', cooldown: 5,
     description: 'Arena leaderboard — top duelists by rating', usage: 'arena',
     async execute(ctx) {
