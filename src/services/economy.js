@@ -136,11 +136,13 @@ function spendEnergy(user, amount, opts = {}) {
 /* ---------------- daily + work ---------------- */
 function dayString(ms) { return new Date(ms).toISOString().slice(0, 10); }
 function weekString(ms) {
+  // Pure UTC math (Sunday-start weeks) — the old version mixed local
+  // setDate/setHours with toISOString, shifting the label by timezone.
   const d = new Date(ms);
-  const startOfWeek = new Date(d);
-  startOfWeek.setDate(d.getDate() - d.getDay());
-  startOfWeek.setHours(0, 0, 0, 0);
-  return startOfWeek.toISOString().slice(0, 10);
+  const epochDay = Math.floor(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) / 86400000);
+  const dow = ((epochDay % 7) + 4) % 7; // 1970-01-01 was a Thursday; 0=Sunday
+  const sunday = new Date((epochDay - dow) * 86400000);
+  return sunday.toISOString().slice(0, 10);
 }
 function monthString(ms) { return new Date(ms).toISOString().slice(0, 7); } // "2026-12"
 
@@ -156,10 +158,30 @@ function daily(user, opts = {}) {
   user.lastDailyDate = today;
   const interest = Math.floor((user.bank || 0) * t.bankInterestRate);
   const reward = t.dailyReward + Math.min(user.dailyStreak - 1, 7) * t.dailyStreakBonus;
-  user.money = (user.money || 0) + reward + interest;
+  // Interest is credited ONCE, to the bank (it previously also landed in
+  // the wallet — free double interest every !daily).
+  user.money = (user.money || 0) + reward;
   user.bank = (user.bank || 0) + interest;
+  // Debt service: interest accrues daily; overdue debt costs more and the
+  // bank can be seized to cover it. (Loans previously had no teeth at all.)
+  let debtInterest = 0;
+  let seized = 0;
+  if ((user.debt || 0) > 0) {
+    const overdue = user.debtUntil && now > user.debtUntil;
+    debtInterest = Math.ceil(user.debt * (overdue ? 0.05 : 0.02));
+    user.debt += debtInterest;
+    if (overdue && (user.bank || 0) > 0) {
+      seized = Math.min(user.bank, user.debt);
+      user.bank -= seized;
+      user.debt -= seized;
+      if (user.debt <= 0) { user.debt = 0; user.debtUntil = 0; }
+    }
+  }
   addXP(user, 10);
-  return { reward, interest, streak: user.dailyStreak, money: user.money, bank: user.bank };
+  return {
+    reward, interest, streak: user.dailyStreak, money: user.money, bank: user.bank,
+    debtInterest, seized, debt: user.debt || 0,
+  };
 }
 
 function weekly(user, opts = {}) {
@@ -204,18 +226,142 @@ function beg(user, opts = {}) {
   return { success: true, amount, money: user.money, xpGained: 2 };
 }
 
+const JACKPOT = { cost: 100, chance: 0.04, payout: 2000 }; // EV $80 < $100 (was +$150/play!)
 function jackpot(user, opts = {}) {
   const rng = rngOf(opts);
-  const cost = 100;
-  spendMoney(user, cost, 'jackpot ticket');
-  const win = rng() < 0.05;
-  if (win) {
-    const payout = cost * 50;
-    addMoney(user, payout);
-    return { win: true, payout, money: user.money };
-  }
+  spendMoney(user, JACKPOT.cost, 'jackpot ticket');
+  const win = rng() < JACKPOT.chance;
+  const payout = win ? JACKPOT.payout : 0;
+  if (payout) addMoney(user, payout);
+  user.stats.jackpots = (user.stats.jackpots || 0) + 1;
+  if (win) user.stats.jackpotWins = (user.stats.jackpotWins || 0) + 1;
   addXP(user, 1);
-  return { win: false, cost, money: user.money };
+  return { win, cost: JACKPOT.cost, payout, money: user.money };
+}
+
+// Gambling tables (probabilities as cumulative thresholds). Every table's
+// expected payout is BELOW its ticket price — the house always wins.
+const LOTTERY = {
+  cost: 50,
+  tiers: [
+    { below: 0.001, mult: 200, label: 'MEGA WIN' },
+    { below: 0.01, mult: 20, label: 'Big win' },
+    { below: 0.05, mult: 4, label: 'You won' },
+    { below: 0.15, mult: 1.5, label: 'Small win' },
+  ],
+}; // EV = 10 + 9 + 8 + 7.5 = $34.50 < $50
+function lottery(user, opts = {}) {
+  const rng = rngOf(opts);
+  spendMoney(user, LOTTERY.cost, 'lottery ticket');
+  const roll = rng();
+  let payout = 0;
+  let label = 'No win';
+  for (const t of LOTTERY.tiers) {
+    if (roll < t.below) { payout = Math.floor(LOTTERY.cost * t.mult); label = t.label; break; }
+  }
+  if (payout) addMoney(user, payout);
+  user.stats.lotteries = (user.stats.lotteries || 0) + 1;
+  if (payout > LOTTERY.cost) user.stats.gambleWins = (user.stats.gambleWins || 0) + 1;
+  return { cost: LOTTERY.cost, payout, label, win: payout > 0, money: user.money };
+}
+
+const SCRATCH = {
+  cost: 20,
+  tiers: [
+    { below: 0.01, mult: 25, label: 'JACKPOT SCRATCH' },
+    { below: 0.04, mult: 6, label: 'Scratch win' },
+    { below: 0.12, mult: 2, label: 'You scratched' },
+    { below: 0.30, mult: 1, label: 'Broke even' },
+  ],
+}; // EV = 5 + 3.6 + 3.2 + 3.6 = $15.40 < $20
+function scratch(user, opts = {}) {
+  const rng = rngOf(opts);
+  spendMoney(user, SCRATCH.cost, 'scratch card');
+  const roll = rng();
+  let payout = 0;
+  let label = 'No win';
+  for (const t of SCRATCH.tiers) {
+    if (roll < t.below) { payout = SCRATCH.cost * t.mult; label = t.label; break; }
+  }
+  if (payout) addMoney(user, payout);
+  user.stats.scratchCards = (user.stats.scratchCards || 0) + 1;
+  if (payout > SCRATCH.cost) user.stats.gambleWins = (user.stats.gambleWins || 0) + 1;
+  return { cost: SCRATCH.cost, payout, label, win: payout > 0, money: user.money };
+}
+
+const TREASURE = { energy: 25 };
+function treasure(user, opts = {}) {
+  const rng = rngOf(opts);
+  spendEnergy(user, TREASURE.energy, opts);
+  const roll = rng();
+  let amount = 0;
+  let kind = 'empty';
+  if (roll < 0.10) { amount = 500; kind = 'chest'; }
+  else if (roll < 0.30) { amount = 100; kind = 'coins'; }
+  else if (roll < 0.60) { kind = 'rock'; }
+  if (amount) addMoney(user, amount);
+  addXP(user, 5);
+  user.stats.treasures = (user.stats.treasures || 0) + 1;
+  return { kind, amount, energyLeft: Math.floor(user.energy || 0), money: user.money };
+}
+
+/* ---------------- gems <-> cash exchange ---------------- */
+const GEM_SELL_PRICE = 2000; // cash per gem when you sell gems
+const GEM_BUY_PRICE = 2500;  // cash per gem when you buy gems (spread = sink)
+function sellGems(user, qty) {
+  const n = assertPositiveInt(qty, 'Gems');
+  if ((user.gems || 0) < n) throw new Error(`You only have ${user.gems || 0} gem(s).`);
+  user.gems -= n;
+  const total = n * GEM_SELL_PRICE;
+  addMoney(user, total);
+  return { gems: n, total, money: user.money, gemsLeft: user.gems };
+}
+function buyGems(user, qty) {
+  const n = assertPositiveInt(qty, 'Gems');
+  const cost = n * GEM_BUY_PRICE;
+  spendMoney(user, cost, `${n} gem(s)`);
+  user.gems = (user.gems || 0) + n;
+  return { gems: n, cost, money: user.money, gemsTotal: user.gems };
+}
+
+/* ---------------- pickpocket (PvP wallet crime) ---------------- */
+const PICKPOCKET = { energy: 10, chance: 0.55, maxStealPct: 0.10, maxSteal: 2000, minVictimCash: 50, fine: 150, shieldMinutes: 30 };
+function pickpocket(user, victim, opts = {}) {
+  const rng = rngOf(opts);
+  const now = nowOf(opts);
+  const t = tuning(opts);
+  if (!victim || victim === user || String(victim.id) === String(user.id)) {
+    throw new Error("Pickpocket a tagged/replied user (not yourself).");
+  }
+  if ((victim.money || 0) < PICKPOCKET.minVictimCash) {
+    throw new Error(`${victim.name} is carrying less than $${PICKPOCKET.minVictimCash} — not worth the risk.`);
+  }
+  if ((victim.pickShieldUntil || 0) > now) {
+    throw new Error(`${victim.name} is alert after being robbed recently — try someone else.`);
+  }
+  spendEnergy(user, PICKPOCKET.energy, opts);
+  const success = rng() < PICKPOCKET.chance;
+  if (success) {
+    const stolen = Math.min(Math.floor((victim.money || 0) * PICKPOCKET.maxStealPct), PICKPOCKET.maxSteal);
+    victim.money -= stolen;
+    addMoney(user, stolen);
+    victim.pickShieldUntil = now + PICKPOCKET.shieldMinutes * 60000;
+    user.stats.pickpockets = (user.stats.pickpockets || 0) + 1;
+    addXP(user, 4);
+    return { success, stolen, victimName: victim.name, fine: 0, jailedMs: 0, money: user.money };
+  }
+  // Caught: 50% slip away, 50% pay a fine to the victim and cool off in jail.
+  user.stats.caughtPickpocket = (user.stats.caughtPickpocket || 0) + 1;
+  if (rng() < 0.5) {
+    return { success, stolen: 0, victimName: victim.name, fine: 0, jailedMs: 0, money: user.money };
+  }
+  const fine = Math.min(PICKPOCKET.fine, user.money || 0);
+  if (fine > 0) { user.money -= fine; victim.money = (victim.money || 0) + fine; }
+  const jailMs = Math.max(1, Math.floor(t.jailMinutes / 2)) * 60000;
+  user.jailUntil = now + jailMs;
+  user.wanted = Math.min(5, (user.wanted || 0) + 1);
+  victim.pickShieldUntil = now + PICKPOCKET.shieldMinutes * 60000;
+  return { success, stolen: 0, victimName: victim.name, fine, jailedMs: jailMs, money: user.money };
 }
 
 function loan(user, amount, opts = {}) {
@@ -261,5 +407,7 @@ module.exports = {
   xpThreshold, levelFromXp, maxHp, ensureHp, addXP, skillLevel, addSkillXp,
   addMoney, spendMoney, transfer, deposit, withdraw,
   regen, spendEnergy, daily, weekly, monthly, beg, jackpot, loan, loanpay,
+  lottery, scratch, treasure, sellGems, buyGems, pickpocket,
+  JACKPOT, LOTTERY, SCRATCH, TREASURE, GEM_SELL_PRICE, GEM_BUY_PRICE, PICKPOCKET,
   work, assertPositiveInt, dayString,
 };

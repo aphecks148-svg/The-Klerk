@@ -52,6 +52,7 @@ function weaponBonus(user) {
   const w = user.weapon && WEAPONS[user.weapon];
   return w ? w.bonus : 0;
 }
+
 function weaponAtk(user) {
   const w = user.weapon && WEAPONS[user.weapon];
   return w ? w.atk : 0;
@@ -61,7 +62,7 @@ function sendToJail(user, opts, multiplier = 1) {
   const t = { ...economy.DEFAULT_TUNING, ...(opts.tuning || {}) };
   const now = opts.now != null ? opts.now : Date.now();
   user.jailUntil = now + t.jailMinutes * multiplier * 60000;
-  user.wanted = 0;
+  // DON'T reset wanted level - you should still be wanted after jail
   return user.jailUntil - now;
 }
 
@@ -86,8 +87,8 @@ function doJob(user, jobKey, opts = {}) {
 }
 
 function crimeChance(user) {
-  const armorReduction = user.armor && ARMOR[user.armor] ? ARMOR[user.armor].wantedReduction : 0;
-  return Math.max(0.3, 0.72 - (user.wanted || 0) * 0.04) + weaponBonus(user) + armorReduction;
+  // Armor reduction affects wanted gain, not success chance
+  return Math.max(0.3, 0.72 - (user.wanted || 0) * 0.04) + weaponBonus(user);
 }
 
 function armorDef(user) {
@@ -112,7 +113,8 @@ function crime(user, opts = {}) {
   }
   const jailMs = sendToJail(user, opts, 1);
   user.stats.jailed = (user.stats.jailed || 0) + 1;
-  return { success, pay: 0, wanted: 0, jailMs };
+  // Return actual wanted level (not reset to 0) so caller knows player is still wanted
+  return { success: false, pay: 0, wanted: user.wanted || 0, jailMs };
 }
 
 function heist(user, opts = {}) {
@@ -136,7 +138,8 @@ function heist(user, opts = {}) {
   const fine = Math.min(user.money || 0, 400);
   user.money -= fine;
   user.stats.jailed = (user.stats.jailed || 0) + 1;
-  return { success: false, pay: 0, gems: 0, wanted: 0, jailMs, fine };
+  // Return actual wanted level (not reset to 0)
+  return { success: false, pay: 0, gems: 0, wanted: user.wanted || 0, jailMs, fine };
 }
 
 function race(user, opts = {}) {
@@ -157,7 +160,32 @@ function race(user, opts = {}) {
   return { win, payout, car: user.car };
 }
 
-/** Bribe your way out of jail, or pay off your wanted level. */
+function dragRace(user, opts = {}) {
+  return doRace(user, DRAG_RACE, opts);
+}
+
+function driftRace(user, opts = {}) {
+  return doRace(user, DRIFT_RACE, opts);
+}
+
+function doRace(user, raceType, opts = {}) {
+  const rng = opts.rng || Math.random;
+  const now = opts.now != null ? opts.now : Date.now();
+  assertFree(user, now);
+  if (!user.car) throw new Error("You need a car to race — see !garage / !buycar.");
+  economy.spendEnergy(user, 15, opts);
+  economy.spendMoney(user, raceType.entry, 'the race entry fee');
+  const carBonus = raceType.carBonus[user.car] || 0.45;
+  const win = rng() < carBonus;
+  const payout = win ? raceType.payout : 0;
+  if (win) economy.addMoney(user, payout);
+  economy.addSkillXp(user, 'gta', win ? 16 : 8);
+  if (win) economy.addXP(user, 12);
+  user.stats.races = (user.stats.races || 0) + 1;
+  if (win) user.stats.raceWins = (user.stats.raceWins || 0) + 1;
+  return { win, payout, entry: raceType.entry, car: user.car };
+}
+
 function bribe(user, opts = {}) {
   const now = opts.now != null ? opts.now : Date.now();
   if (isJailed(user, now)) {
@@ -208,32 +236,6 @@ function buyArmor(user, type) {
   economy.spendMoney(user, a.price, `the ${a.label}`);
   user.armor = String(type).toLowerCase();
   return { type: user.armor, price: a.price, money: user.money };
-}
-
-function dragRace(user, opts = {}) {
-  return doRace(user, DRAG_RACE, opts);
-}
-
-function driftRace(user, opts = {}) {
-  return doRace(user, DRIFT_RACE, opts);
-}
-
-function doRace(user, raceType, opts = {}) {
-  const rng = opts.rng || Math.random;
-  const now = opts.now != null ? opts.now : Date.now();
-  assertFree(user, now);
-  if (!user.car) throw new Error("You need a car to race — see !garage / !buycar.");
-  economy.spendEnergy(user, 15, opts);
-  economy.spendMoney(user, raceType.entry, 'the race entry fee');
-  const carBonus = raceType.carBonus[user.car] || 0.45;
-  const win = rng() < carBonus;
-  const payout = win ? raceType.payout : 0;
-  if (win) economy.addMoney(user, payout);
-  economy.addSkillXp(user, 'gta', win ? 16 : 8);
-  if (win) economy.addXP(user, 12);
-  user.stats.races = (user.stats.races || 0) + 1;
-  if (win) user.stats.raceWins = (user.stats.raceWins || 0) + 1;
-  return { win, payout, entry: raceType.entry, car: user.car };
 }
 
 function criminalRecord(user) {
