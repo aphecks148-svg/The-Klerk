@@ -9,17 +9,17 @@ const economy = require('./economy');
  */
 const PRICES = {
   // farming
-  carrot: 8, potato: 10, wheat: 12, pumpkin: 35, melon: 120, golden_melon: 900,
+  carrot: 80, potato: 100, wheat: 120, pumpkin: 350, melon: 1200, golden_melon: 9000,
   // fishing
-  old_boot: 2, small_fish: 12, trout: 30, salmon: 45, koi: 140, golden_fish: 600,
+  old_boot: 20, small_fish: 120, trout: 300, salmon: 450, koi: 1400, golden_fish: 6000,
   // hunting
-  stick: 1, berry: 6, rabbit_meat: 20, venison: 32, boar_hide: 45, deer_antler: 95, wolf_pelt: 160,
+  stick: 10, berry: 60, rabbit_meat: 200, venison: 320, boar_hide: 450, deer_antler: 950, wolf_pelt: 1600,
   // mining
-  rock: 2, coal: 12, iron_ore: 20, copper_ore: 28, silver_ore: 65, gold_ore: 130, diamond: 650, emerald: 950,
+  rock: 20, coal: 120, iron_ore: 200, copper_ore: 280, silver_ore: 650, gold_ore: 1300, diamond: 6500, emerald: 9500,
   // misc / shop
-  pet_food: 10, herb: 18, honey: 40, potion: 100,
+  pet_food: 100, herb: 180, honey: 400, potion: 1000,
   // pet supplies (buy prices in pets.PET_ITEMS)
-  water: 2, ball: 30, bone: 40, medicine: 25, hat: 100, bowtie: 80, crown: 700, hoodie: 120,
+  water: 20, ball: 300, bone: 400, medicine: 250, hat: 1000, bowtie: 800, crown: 7000, hoodie: 1200,
 };
 
 const ITEM_NAMES = {

@@ -17,7 +17,7 @@ function makeSvc(rng = () => 0.5, startNow = T0) {
 }
 function richUser(svc, id = 'u', name = 'U') {
   const u = defaultUser(id, name);
-  u.money += 100000;
+  u.money += 1000000;
   return u;
 }
 
@@ -71,8 +71,8 @@ test('sick pets cant train, and heal works via medicine or vet cash', () => {
   pet2.sick = true; pet2.hunger = 5;
   const moneyBefore = u2.money;
   const r2 = svc.pets.heal(u2);
-  assert.equal(r2.paid, 120);
-  assert.equal(u2.money, moneyBefore - 120);
+  assert.equal(r2.paid, 1200);
+  assert.equal(u2.money, moneyBefore - 1200);
 });
 
 test('rename costs cash and validates the name', () => {
@@ -82,7 +82,7 @@ test('rename costs cash and validates the name', () => {
   const before = u.money;
   svc.pets.rename(u, '  Buddy  ');
   assert.equal(u.pets[0].name, 'Buddy');
-  assert.equal(u.money, before - 100);
+  assert.equal(u.money, before - 1000);
   assert.throws(() => svc.pets.rename(u, 'x'), /at least 2/);
 });
 
@@ -91,7 +91,7 @@ test('pet shop: buy supplies, equip costumes', () => {
   const u = richUser(svc);
   svc.pets.adopt(u, 'fox', 'V');
   const bought = svc.pets.buyPetItem(u, 'crown', 1);
-  assert.equal(bought.total, 2000);
+  assert.equal(bought.total, 20000);
   assert.equal(svc.items.countItem(u, 'crown'), 1);
   assert.throws(() => svc.pets.buyPetItem(u, 'rocket', 1), /Unknown pet item/);
   assert.throws(() => svc.pets.equip(u, 'hat'), /don't own/);
@@ -132,7 +132,7 @@ test('breed: baby inherits a parent species, fee charged, dex recorded', () => {
   assert.equal(baby.species, 'fox');
   assert.equal(baby.name, 'Junior');
   assert.equal(a.pets.length, 2);
-  assert.equal(a.money, moneyBefore - 1000);
+  assert.equal(a.money, moneyBefore - 10000);
   assert.ok(svc.pets.dexList(a).species.find((s) => s.key === 'fox').discovered);
 });
 
@@ -232,7 +232,7 @@ test('pethunt drops loot and trains the pet; hotel fully restores', () => {
   pet.hunger = 5; pet.thirst = 5; pet.mood = 5; pet.energy = 0; pet.sick = true;
   const before = u.money;
   svc.pets.hotel(u);
-  assert.equal(u.money, before - 300);
+  assert.equal(u.money, before - 3000);
   assert.equal(pet.hunger, 100);
   assert.equal(pet.sick, false);
 });
@@ -241,7 +241,7 @@ test('contest: placement prize paid, one entry per mode per day', () => {
   const { svc } = makeSvc();
   const u = richUser(svc);
   svc.pets.adopt(u, 'fox', 'V');
-  const prizes = { 1: 600, 2: 250, 3: 100, 4: 25 };
+  const prizes = { 1: 6000, 2: 2500, 3: 1000, 4: 250 };
   const before = u.money;
   const r = svc.pets.contest(u, 'talent');
   assert.equal(u.money - before, prizes[r.placement]);
@@ -287,7 +287,7 @@ test('adventure: rng 0 finds the money stash', () => {
   const before = u.money;
   const r = svc.pets.adventure(u);
   assert.equal(r.kind, 'money');
-  assert.ok(r.money >= 100);
+  assert.ok(r.money >= 1000);
   assert.equal(u.money - before, r.money);
 });
 

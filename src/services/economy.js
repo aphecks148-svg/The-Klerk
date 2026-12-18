@@ -7,9 +7,9 @@
  * (overridable from config.js).
  */
 const DEFAULT_TUNING = {
-  dailyReward: 1000,
-  dailyStreakBonus: 100,
-  starterMoney: 500,
+  dailyReward: 10000,
+  dailyStreakBonus: 1000,
+  starterMoney: 5000,
   energyMax: 100,
   energyRegenPerMin: 2,
   bankInterestRate: 0.02,
@@ -17,11 +17,11 @@ const DEFAULT_TUNING = {
 };
 
 const JOBS = [
-  { name: 'food delivery rider', min: 60, max: 180 },
-  { name: 'market stall helper', min: 80, max: 220 },
-  { name: 'repair apprentice', min: 100, max: 260 },
-  { name: 'street performer', min: 40, max: 300 },
-  { name: 'warehouse loader', min: 120, max: 240 },
+  { name: 'food delivery rider', min: 600, max: 1800 },
+  { name: 'market stall helper', min: 800, max: 2200 },
+  { name: 'repair apprentice', min: 1000, max: 2600 },
+  { name: 'street performer', min: 400, max: 3000 },
+  { name: 'warehouse loader', min: 1200, max: 2400 },
 ];
 
 function tuning(opts = {}) { return { ...DEFAULT_TUNING, ...(opts.tuning || {}) }; }
@@ -193,8 +193,8 @@ function weekly(user, opts = {}) {
   const prevWeek = weekString(now - 7 * 86400000);
   const streak = user.lastWeekly === prevWeek ? (user.weeklyStreak || 0) + 1 : 1;
   user.weeklyStreak = streak;
-  const base = 5000;
-  const reward = base + Math.min(streak - 1, 4) * 500;
+  const base = 50000;
+  const reward = base + Math.min(streak - 1, 4) * 5000;
   user.lastWeekly = thisWeek;
   user.money = (user.money || 0) + reward;
   addXP(user, 25);
@@ -207,7 +207,7 @@ function monthly(user, opts = {}) {
   if (user.lastMonthly === thisMonth) {
     throw new Error("You already claimed this month's monthly reward — come back next month!");
   }
-  const reward = 20000;
+  const reward = 200000;
   user.lastMonthly = thisMonth;
   user.money = (user.money || 0) + reward;
   addXP(user, 100);
@@ -222,13 +222,13 @@ function beg(user, opts = {}) {
     addXP(user, 2);
     return { success: false, money: (user.money || 0), xpGained: 2 };
   }
-  const amount = randInt(rng, 5, 50);
+  const amount = randInt(rng, 50, 500);
   addMoney(user, amount);
   addXP(user, 2);
   return { success: true, amount, money: user.money, xpGained: 2 };
 }
 
-const JACKPOT = { cost: 100, chance: 0.02, payout: 2500 }; // EV $50 < $100
+const JACKPOT = { cost: 1000, chance: 0.02, payout: 25000 }; // EV $500 < $1000
 function jackpot(user, opts = {}) {
   const rng = rngOf(opts);
   spendMoney(user, JACKPOT.cost, 'jackpot ticket');
@@ -244,7 +244,7 @@ function jackpot(user, opts = {}) {
 // Gambling tables (probabilities as cumulative thresholds). Every table's
 // expected payout is BELOW its ticket price — the house always wins.
 const LOTTERY = {
-  cost: 50,
+  cost: 500,
   tiers: [
     { below: 0.001, mult: 200, label: 'MEGA WIN' },
     { below: 0.01, mult: 20, label: 'Big win' },
@@ -268,7 +268,7 @@ function lottery(user, opts = {}) {
 }
 
 const SCRATCH = {
-  cost: 20,
+  cost: 200,
   tiers: [
     { below: 0.01, mult: 25, label: 'JACKPOT SCRATCH' },
     { below: 0.04, mult: 6, label: 'Scratch win' },
@@ -298,8 +298,8 @@ function treasure(user, opts = {}) {
   const roll = rng();
   let amount = 0;
   let kind = 'empty';
-  if (roll < 0.10) { amount = 500; kind = 'chest'; }
-  else if (roll < 0.30) { amount = 100; kind = 'coins'; }
+  if (roll < 0.10) { amount = 5000; kind = 'chest'; }
+  else if (roll < 0.30) { amount = 1000; kind = 'coins'; }
   else if (roll < 0.60) { kind = 'rock'; }
   if (amount) addMoney(user, amount);
   addXP(user, 5);
@@ -308,8 +308,8 @@ function treasure(user, opts = {}) {
 }
 
 /* ---------------- gems <-> cash exchange ---------------- */
-const GEM_SELL_PRICE = 2000; // cash per gem when you sell gems
-const GEM_BUY_PRICE = 2500;  // cash per gem when you buy gems (spread = sink)
+const GEM_SELL_PRICE = 20000; // cash per gem when you sell gems
+const GEM_BUY_PRICE = 25000;  // cash per gem when you buy gems (spread = sink)
 function sellGems(user, qty) {
   const n = assertPositiveInt(qty, 'Gems');
   if ((user.gems || 0) < n) throw new Error(`You only have ${user.gems || 0} gem(s).`);
@@ -327,7 +327,7 @@ function buyGems(user, qty) {
 }
 
 /* ---------------- pickpocket (PvP wallet crime) ---------------- */
-const PICKPOCKET = { energy: 10, chance: 0.55, maxStealPct: 0.10, maxSteal: 2000, minVictimCash: 50, fine: 150, shieldMinutes: 30 };
+const PICKPOCKET = { energy: 10, chance: 0.55, maxStealPct: 0.10, maxSteal: 20000, minVictimCash: 500, fine: 1500, shieldMinutes: 30 };
 function pickpocket(user, victim, opts = {}) {
   const rng = rngOf(opts);
   const now = nowOf(opts);
@@ -371,7 +371,7 @@ function loan(user, amount, opts = {}) {
   if ((user.debt || 0) > 0) {
     throw new Error(`You already have a debt of $${(user.debt || 0).toLocaleString('en-US')}. Pay it back first with !loanpay.`);
   }
-  if (n > 10000) throw new Error('Maximum loan is $10,000.');
+  if (n > 100000) throw new Error('Maximum loan is $100,000.');
   user.debt = n;
   user.debtUntil = nowOf(opts) + 7 * 86400000; // 7 days to repay
   addMoney(user, n);
@@ -410,7 +410,7 @@ function work(user, opts = {}) {
   const rng = rngOf(opts);
   spendEnergy(user, 8, opts);
   const job = JOBS[Math.floor(rng() * JOBS.length) % JOBS.length];
-  const pay = randInt(rng, job.min, job.max) + (user.level || 1) * 5;
+  const pay = randInt(rng, job.min, job.max) + (user.level || 1) * 50;
   addMoney(user, pay);
   const xp = addXP(user, 12);
   user.stats.worked = (user.stats.worked || 0) + 1;

@@ -9,10 +9,10 @@ const economy = require('./economy');
  * Income is credited by the services factory right after economy.daily().
  */
 const BUSINESSES = {
-  lemonade: { label: 'Lemonade Stand', emoji: '🍋', price: 2000, income: 150 },
-  foodtruck: { label: 'Food Truck', emoji: '🚚', price: 10000, income: 700 },
-  carwash: { label: 'Car Wash', emoji: '🚿', price: 40000, income: 2500 },
-  nightclub: { label: 'Nightclub', emoji: '🌃', price: 150000, income: 9000 },
+  lemonade: { label: 'Lemonade Stand', emoji: '🍋', price: 20000, income: 1500 },
+  foodtruck: { label: 'Food Truck', emoji: '🚚', price: 100000, income: 7000 },
+  carwash: { label: 'Car Wash', emoji: '🚿', price: 400000, income: 25000 },
+  nightclub: { label: 'Nightclub', emoji: '🌃', price: 1500000, income: 90000 },
 };
 
 function ensureBusinesses(user) {

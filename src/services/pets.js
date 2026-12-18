@@ -18,48 +18,48 @@ const items = require('./items');
  */
 const SPECIES = {
   /* ---------- Common ---------- */
-  rabbit: { label: 'Rabbit', emoji: '🐰', tier: 'Common', price: 200, hp: 45, atk: 6, def: 3 },
-  cat: { label: 'Cat', emoji: '🐱', tier: 'Common', price: 300, hp: 55, atk: 9, def: 4 },
-  dog: { label: 'Dog', emoji: '🐶', tier: 'Common', price: 350, hp: 65, atk: 10, def: 5 },
-  hamster: { label: 'Hamster', emoji: '🐹', tier: 'Common', price: 250, hp: 40, atk: 5, def: 2 },
-  goldfish: { label: 'Goldfish', emoji: '🐟', tier: 'Common', price: 180, hp: 35, atk: 4, def: 1 },
+  rabbit: { label: 'Rabbit', emoji: '🐰', tier: 'Common', price: 2000, hp: 45, atk: 6, def: 3 },
+  cat: { label: 'Cat', emoji: '🐱', tier: 'Common', price: 3000, hp: 55, atk: 9, def: 4 },
+  dog: { label: 'Dog', emoji: '🐶', tier: 'Common', price: 3500, hp: 65, atk: 10, def: 5 },
+  hamster: { label: 'Hamster', emoji: '🐹', tier: 'Common', price: 2500, hp: 40, atk: 5, def: 2 },
+  goldfish: { label: 'Goldfish', emoji: '🐟', tier: 'Common', price: 1800, hp: 35, atk: 4, def: 1 },
 
   /* ---------- Uncommon ---------- */
-  owl: { label: 'Owl', emoji: '🦉', tier: 'Uncommon', price: 800, hp: 70, atk: 14, def: 6 },
-  fox: { label: 'Fox', emoji: '🦊', tier: 'Uncommon', price: 1000, hp: 75, atk: 15, def: 7 },
-  parrot: { label: 'Parrot', emoji: '🦜', tier: 'Uncommon', price: 900, hp: 60, atk: 13, def: 5 },
-  deer: { label: 'Deer', emoji: '🦌', tier: 'Uncommon', price: 1200, hp: 85, atk: 12, def: 8 },
-  raccoon: { label: 'Raccoon', emoji: '🦝', tier: 'Uncommon', price: 950, hp: 70, atk: 11, def: 7 },
+  owl: { label: 'Owl', emoji: '🦉', tier: 'Uncommon', price: 8000, hp: 70, atk: 14, def: 6 },
+  fox: { label: 'Fox', emoji: '🦊', tier: 'Uncommon', price: 10000, hp: 75, atk: 15, def: 7 },
+  parrot: { label: 'Parrot', emoji: '🦜', tier: 'Uncommon', price: 9000, hp: 60, atk: 13, def: 5 },
+  deer: { label: 'Deer', emoji: '🦌', tier: 'Uncommon', price: 12000, hp: 85, atk: 12, def: 8 },
+  raccoon: { label: 'Raccoon', emoji: '🦝', tier: 'Uncommon', price: 9500, hp: 70, atk: 11, def: 7 },
 
   /* ---------- Rare ---------- */
-  wolf: { label: 'Wolf', emoji: '🐺', tier: 'Rare', price: 2500, hp: 95, atk: 19, def: 9 },
-  panda: { label: 'Panda', emoji: '🐼', tier: 'Rare', price: 3000, hp: 110, atk: 16, def: 13 },
-  tiger: { label: 'Tiger', emoji: '🐯', tier: 'Rare', price: 3500, hp: 105, atk: 21, def: 10 },
-  leopard: { label: 'Leopard', emoji: '🐆', tier: 'Rare', price: 4000, hp: 95, atk: 22, def: 11 },
-  red_panda: { label: 'Red Panda', emoji: '🦥', tier: 'Rare', price: 4500, hp: 90, atk: 14, def: 12 },
+  wolf: { label: 'Wolf', emoji: '🐺', tier: 'Rare', price: 25000, hp: 95, atk: 19, def: 9 },
+  panda: { label: 'Panda', emoji: '🐼', tier: 'Rare', price: 30000, hp: 110, atk: 16, def: 13 },
+  tiger: { label: 'Tiger', emoji: '🐯', tier: 'Rare', price: 35000, hp: 105, atk: 21, def: 10 },
+  leopard: { label: 'Leopard', emoji: '🐆', tier: 'Rare', price: 40000, hp: 95, atk: 22, def: 11 },
+  red_panda: { label: 'Red Panda', emoji: '🦥', tier: 'Rare', price: 45000, hp: 90, atk: 14, def: 12 },
 
   /* ---------- Epic ---------- */
-  dragon: { label: 'Dragon', emoji: '🐉', tier: 'Epic', price: 8000, hp: 130, atk: 28, def: 14 },
-  phoenix: { label: 'Phoenix', emoji: '🦅', tier: 'Epic', price: 10000, hp: 120, atk: 30, def: 12 },
-  griffin: { label: 'Griffin', emoji: '🦁', tier: 'Epic', price: 12000, hp: 140, atk: 26, def: 15 },
-  kraken: { label: 'Kraken', emoji: '🐙', tier: 'Epic', price: 14000, hp: 150, atk: 24, def: 17 },
-  cerberus: { label: 'Cerberus', emoji: '🐕‍🦺', tier: 'Epic', price: 15000, hp: 160, atk: 27, def: 16 },
+  dragon: { label: 'Dragon', emoji: '🐉', tier: 'Epic', price: 80000, hp: 130, atk: 28, def: 14 },
+  phoenix: { label: 'Phoenix', emoji: '🦅', tier: 'Epic', price: 100000, hp: 120, atk: 30, def: 12 },
+  griffin: { label: 'Griffin', emoji: '🦁', tier: 'Epic', price: 120000, hp: 140, atk: 26, def: 15 },
+  kraken: { label: 'Kraken', emoji: '🐙', tier: 'Epic', price: 140000, hp: 150, atk: 24, def: 17 },
+  cerberus: { label: 'Cerberus', emoji: '🐕‍🦺', tier: 'Epic', price: 150000, hp: 160, atk: 27, def: 16 },
 
   /* ---------- Legendary ---------- */
-  hydra: { label: 'Hydra', emoji: '🐉', tier: 'Legendary', price: 20000, hp: 180, atk: 34, def: 18 },
-  basilisk: { label: 'Basilisk', emoji: '🐍', tier: 'Legendary', price: 22000, hp: 150, atk: 36, def: 14 },
-  chimera: { label: 'Chimera', emoji: '🐐', tier: 'Legendary', price: 26000, hp: 170, atk: 32, def: 19 },
-  roc: { label: 'Roc', emoji: '🦅', tier: 'Legendary', price: 30000, hp: 160, atk: 38, def: 15 },
-  behemoth: { label: 'Behemoth', emoji: '🐘', tier: 'Legendary', price: 35000, hp: 200, atk: 30, def: 22 },
+  hydra: { label: 'Hydra', emoji: '🐉', tier: 'Legendary', price: 200000, hp: 180, atk: 34, def: 18 },
+  basilisk: { label: 'Basilisk', emoji: '🐍', tier: 'Legendary', price: 220000, hp: 150, atk: 36, def: 14 },
+  chimera: { label: 'Chimera', emoji: '🐐', tier: 'Legendary', price: 260000, hp: 170, atk: 32, def: 19 },
+  roc: { label: 'Roc', emoji: '🦅', tier: 'Legendary', price: 300000, hp: 160, atk: 38, def: 15 },
+  behemoth: { label: 'Behemoth', emoji: '🐘', tier: 'Legendary', price: 350000, hp: 200, atk: 30, def: 22 },
 
   /* ---------- Mythic ---------- */
-  primal_dragon: { label: 'Primal Dragon', emoji: '🐲', tier: 'Mythic', price: 45000, hp: 220, atk: 42, def: 24 },
-  world_turtle: { label: 'World Turtle', emoji: '🐢', tier: 'Mythic', price: 50000, hp: 260, atk: 28, def: 30 },
-  void_serpent: { label: 'Void Serpent', emoji: '🐍', tier: 'Mythic', price: 55000, hp: 200, atk: 45, def: 22 },
+  primal_dragon: { label: 'Primal Dragon', emoji: '🐲', tier: 'Mythic', price: 450000, hp: 220, atk: 42, def: 24 },
+  world_turtle: { label: 'World Turtle', emoji: '🐢', tier: 'Mythic', price: 500000, hp: 260, atk: 28, def: 30 },
+  void_serpent: { label: 'Void Serpent', emoji: '🐍', tier: 'Mythic', price: 550000, hp: 200, atk: 45, def: 22 },
 
   /* ---------- Divine ---------- */
-  celestial_phoenix: { label: 'Celestial Phoenix', emoji: '🔥', tier: 'Divine', price: 75000, hp: 250, atk: 50, def: 28 },
-  primordial_dragon: { label: 'Primordial Dragon', emoji: '🌌', tier: 'Divine', price: 100000, hp: 300, atk: 60, def: 35 },
+  celestial_phoenix: { label: 'Celestial Phoenix', emoji: '🔥', tier: 'Divine', price: 750000, hp: 250, atk: 50, def: 28 },
+  primordial_dragon: { label: 'Primordial Dragon', emoji: '🌌', tier: 'Divine', price: 1000000, hp: 300, atk: 60, def: 35 },
 
   // Evolution-only (price 0 = not directly adoptable)
   hare: { label: 'Hare', emoji: '🐇', tier: 'Rare', price: 0, hp: 70, atk: 12, def: 6 },
@@ -78,13 +78,13 @@ const EVOLUTIONS = {
   dragon: { to: 'elderdragon', level: 20, cost: 15000 },
 };
 const MAX_PETS = 6;
-const PET_FOOD_PRICE = 50;
-const WATER_PRICE = 10;
-const HOTEL_PRICE = 300;
-const VET_PRICE = 120;
-const RENAME_PRICE = 100;
-const BREED_FEE = 1000;
-const RELEASE_BASE = 25;
+const PET_FOOD_PRICE = 500;
+const WATER_PRICE = 100;
+const HOTEL_PRICE = 3000;
+const VET_PRICE = 1200;
+const RENAME_PRICE = 1000;
+const BREED_FEE = 10000;
+const RELEASE_BASE = 250;
 
 const TRAITS = ['Brave', 'Gentle', 'Curious', 'Playful', 'Sleepy', 'Loyal'];
 const TRICKS = [
@@ -92,24 +92,24 @@ const TRICKS = [
   'plays dead', 'dances', 'stands guard', 'sits prettily', 'chases its tail', 'does a backflip',
 ];
 const PET_ITEMS = {
-  pet_food: { label: 'Pet Food', emoji: '🍖', price: 50 },
-  water: { label: 'Water Bottle', emoji: '💧', price: 10 },
-  ball: { label: 'Toy Ball', emoji: '🎾', price: 150 },
-  bone: { label: 'Toy Bone', emoji: '🦴', price: 200 },
-  medicine: { label: 'Pet Medicine', emoji: '💊', price: 120 },
-  hat: { label: 'Tiny Hat', emoji: '🎩', price: 300, costume: true },
-  bowtie: { label: 'Bowtie', emoji: '🎀', price: 250, costume: true },
-  hoodie: { label: 'Hoodie', emoji: '🧥', price: 400, costume: true },
-  crown: { label: 'Royal Crown', emoji: '👑', price: 2000, costume: true },
+  pet_food: { label: 'Pet Food', emoji: '🍖', price: 500 },
+  water: { label: 'Water Bottle', emoji: '💧', price: 100 },
+  ball: { label: 'Toy Ball', emoji: '🎾', price: 1500 },
+  bone: { label: 'Toy Bone', emoji: '🦴', price: 2000 },
+  medicine: { label: 'Pet Medicine', emoji: '💊', price: 1200 },
+  hat: { label: 'Tiny Hat', emoji: '🎩', price: 3000, costume: true },
+  bowtie: { label: 'Bowtie', emoji: '🎀', price: 2500, costume: true },
+  hoodie: { label: 'Hoodie', emoji: '🧥', price: 4000, costume: true },
+  crown: { label: 'Royal Crown', emoji: '👑', price: 20000, costume: true },
 };
 const RESCUE_POOL = ['rabbit', 'cat', 'dog', 'cat', 'dog', 'owl'];
 const PET_QUEST_POOL = [
-  { id: 'feed2', label: 'Feed your pet 2 times', metric: 'feed', target: 2, rewardMoney: 150 },
-  { id: 'play3', label: 'Play with your pet 3 times', metric: 'play', target: 3, rewardMoney: 200 },
-  { id: 'train2', label: 'Train your pet 2 times', metric: 'train', target: 2, rewardMoney: 250 },
-  { id: 'walk2', label: 'Walk your pet 2 times', metric: 'walk', target: 2, rewardMoney: 200 },
-  { id: 'hunt1', label: 'Hunt together 1 time (!pethunt)', metric: 'hunt', target: 1, rewardMoney: 300 },
-  { id: 'win1', label: 'Win 1 pet battle', metric: 'win', target: 1, rewardMoney: 350 },
+  { id: 'feed2', label: 'Feed your pet 2 times', metric: 'feed', target: 2, rewardMoney: 1500 },
+  { id: 'play3', label: 'Play with your pet 3 times', metric: 'play', target: 3, rewardMoney: 2000 },
+  { id: 'train2', label: 'Train your pet 2 times', metric: 'train', target: 2, rewardMoney: 2500 },
+  { id: 'walk2', label: 'Walk your pet 2 times', metric: 'walk', target: 2, rewardMoney: 2000 },
+  { id: 'hunt1', label: 'Hunt together 1 time (!pethunt)', metric: 'hunt', target: 1, rewardMoney: 3000 },
+  { id: 'win1', label: 'Win 1 pet battle', metric: 'win', target: 1, rewardMoney: 3500 },
 ];
 
 function nowOf(opts = {}) { return opts.now != null ? opts.now : Date.now(); }
@@ -613,7 +613,7 @@ function contest(user, mode, opts = {}) {
   const oppSpread = m === 'show' ? 90 : 110;
   const opponents = [0, 1, 2].map(() => oppBase + rng() * oppSpread);
   const placement = 1 + opponents.filter((s) => s > score).length;
-  const prizes = { 1: 600, 2: 250, 3: 100, 4: 25 };
+  const prizes = { 1: 6000, 2: 2500, 3: 1000, 4: 250 };
   const money = prizes[placement] || 25;
   economy.addMoney(user, money);
   let prizeItem = null;
@@ -659,7 +659,7 @@ function adventure(user, opts = {}) {
   const out = { pet, money: 0, item: null, petXp: 0, gems: 0, kind: null, title: '', text: '' };
 
   if (roll < 0.25) {
-    out.money = economy.randInt(rng, 100, 400);
+    out.money = economy.randInt(rng, 1000, 4000);
     economy.addMoney(user, out.money);
     out.kind = 'money';
     out.title = '🗺️ Hidden stash!';
@@ -688,8 +688,8 @@ function adventure(user, opts = {}) {
   } else if (roll < 0.92) {
     out.gems = 1;
     user.gems = (user.gems || 0) + 1;
-    out.money = 100;
-    economy.addMoney(user, 100);
+    out.money = 1000;
+    economy.addMoney(user, 1000);
     applyDelta(pet, { mood: 12 });
     out.kind = 'gems';
     out.title = '💎 Glittering cave!';
@@ -725,7 +725,7 @@ function legend(user, opts = {}) {
     pet.wins = (pet.wins || 0) + 1;
     xpGain = 80;
     addPetXp(pet, xpGain);
-    money = 1500;
+    money = 15000;
     gems = 2;
     economy.addMoney(user, money);
     user.gems = (user.gems || 0) + gems;
@@ -771,7 +771,7 @@ function release(user, confirm) {
   }
   const idx = user.pets.indexOf(pet);
   removePetAt(user, idx);
-  const fee = RELEASE_BASE + (pet.level || 1) * 10;
+  const fee = RELEASE_BASE + (pet.level || 1) * 100;
   economy.addMoney(user, fee);
   user.stats.released = (user.stats.released || 0) + 1;
   return { pet, fee };
@@ -832,7 +832,7 @@ function evolve(user) {
 function rebirth(user) {
   const pet = requirePet(user);
   if ((pet.level || 1) < 10) throw new Error(`${pet.name} must be level 10 to be reborn (now Lv.${pet.level}). Rebirth resets level/xp but keeps species & name, with permanent stat bonuses.`);
-  economy.spendMoney(user, 500, 'the rebirth ritual');
+  economy.spendMoney(user, 5000, 'the rebirth ritual');
   pet.level = 1;
   pet.xp = 0;
   pet.rebirths = (pet.rebirths || 0) + 1;

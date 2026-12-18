@@ -12,25 +12,25 @@ const items = require('./items');
  * Old saves have no user.quests — ensureBoard creates it lazily.
  */
 const QUEST_POOL = [
-  { id: 'gather3', label: 'Gather loot 3 times (hunt, fish or mine)', metric: 'gather', target: 3, rewardMoney: 400, rewardXp: 25 },
-  { id: 'fish2', label: 'Catch 2 fish', metric: 'fish', target: 2, rewardMoney: 300, rewardXp: 20 },
-  { id: 'hunt2', label: 'Hunt 2 times', metric: 'hunt', target: 2, rewardMoney: 300, rewardXp: 20 },
-  { id: 'mine2', label: 'Mine 2 times', metric: 'mine', target: 2, rewardMoney: 350, rewardXp: 20 },
-  { id: 'plant2', label: 'Plant 2 crops', metric: 'plant', target: 2, rewardMoney: 150, rewardXp: 10 },
-  { id: 'harvest2', label: 'Harvest 2 plots', metric: 'harvest', target: 2, rewardMoney: 250, rewardXp: 15, rewardItem: { item: 'herb', qty: 1 } },
-  { id: 'work3', label: 'Do 3 work shifts (!work)', metric: 'work', target: 3, rewardMoney: 350, rewardXp: 20 },
-  { id: 'crime1', label: 'Pull off 1 successful crime', metric: 'crime', target: 1, rewardMoney: 500, rewardXp: 25 },
-  { id: 'earn1k', label: 'Earn $1,000 (work, jobs, crime, heists, selling)', metric: 'earn', target: 1000, rewardMoney: 300, rewardXp: 20 },
-  { id: 'battle2', label: 'Fight 2 RPG battles', metric: 'battle', target: 2, rewardMoney: 400, rewardXp: 25 },
-  { id: 'gamble3', label: 'Play 3 casino games', metric: 'gamble', target: 3, rewardMoney: 250, rewardXp: 10 },
-  { id: 'train2', label: 'Train your pet 2 times', metric: 'train', target: 2, rewardMoney: 250, rewardXp: 15 },
-  { id: 'feed1', label: 'Feed your pet', metric: 'feed', target: 1, rewardMoney: 150, rewardXp: 10 },
-  { id: 'daily1', label: 'Claim your daily reward', metric: 'daily', target: 1, rewardMoney: 200, rewardXp: 10 },
-  { id: 'boss1', label: "Beat today's RPG boss", metric: 'boss', target: 1, rewardMoney: 1000, rewardXp: 50, rewardGems: 1 },
-  { id: 'ai2', label: 'Ask the AI 2 questions', metric: 'aiUse', target: 2, rewardMoney: 200, rewardXp: 10 },
+  { id: 'gather3', label: 'Gather loot 3 times (hunt, fish or mine)', metric: 'gather', target: 3, rewardMoney: 4000, rewardXp: 25 },
+  { id: 'fish2', label: 'Catch 2 fish', metric: 'fish', target: 2, rewardMoney: 3000, rewardXp: 20 },
+  { id: 'hunt2', label: 'Hunt 2 times', metric: 'hunt', target: 2, rewardMoney: 3000, rewardXp: 20 },
+  { id: 'mine2', label: 'Mine 2 times', metric: 'mine', target: 2, rewardMoney: 3500, rewardXp: 20 },
+  { id: 'plant2', label: 'Plant 2 crops', metric: 'plant', target: 2, rewardMoney: 1500, rewardXp: 10 },
+  { id: 'harvest2', label: 'Harvest 2 plots', metric: 'harvest', target: 2, rewardMoney: 2500, rewardXp: 15, rewardItem: { item: 'herb', qty: 1 } },
+  { id: 'work3', label: 'Do 3 work shifts (!work)', metric: 'work', target: 3, rewardMoney: 3500, rewardXp: 20 },
+  { id: 'crime1', label: 'Pull off 1 successful crime', metric: 'crime', target: 1, rewardMoney: 5000, rewardXp: 25 },
+  { id: 'earn1k', label: 'Earn $1,000 (work, jobs, crime, heists, selling)', metric: 'earn', target: 10000, rewardMoney: 3000, rewardXp: 20 },
+  { id: 'battle2', label: 'Fight 2 RPG battles', metric: 'battle', target: 2, rewardMoney: 4000, rewardXp: 25 },
+  { id: 'gamble3', label: 'Play 3 casino games', metric: 'gamble', target: 3, rewardMoney: 2500, rewardXp: 10 },
+  { id: 'train2', label: 'Train your pet 2 times', metric: 'train', target: 2, rewardMoney: 2500, rewardXp: 15 },
+  { id: 'feed1', label: 'Feed your pet', metric: 'feed', target: 1, rewardMoney: 1500, rewardXp: 10 },
+  { id: 'daily1', label: 'Claim your daily reward', metric: 'daily', target: 1, rewardMoney: 2000, rewardXp: 10 },
+  { id: 'boss1', label: "Beat today's RPG boss", metric: 'boss', target: 1, rewardMoney: 10000, rewardXp: 50, rewardGems: 1 },
+  { id: 'ai2', label: 'Ask the AI 2 questions', metric: 'aiUse', target: 2, rewardMoney: 2000, rewardXp: 10 },
 ];
 const DAILY_COUNT = 3;
-const BONUS_MONEY = 750;
+const BONUS_MONEY = 7500;
 const BONUS_GEMS = 1;
 
 /* Deterministic daily pick: FNV-1a hash of "date|uid" -> mulberry32. */

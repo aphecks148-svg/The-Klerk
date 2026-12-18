@@ -18,29 +18,29 @@ test('money can never go negative and transfers conserve cash', () => {
   const a = defaultUser('a', 'A');
   const b = defaultUser('b', 'B');
   assert.throws(() => svc.economy.spendMoney(a, 999999), /Not enough cash/);
-  assert.equal(a.money, 500);
-  svc.economy.transfer(a, b, 200);
-  assert.equal(a.money + b.money, 1000);
+  assert.equal(a.money, 5000);
+  svc.economy.transfer(a, b, 2000);
+  assert.equal(a.money + b.money, 10000);
   assert.throws(() => svc.economy.transfer(a, a, 10), /can't pay yourself/);
-  svc.economy.deposit(a, 100);
-  assert.equal(a.bank, 100);
-  svc.economy.withdraw(a, 100);
+  svc.economy.deposit(a, 1000);
+  assert.equal(a.bank, 1000);
+  svc.economy.withdraw(a, 1000);
   assert.equal(a.bank, 0);
 });
 
 test('daily pays once per day, streaks stack, bank earns interest', () => {
   const { svc, setNow } = makeSvc();
   const u = defaultUser('u', 'U');
-  u.bank = 10000;
+  u.bank = 100000;
   const first = svc.economy.daily(u);
-  assert.equal(first.reward, 1000);
-  assert.equal(first.interest, 200);
+  assert.equal(first.reward, 10000);
+  assert.equal(first.interest, 2000);
   assert.equal(first.streak, 1);
   assert.throws(() => svc.economy.daily(u), /already claimed/);
   setNow(T0 + 86400000);
   const second = svc.economy.daily(u);
   assert.equal(second.streak, 2);
-  assert.equal(second.reward, 1100);
+  assert.equal(second.reward, 11000);
 });
 
 test('xp levels use rising thresholds', () => {
@@ -59,7 +59,7 @@ test('farming: seeds cost cash, harvest only when ready, yields land in inventor
   const u = defaultUser('u', 'U');
   svc.items.addItem(u, 'carrot', 1); // buy seeds first
   svc.farming.plant(u, 'carrot'); // consumes 1 seed, no cash spent
-  assert.equal(u.money, 500);
+  assert.equal(u.money, 5000);
   assert.equal(svc.items.countItem(u, 'carrot'), 0); // seed consumed
   assert.throws(() => svc.farming.harvest(u), /Nothing ready/);
   setNow(T0 + 61000);
@@ -85,10 +85,10 @@ test('sell and sell-all pay out from the price table', () => {
   svc.items.addItem(u, 'trout', 3);
   svc.items.addItem(u, 'carrot', 2);
   const one = svc.items.sellItem(u, 'trout', 2);
-  assert.equal(one.total, 60);
+  assert.equal(one.total, 600);
   const all = svc.items.sellAll(u);
-  assert.equal(all.total, 30 + 16);
-  assert.equal(u.money, 500 + 60 + 46);
+  assert.equal(all.total, 300 + 160);
+  assert.equal(u.money, 5000 + 600 + 460);
 });
 
 test('pets: adopt spends cash, feed/training mutate the right fields', () => {
@@ -96,7 +96,7 @@ test('pets: adopt spends cash, feed/training mutate the right fields', () => {
   const u = defaultUser('u', 'U');
   const pet = svc.pets.adopt(u, 'cat', 'Felix');
   assert.equal(pet.name, 'Felix');
-  assert.equal(u.money, 200);
+  assert.equal(u.money, 2000);
   svc.items.addItem(u, 'pet_food', 1);
   svc.pets.feed(u);
   assert.equal(pet.hunger, 100);
@@ -112,7 +112,7 @@ test('gta: crime success pays and raises wanted; failure lands in jail', () => {
   const u1 = defaultUser('u1', 'U');
   const r1 = win.svc.gta.crime(u1);
   assert.equal(r1.success, true);
-  assert.ok(r1.pay >= 250);
+  assert.ok(r1.pay >= 2500);
   assert.equal(u1.wanted, 1);
 
   const lose = makeSvc(() => 0.99);
@@ -121,7 +121,7 @@ test('gta: crime success pays and raises wanted; failure lands in jail', () => {
   assert.equal(r2.success, false);
   assert.ok(lose.svc.gta.isJailed(u2));
   assert.throws(() => lose.svc.gta.crime(u2), /jail/);
-  u2.money += 1000;
+  u2.money += 10000;
   lose.svc.gta.bribe(u2);
   assert.equal(lose.svc.gta.isJailed(u2), false);
 });
@@ -129,27 +129,27 @@ test('gta: crime success pays and raises wanted; failure lands in jail', () => {
 test('games pay out exactly by the rules', () => {
   const diceSvc = makeSvc(() => 0.99).svc; // roll = 6
   const u = defaultUser('u', 'U');
-  const d = diceSvc.games.dice(u, 100, 6);
+  const d = diceSvc.games.dice(u, 1000, 6);
   assert.equal(d.roll, 6);
-  assert.equal(d.payout, 500);
-  assert.equal(u.money, 500 - 100 + 500);
+  assert.equal(d.payout, 5000);
+  assert.equal(u.money, 5000 - 1000 + 5000);
 
   const slotsSvc = makeSvc(() => 0).svc; // first symbol x3 = 7️⃣ jackpot
   const u2 = defaultUser('u2', 'U');
-  const s = slotsSvc.games.slots(u2, 10);
+  const s = slotsSvc.games.slots(u2, 1000);
   assert.equal(s.kind, 'jackpot');
-  assert.equal(s.payout, 250);
+  assert.equal(s.payout, 25000);
 
   const coinSvc = makeSvc(() => 0.1).svc; // heads
   const u3 = defaultUser('u3', 'U');
-  assert.equal(coinSvc.games.coinflip(u3, 50, 'heads').win, true);
-  assert.equal(u3.money, 550);
+  assert.equal(coinSvc.games.coinflip(u3, 500, 'heads').win, true);
+  assert.equal(u3.money, 5500);
 
   const rpsSvc = makeSvc(() => 0).svc; // computer: rock
   const u4 = defaultUser('u4', 'U');
-  const r = rpsSvc.games.rps(u4, 40, 'paper');
+  const r = rpsSvc.games.rps(u4, 400, 'paper');
   assert.equal(r.result, 'win');
-  assert.equal(u4.money, 540);
+  assert.equal(u4.money, 5400);
 });
 
 test('rpg: battle resolves and persists hp; daily boss gate works', () => {
@@ -195,8 +195,8 @@ test('social: marry, gift and divorce move state through the shared wallet', () 
   svc.social.marry(a, { id: 'b', name: 'Bob' });
   assert.equal(a.partner.name, 'Bob');
   assert.throws(() => svc.social.marry(a, { id: 'c', name: 'C' }), /already married/);
-  svc.social.gift(a, b, 100);
-  assert.equal(b.money, 600);
+  svc.social.gift(a, b, 1000);
+  assert.equal(b.money, 6000);
   svc.social.divorce(a);
   assert.equal(a.partner, null);
 });

@@ -3,7 +3,7 @@ const { formatMoney, parseAmount, bar } = require('../src/core/helpers');
 const economy = require('../src/services/economy');
 const cards = require('../src/cards');
 
-const SHOP = { pet_food: 50, herb: 25, honey: 80, potion: 100, water: 10, medicine: 120, ball: 150, bone: 200 };
+const SHOP = { pet_food: 500, herb: 250, honey: 800, potion: 1000, water: 100, medicine: 1200, ball: 1500, bone: 2000 };
 
 function amountFrom(ctx, usage) {
   const found = ctx.args.map(parseAmount).find((v) => v != null);
@@ -250,9 +250,9 @@ module.exports = [
       for (const [itemKey, qty] of Object.entries(u.inventory || {})) {
         if (PRICES[itemKey]) inventoryValue += PRICES[itemKey] * qty;
       }
-      const petValue = (u.pets || []).reduce((sum, p) => sum + 50 * (p.level || 1), 0);
-      const carValue = u.car ? 5000 : 0;
-      const weaponValue = u.weapon ? 2000 : 0;
+      const petValue = (u.pets || []).reduce((sum, p) => sum + 500 * (p.level || 1), 0);
+      const carValue = u.car ? 50000 : 0;
+      const weaponValue = u.weapon ? 20000 : 0;
       const total = money + bank + inventoryValue + petValue + carValue + weaponValue;
       const img = cards.renderNetworth(u);
       if (img) {
@@ -289,7 +289,7 @@ module.exports = [
   },
   {
     name: 'jackpot', aliases: ['jack'], category: 'Economy', cooldown: 5,
-    description: 'Buy a $100 jackpot ticket — 2% chance to win $2,500', usage: 'jackpot',
+    description: 'Buy a $1,000 jackpot ticket — 2% chance to win $25,000', usage: 'jackpot',
     async execute(ctx) {
       const r = ctx.svc.economy.jackpot(ctx.user);
       const img = await cards.renderJackpot(ctx.user, r);
@@ -316,19 +316,17 @@ module.exports = [
       let amount = 0;
       let message;
       if (roll < 0.10) {
-        amount = 500;
+        amount = 5000;
         ctx.svc.economy.addMoney(ctx.user, amount);
         message = `💎 You found a treasure chest! +$${formatMoney(amount)}`;
         found = true;
       } else if (roll < 0.30) {
-        amount = 100;
+        amount = 1000;
         ctx.svc.economy.addMoney(ctx.user, amount);
         message = `🪙 You found some coins: +$${formatMoney(amount)}`;
         found = true;
       } else if (roll < 0.60) {
         message = `🪨 Just a rock. Nothing valuable.`;
-      } else {
-        message = `🕳️ The hole was empty.`;
       }
       ctx.svc.economy.addXP(ctx.user, 5);
       const img = await cards.renderTreasure(ctx.user, { found, amount, money: ctx.user.money, message });
@@ -341,10 +339,10 @@ module.exports = [
   },
   {
     name: 'lottery', aliases: ['lotto'], category: 'Economy', cooldown: 5,
-    description: 'Buy a $50 lottery ticket — random multiplier payout', usage: 'lottery',
+    description: 'Buy a $500 lottery ticket — random multiplier payout', usage: 'lottery',
     async execute(ctx) {
       const rng = Math.random;
-      const cost = 50;
+      const cost = 500;
       ctx.svc.economy.spendMoney(ctx.user, cost, 'lottery ticket');
       const roll = rng();
       let payout = 0;
@@ -365,10 +363,10 @@ module.exports = [
   },
   {
     name: 'scratch', aliases: ['scratchcard'], category: 'Economy', cooldown: 3,
-    description: 'Scratch card — $20, instant win or lose', usage: 'scratch',
+    description: 'Scratch card — $200, instant win or lose', usage: 'scratch',
     async execute(ctx) {
       const rng = Math.random;
-      const cost = 20;
+      const cost = 200;
       ctx.svc.economy.spendMoney(ctx.user, cost, 'scratch card');
       const roll = rng();
       let payout = 0;
@@ -389,9 +387,9 @@ module.exports = [
   },
   {
     name: 'loan', aliases: ['borrow'], category: 'Economy', cooldown: 3,
-    description: 'Take out a loan (max $10,000, 7 days to repay)', usage: 'loan <amount>',
+    description: 'Take out a loan (max $100,000, 7 days to repay)', usage: 'loan <amount>',
     async execute(ctx) {
-      if (!ctx.args[0]) throw new Error(`Usage: ${ctx.prefix}loan <amount> — max $10,000`);
+      if (!ctx.args[0]) throw new Error(`Usage: ${ctx.prefix}loan <amount> — max $100,000`);
       const amt = ctx.svc.economy.assertPositiveInt(ctx.args[0], 'Loan amount');
       const r = ctx.svc.economy.loan(ctx.user, amt);
       const due = new Date(ctx.user.debtUntil).toLocaleString('en-US');
@@ -433,7 +431,7 @@ module.exports = [
   },
   {
     name: 'sellgems', aliases: ['sellgem'], category: 'Economy', cooldown: 3,
-    description: 'Sell gems for cash ($1,000 each)', usage: 'sellgems <amount>',
+    description: 'Sell gems for cash ($20,000 each)', usage: 'sellgems <amount>',
     async execute(ctx) {
       if (!ctx.args[0]) throw new Error(`Usage: ${ctx.prefix}sellgems <amount>`);
       const amt = ctx.svc.economy.assertPositiveInt(ctx.args[0], 'Gem amount');
@@ -443,7 +441,7 @@ module.exports = [
   },
   {
     name: 'buygems', aliases: ['buygem'], category: 'Economy', cooldown: 3,
-    description: 'Buy gems with cash ($1,200 each)', usage: 'buygems <amount>',
+    description: 'Buy gems with cash ($25,000 each)', usage: 'buygems <amount>',
     async execute(ctx) {
       if (!ctx.args[0]) throw new Error(`Usage: ${ctx.prefix}buygems <amount>`);
       const amt = ctx.svc.economy.assertPositiveInt(ctx.args[0], 'Gem amount');

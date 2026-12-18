@@ -11,10 +11,10 @@ const economy = require('./economy');
  *   user.stocks = { KLRK: 12 }, user.stockBasis = { KLRK: 1200 }
  */
 const COMPANIES = {
-  KLRK: { name: 'Klerk Industries', emoji: '🏢', base: 100, volatility: 0.30 },
-  PZZA: { name: 'Pizza Co.', emoji: '🍕', base: 40, volatility: 0.20 },
-  GLD: { name: 'Golden Mines', emoji: '⛏️', base: 250, volatility: 0.40 },
-  MOON: { name: 'Lunar Rockets', emoji: '🚀', base: 600, volatility: 0.55 },
+  KLRK: { name: 'Klerk Industries', emoji: '🏢', base: 1000, volatility: 0.30 },
+  PZZA: { name: 'Pizza Co.', emoji: '🍕', base: 400, volatility: 0.20 },
+  GLD: { name: 'Golden Mines', emoji: '⛏️', base: 2500, volatility: 0.40 },
+  MOON: { name: 'Lunar Rockets', emoji: '🚀', base: 6000, volatility: 0.55 },
 };
 const COMMISSION_PCT = 0.02; // 2% fee each way — the market maker's cut (sink)
 

@@ -6,7 +6,7 @@ const economy = require('./economy');
  * never exceed the wallet) and pays through addMoney. Pure functions of
  * (user, bet, choice, rng) — the command layer only formats the result.
  */
-const MAX_BET = 1000000;
+const MAX_BET = 10000000;
 
 function stake(user, bet) {
   const n = economy.assertPositiveInt(bet, 'Bet');

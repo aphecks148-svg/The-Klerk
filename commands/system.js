@@ -42,7 +42,7 @@ function checkBadges(u) {
   if ((s.crimes || 0) >= 50) badges.push({ id: 'crime_lord', emoji: '🕵️', name: 'Crime Lord', desc: 'Committed 50 crimes' });
   if ((s.petsCaught || 0) >= 10) badges.push({ id: 'pet_master', emoji: '🐾', name: 'Pet Master', desc: 'Caught 10 pets' });
   if ((s.duelsWon || 0) >= 10) badges.push({ id: 'duelist', emoji: '⚔️', name: 'Duelist', desc: 'Won 10 duels' });
-  if (money >= 100000) badges.push({ id: 'tycoon', emoji: '💰', name: 'Tycoon', desc: 'Net worth $100,000+' });
+  if (money >= 1000000) badges.push({ id: 'tycoon', emoji: '💰', name: 'Tycoon', desc: 'Net worth $1,000,000+' });
   if (u.partner || u.bestie) badges.push({ id: 'socialite', emoji: '💞', name: 'Socialite', desc: 'Has a partner or bestie' });
   return badges;
 }

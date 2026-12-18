@@ -16,9 +16,9 @@ const TOOLS = {
     effect: (bonus) => `+${bonus}% chance of bonus catch when fishing`,
     tiers: [
       { key: 'basic', label: 'Basic Rod', price: 0, bonus: 0 },
-      { key: 'reinforced', label: 'Reinforced Rod', price: 800, bonus: 5 },
-      { key: 'carbon', label: 'Carbon Rod', price: 3000, bonus: 12 },
-      { key: 'golden', label: 'Golden Rod', price: 12000, bonus: 25 },
+      { key: 'reinforced', label: 'Reinforced Rod', price: 8000, bonus: 5 },
+      { key: 'carbon', label: 'Carbon Rod', price: 30000, bonus: 12 },
+      { key: 'golden', label: 'Golden Rod', price: 120000, bonus: 25 },
     ],
   },
   bow: {
@@ -26,9 +26,9 @@ const TOOLS = {
     effect: (bonus) => `+${bonus}% chance of bonus loot when hunting`,
     tiers: [
       { key: 'basic', label: 'Wooden Bow', price: 0, bonus: 0 },
-      { key: 'reinforced', label: 'Reinforced Bow', price: 800, bonus: 5 },
-      { key: 'carbon', label: 'Carbon Bow', price: 3000, bonus: 12 },
-      { key: 'golden', label: 'Golden Bow', price: 12000, bonus: 25 },
+      { key: 'reinforced', label: 'Reinforced Bow', price: 8000, bonus: 5 },
+      { key: 'carbon', label: 'Carbon Bow', price: 30000, bonus: 12 },
+      { key: 'golden', label: 'Golden Bow', price: 120000, bonus: 25 },
     ],
   },
   pickaxe: {
@@ -36,9 +36,9 @@ const TOOLS = {
     effect: (bonus) => `+${bonus}% chance of bonus ore when mining`,
     tiers: [
       { key: 'basic', label: 'Stone Pickaxe', price: 0, bonus: 0 },
-      { key: 'reinforced', label: 'Iron Pickaxe', price: 1000, bonus: 5 },
-      { key: 'carbon', label: 'Steel Pickaxe', price: 3500, bonus: 12 },
-      { key: 'golden', label: 'Golden Pickaxe', price: 15000, bonus: 25 },
+      { key: 'reinforced', label: 'Iron Pickaxe', price: 10000, bonus: 5 },
+      { key: 'carbon', label: 'Steel Pickaxe', price: 35000, bonus: 12 },
+      { key: 'golden', label: 'Golden Pickaxe', price: 150000, bonus: 25 },
     ],
   },
   hoe: {
@@ -46,9 +46,9 @@ const TOOLS = {
     effect: (bonus) => `+${bonus}% chance of +1 bonus crop per plot harvested`,
     tiers: [
       { key: 'basic', label: 'Wooden Hoe', price: 0, bonus: 0 },
-      { key: 'reinforced', label: 'Iron Hoe', price: 600, bonus: 10 },
-      { key: 'carbon', label: 'Steel Hoe', price: 2500, bonus: 20 },
-      { key: 'golden', label: 'Golden Hoe', price: 10000, bonus: 35 },
+      { key: 'reinforced', label: 'Iron Hoe', price: 6000, bonus: 10 },
+      { key: 'carbon', label: 'Steel Hoe', price: 25000, bonus: 20 },
+      { key: 'golden', label: 'Golden Hoe', price: 100000, bonus: 35 },
     ],
   },
 };

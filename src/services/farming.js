@@ -9,20 +9,20 @@ const { duration } = require('../core/helpers');
  * shared inventory, sell with !sell. Plots unlock as the player levels.
  */
 const CROPS = {
-  carrot: { label: 'Carrot', emoji: '🥕', seed: 10, growMin: 1, yieldQty: 2 },
-  potato: { label: 'Potato', emoji: '🥔', seed: 18, growMin: 3, yieldQty: 3 },
-  wheat: { label: 'Wheat', emoji: '🌾', seed: 25, growMin: 5, yieldQty: 4 },
-  pumpkin: { label: 'Pumpkin', emoji: '🎃', seed: 90, growMin: 15, yieldQty: 2 },
-  melon: { label: 'Melon', emoji: '🍈', seed: 300, growMin: 30, yieldQty: 2 },
-  golden_melon: { label: 'Golden Melon', emoji: '✨', seed: 2500, growMin: 60, yieldQty: 1 },
+  carrot: { label: 'Carrot', emoji: '🥕', seed: 100, growMin: 1, yieldQty: 2 },
+  potato: { label: 'Potato', emoji: '🥔', seed: 180, growMin: 3, yieldQty: 3 },
+  wheat: { label: 'Wheat', emoji: '🌾', seed: 250, growMin: 5, yieldQty: 4 },
+  pumpkin: { label: 'Pumpkin', emoji: '🎃', seed: 900, growMin: 15, yieldQty: 2 },
+  melon: { label: 'Melon', emoji: '🍈', seed: 3000, growMin: 30, yieldQty: 2 },
+  golden_melon: { label: 'Golden Melon', emoji: '✨', seed: 25000, growMin: 60, yieldQty: 1 },
 };
 
 const ANIMALS = {
-  cow: { label: 'Cow', emoji: '🐄', price: 500, product: 'milk', productLabel: 'Milk', productPrice: 40, feedCost: 25, produceMin: 60 },
-  chicken: { label: 'Chicken', emoji: '🐔', price: 150, product: 'eggs', productLabel: 'Eggs', productPrice: 15, feedCost: 10, produceMin: 30 },
-  sheep: { label: 'Sheep', emoji: '🐑', price: 300, product: 'wool', productLabel: 'Wool', productPrice: 60, feedCost: 15, produceMin: 90 },
-  pig: { label: 'Pig', emoji: '🐖', price: 400, product: 'truffle', productLabel: 'Truffle', productPrice: 200, feedCost: 30, produceMin: 120 },
-  bee: { label: 'Bee Hive', emoji: '🐝', price: 200, product: 'honey', productLabel: 'Honey', productPrice: 30, feedCost: 5, produceMin: 45 },
+  cow: { label: 'Cow', emoji: '🐄', price: 5000, product: 'milk', productLabel: 'Milk', productPrice: 400, feedCost: 250, produceMin: 60 },
+  chicken: { label: 'Chicken', emoji: '🐔', price: 1500, product: 'eggs', productLabel: 'Eggs', productPrice: 150, feedCost: 100, produceMin: 30 },
+  sheep: { label: 'Sheep', emoji: '🐑', price: 3000, product: 'wool', productLabel: 'Wool', productPrice: 600, feedCost: 150, produceMin: 90 },
+  pig: { label: 'Pig', emoji: '🐖', price: 4000, product: 'truffle', productLabel: 'Truffle', productPrice: 2000, feedCost: 300, produceMin: 120 },
+  bee: { label: 'Bee Hive', emoji: '🐝', price: 2000, product: 'honey', productLabel: 'Honey', productPrice: 300, feedCost: 50, produceMin: 45 },
 };
 
 const WEATHER = {
@@ -97,7 +97,7 @@ function status(user, opts = {}) {
 
 function buyLand(user, opts = {}) {
   const now = opts.now != null ? opts.now : Date.now();
-  const cost = 1000 + ((user.farm && user.farm.extraPlots) || 0) * 500;
+  const cost = 10000 + ((user.farm && user.farm.extraPlots) || 0) * 5000;
   if (!user.farm) user.farm = { plots: [], extraPlots: 0 };
   economy.spendMoney(user, cost, 'farm land expansion');
   user.farm.extraPlots = (user.farm.extraPlots || 0) + 1;
@@ -201,7 +201,7 @@ function fertilize(user, cropKey, opts = {}) {
   const plot = user.farm.plots.find((p) => p.crop === key);
   if (!plot) throw new Error(`You have no ${key} planted.`);
   if (plot.readyAt <= now) throw new Error(`That ${key} is already ready to harvest.`);
-  const cost = 50;
+  const cost = 500;
   economy.spendMoney(user, cost, 'fertilizer');
   const bonus = 0.5;
   plot.readyAt = Math.max(now, plot.readyAt - Math.floor((plot.readyAt - now) * bonus));

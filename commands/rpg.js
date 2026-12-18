@@ -111,7 +111,7 @@ module.exports = [
       const targetID = ctx.targetID();
       if (!targetID) throw new Error(`Tag who you want to duel: ${ctx.prefix}duelchallenge @tag <amount>`);
       const amt = ctx.svc.economy.assertPositiveInt(ctx.args[ctx.args.length - 1] || ctx.args[1], 'Stake');
-      if (amt < 50) throw new Error('Minimum stake is $50.');
+      if (amt < 500) throw new Error('Minimum stake is $500.');
       if ((ctx.user.money || 0) < amt) throw new Error(`You don't have $${formatMoney(amt)} to stake.`);
       const target = ctx.store.getUser(targetID, ctx.targetName('them'));
       if ((target.money || 0) < amt) throw new Error(`${target.name} doesn't have $${formatMoney(amt)} to stake.`);

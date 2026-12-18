@@ -9,34 +9,34 @@ const { duration } = require('../core/helpers');
  * your odds everywhere (crime, heists, even RPG battles).
  */
 const JOBS = {
-  taxi: { label: 'Taxi driver', emoji: '🚕', min: 80, max: 190, energy: 12 },
-  courier: { label: 'Courier', emoji: '📦', min: 130, max: 280, energy: 15 },
-  delivery: { label: 'Delivery runner', emoji: '🛵', min: 110, max: 240, energy: 14 },
-  racer: { label: 'Street racer', emoji: '🏎️', min: 200, max: 520, energy: 18, wantedChance: 0.25 },
+  taxi: { label: 'Taxi driver', emoji: '🚕', min: 800, max: 1900, energy: 12 },
+  courier: { label: 'Courier', emoji: '📦', min: 1300, max: 2800, energy: 15 },
+  delivery: { label: 'Delivery runner', emoji: '🛵', min: 1100, max: 2400, energy: 14 },
+  racer: { label: 'Street racer', emoji: '🏎️', min: 2000, max: 5200, energy: 18, wantedChance: 0.25 },
 };
 
 const CARS = {
-  hustler: { label: 'Street Hustler', emoji: '🚗', price: 400 },
-  muscle: { label: 'Muscle Car', emoji: '🚙', price: 2500 },
-  sport: { label: 'Sport Coupe', emoji: '🏎️', price: 9000 },
-  hyper: { label: 'Hyper GT', emoji: '🏁', price: 25000 },
+  hustler: { label: 'Street Hustler', emoji: '🚗', price: 4000 },
+  muscle: { label: 'Muscle Car', emoji: '🚙', price: 25000 },
+  sport: { label: 'Sport Coupe', emoji: '🏎️', price: 90000 },
+  hyper: { label: 'Hyper GT', emoji: '🏁', price: 250000 },
 };
 
 const WEAPONS = {
-  bat: { label: 'Baseball Bat', emoji: '🏏', price: 150, bonus: 0.02, atk: 2 },
-  pistol: { label: 'Pistol', emoji: '🔫', price: 800, bonus: 0.05, atk: 5 },
-  smg: { label: 'SMG', emoji: '💥', price: 3000, bonus: 0.09, atk: 9 },
-  rifle: { label: 'Rifle', emoji: '🎯', price: 10000, bonus: 0.14, atk: 14 },
+  bat: { label: 'Baseball Bat', emoji: '🏏', price: 1500, bonus: 0.02, atk: 2 },
+  pistol: { label: 'Pistol', emoji: '🔫', price: 8000, bonus: 0.05, atk: 5 },
+  smg: { label: 'SMG', emoji: '💥', price: 30000, bonus: 0.09, atk: 9 },
+  rifle: { label: 'Rifle', emoji: '🎯', price: 100000, bonus: 0.14, atk: 14 },
 };
 
 const ARMOR = {
-  light: { label: 'Light Armor', emoji: '🛡️', price: 500, wantedReduction: 0.10, battleDef: 2 },
-  medium: { label: 'Medium Armor', emoji: '🛡️🛡️', price: 1500, wantedReduction: 0.20, battleDef: 5 },
-  heavy: { label: 'Heavy Armor', emoji: '🛡️🛡️🛡️', price: 5000, wantedReduction: 0.35, battleDef: 10 },
+  light: { label: 'Light Armor', emoji: '🛡️', price: 5000, wantedReduction: 0.10, battleDef: 2 },
+  medium: { label: 'Medium Armor', emoji: '🛡️🛡️', price: 15000, wantedReduction: 0.20, battleDef: 5 },
+  heavy: { label: 'Heavy Armor', emoji: '🛡️🛡️🛡️', price: 50000, wantedReduction: 0.35, battleDef: 10 },
 };
 
-const DRAG_RACE = { entry: 200, payout: 700, carBonus: { hustler: 0.55, muscle: 0.65, sport: 0.72, hyper: 0.85 } };
-const DRIFT_RACE = { entry: 150, payout: 500, carBonus: { hustler: 0.50, muscle: 0.60, sport: 0.68, hyper: 0.80 } };
+const DRAG_RACE = { entry: 2000, payout: 7000, carBonus: { hustler: 0.55, muscle: 0.65, sport: 0.72, hyper: 0.85 } };
+const DRIFT_RACE = { entry: 1500, payout: 5000, carBonus: { hustler: 0.50, muscle: 0.60, sport: 0.68, hyper: 0.80 } };
 
 function isJailed(user, now = Date.now()) {
   return (user.jailUntil || 0) > now;
@@ -44,7 +44,7 @@ function isJailed(user, now = Date.now()) {
 
 function assertFree(user, now = Date.now()) {
   if (isJailed(user, now)) {
-    throw new Error(`You're in jail for ${duration(user.jailUntil - now)} more. !bribe costs $500 to walk free.`);
+    throw new Error(`You're in jail for ${duration(user.jailUntil - now)} more. !bribe costs $5000 to walk free.`);
   }
 }
 
@@ -73,7 +73,7 @@ function doJob(user, jobKey, opts = {}) {
   if (!job) throw new Error(`Unknown job "${jobKey}". Jobs: ${Object.keys(JOBS).join(', ')}.`);
   assertFree(user, now);
   economy.spendEnergy(user, job.energy, opts);
-  const pay = economy.randInt(rng, job.min, job.max) + (user.level || 1) * 3;
+  const pay = economy.randInt(rng, job.min, job.max) + (user.level || 1) * 30;
   economy.addMoney(user, pay);
   economy.addSkillXp(user, 'gta', 10);
   economy.addXP(user, 8);
@@ -103,7 +103,7 @@ function crime(user, opts = {}) {
   economy.spendEnergy(user, 12, opts);
   const success = rng() < crimeChance(user);
   if (success) {
-    const pay = economy.randInt(rng, 250, 750);
+    const pay = economy.randInt(rng, 2500, 7500);
     economy.addMoney(user, pay);
     economy.addSkillXp(user, 'gta', 14);
     economy.addXP(user, 12);
@@ -124,7 +124,7 @@ function heist(user, opts = {}) {
   economy.spendEnergy(user, 20, opts);
   const chance = 0.45 + weaponBonus(user);
   if (rng() < chance) {
-    const pay = economy.randInt(rng, 1000, 3500);
+    const pay = economy.randInt(rng, 10000, 35000);
     economy.addMoney(user, pay);
     const gems = rng() < 0.2 ? economy.randInt(rng, 1, 3) : 0;
     if (gems) user.gems = (user.gems || 0) + gems;
@@ -135,7 +135,7 @@ function heist(user, opts = {}) {
     return { success: true, pay, gems, wanted: user.wanted, jailMs: 0, fine: 0 };
   }
   const jailMs = sendToJail(user, opts, 2);
-  const fine = Math.min(user.money || 0, 400);
+  const fine = Math.min(user.money || 0, 4000);
   user.money -= fine;
   user.stats.jailed = (user.stats.jailed || 0) + 1;
   // Return actual wanted level (not reset to 0)
@@ -148,10 +148,10 @@ function race(user, opts = {}) {
   assertFree(user, now);
   if (!user.car) throw new Error("You need a car to race — see !garage / !buycar.");
   economy.spendEnergy(user, 15, opts);
-  economy.spendMoney(user, 100, 'the race entry fee');
+  economy.spendMoney(user, 1000, 'the race entry fee');
   const carBonus = { hustler: 0.45, muscle: 0.55, sport: 0.65, hyper: 0.78 }[user.car] || 0.45;
   const win = rng() < carBonus;
-  const payout = win ? 350 : 0;
+  const payout = win ? 3500 : 0;
   if (win) economy.addMoney(user, payout);
   economy.addSkillXp(user, 'gta', win ? 16 : 8);
   if (win) economy.addXP(user, 12);
@@ -189,13 +189,13 @@ function doRace(user, raceType, opts = {}) {
 function bribe(user, opts = {}) {
   const now = opts.now != null ? opts.now : Date.now();
   if (isJailed(user, now)) {
-    economy.spendMoney(user, 500, 'the bribe');
+    economy.spendMoney(user, 5000, 'the bribe');
     user.jailUntil = 0;
     user.wanted = 0;
-    return { freedFromJail: true, cost: 500 };
+    return { freedFromJail: true, cost: 5000 };
   }
   if ((user.wanted || 0) > 0) {
-    const cost = user.wanted * 300;
+    const cost = user.wanted * 3000;
     economy.spendMoney(user, cost, 'the bribe');
     user.wanted = 0;
     return { freedFromJail: false, cost };

@@ -275,7 +275,7 @@ function summon(user, opts = {}) {
   let gems = 0;
   let loot = null;
   if (win) {
-    money = Math.round(mLevel * 40 + economy.randInt(rng, 50, 200));
+    money = Math.round(mLevel * 400 + economy.randInt(rng, 500, 2000));
     xp = 40 + mLevel * 10;
     gems = rng() < 0.3 ? 1 : 0;
     if (gems) user.gems = (user.gems || 0) + gems;
@@ -406,7 +406,7 @@ function raid(user, opts = {}) {
   let gems = 0;
   let loot = null;
   if (win) {
-    money = Math.round(mLevel * 60 + economy.randInt(rng, 100, 400));
+    money = Math.round(mLevel * 600 + economy.randInt(rng, 1000, 4000));
     xp = 150 + mLevel * 15;
     gems = 3;
     user.gems = (user.gems || 0) + gems;

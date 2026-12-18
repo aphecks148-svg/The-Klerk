@@ -14,7 +14,7 @@ const path = require('path');
  * The shape deliberately mirrors the Mongoose schemas in src/db/models.js,
  * so phase 2 (Mongo adapter) is a swap behind getUser/getGroup, not a rewrite.
  */
-const DEFAULTS = { starterMoney: 500, energyMax: 100 };
+const DEFAULTS = { starterMoney: 5000, energyMax: 100 };
 
 function defaultUser(id, name = 'User', defaults = DEFAULTS, now = Date.now()) {
   return {

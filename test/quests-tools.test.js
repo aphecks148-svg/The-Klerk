@@ -27,12 +27,12 @@ test('tools: lazy defaults, upgrade spends cash and unlocks the bonus', () => {
   assert.throws(() => svc.tools.upgrade(u, 'rod'), /Not enough cash/);
   assert.equal(u.tools.rod, 'basic');
 
-  u.money += 1000;
+  u.money += 10000;
   const r = svc.tools.upgrade(u, 'fish'); // skill alias resolves to rod
   assert.equal(r.key, 'rod');
   assert.equal(r.to.key, 'reinforced');
   assert.equal(r.to.bonus, 5);
-  assert.equal(u.money, 500 + 1000 - 800);
+  assert.equal(u.money, 5000 + 10000 - 8000);
   assert.equal(svc.tools.toolBonus(u, 'fish'), 5);
 
   assert.throws(() => svc.tools.upgrade(u, 'laser'), /Unknown tool/);
@@ -43,7 +43,7 @@ test('tools: lazy defaults, upgrade spends cash and unlocks the bonus', () => {
 test('gathering: upgraded rod rolls bonus loot (rng-driven)', () => {
   const { svc } = makeSvc(() => 0); // every roll is the minimum
   const u = defaultUser('u', 'U');
-  u.money += 1000;
+  u.money += 10000;
   svc.tools.upgrade(u, 'rod'); // reinforced = 5% bonus
   const r = svc.gathering.doGather(u, 'fish');
   assert.equal(r.item, 'old_boot');
@@ -109,8 +109,8 @@ test('quests: daily board is stable per day, claims pay through the wallet', () 
   const gemsBefore = u.gems || 0;
   const moneyBefore = u.money;
   const bonus = svc.quests.claimBonus(u);
-  assert.equal(bonus.rewardMoney, 750);
-  assert.equal(u.money - moneyBefore, 750);
+  assert.equal(bonus.rewardMoney, 7500);
+  assert.equal(u.money - moneyBefore, 7500);
   assert.equal((u.gems || 0) - gemsBefore, 1);
   assert.throws(() => svc.quests.claimBonus(u), /already claimed/);
 
@@ -153,10 +153,10 @@ test('dispatch: !tools, !upgrade, !quests, !claim via mock api', async () => {
 
   await engine.handleEvent(ev('!tools'), { api });
   assert.match(last(), /Basic Rod/);
-  assert.match(last(), /Reinforced Rod \$800/);
+  assert.match(last(), /Reinforced Rod \$8,000/);
 
   await engine.handleEvent(ev('!upgrade rod'), { api });
-  assert.match(last(), /Not enough cash/); // starter $500 < $800
+  assert.match(last(), /Not enough cash/); // starter $5000 < $8000
 
   await engine.handleEvent(ev('!quests'), { api });
   assert.match(last(), /Daily Quests/);
