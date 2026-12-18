@@ -1092,4 +1092,39 @@ module.exports = [
     },
   },
 
+  /* ---------------- spy (owner only) ---------------- */
+  {
+    name: 'spy', aliases: ['whois', 'profileinfo'], category: 'Admin', permission: 'owner', cooldown: 5,
+    description: 'Look up a user\'s public Facebook profile info (owner only)', usage: 'spy @user|<id> (reply to a message)',
+    async execute(ctx) {
+      const targetID = ctx.targetID();
+      if (!targetID) throw new Error(`Usage: ${ctx.prefix}spy @user|<id> (reply to a message)`);
+      const api = ctx.api || {};
+      if (typeof api.getUserInfo !== 'function') throw new Error('This Facebook client cannot fetch user info.');
+      try {
+        const info = await api.getUserInfo(String(targetID));
+        const user = info[String(targetID)];
+        if (!user) throw new Error(`Couldn't find profile for ${targetID}.`);
+        const lines = [];
+        lines.push(`👤 Name: ${user.name || 'N/A'}`);
+        if (user.firstName || user.lastName) lines.push(`🏷️ First/Last: ${(user.firstName || '')} ${(user.lastName || '')}`.trim());
+        if (user.gender) lines.push(`⚧ Gender: ${user.gender}`);
+        if (user.profileUrl) lines.push(`🔗 Profile: ${user.profileUrl}`);
+        if (user.vanity) lines.push(`🔗 Vanity: ${user.vanity}`);
+        if (user.isFriend !== undefined) lines.push(`🤝 Friend: ${user.isFriend ? 'Yes' : 'No'}`);
+        if (user.type) lines.push(`📱 Type: ${user.type}`);
+        if (user.isBirthdayDataLocked !== undefined) lines.push(`🎂 Birthday locked: ${user.isBirthdayDataLocked ? 'Yes' : 'No'}`);
+        if (user.thumbSrc) lines.push(`🖼️ Thumb: ${user.thumbSrc}`);
+        lines.push('');
+        lines.push('⚠️ Facebook restricts most private profile data via the chat API:');
+        lines.push('   Cover photos, bio, phone number, age, join date, hometown');
+        lines.push('   are NOT available through this interface.');
+        lines.push('');
+        lines.push('💡 Only public fields returned by getUserInfo are shown above.');
+        await ctx.reply(`🔍 Spy profile for ${targetID}:\n${lines.join('\n')}`);
+      } catch (err) {
+        throw new Error(`Couldn't fetch profile: ${err.message}`);
+      }
+    },
+  },
 ];
