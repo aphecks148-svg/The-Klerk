@@ -80,9 +80,14 @@ function defaultGroup(id, name = '') {
   return {
     id: String(id),
     name: name || '',
-    settings: { prefix: null, maintenance: false, pokemonAutoSpawn: true },
+    settings: {
+      prefix: null, maintenance: false, pokemonAutoSpawn: true,
+      antilink: false, antispam: false, welcome: false, lockgroup: false, slowmode: 0,
+    },
     disabled: [], // command names turned off in this chat
-    banned: {},   // uid -> true
+    banned: {},   // uid -> {since, name}
+    muted: {},    // uid -> {until, reason, by}
+    warnings: {}, // uid -> [{reason, at, by}]
     pokemonSpawn: null, // {active, name, emoji, type, rarity, catchRate, cp, spawnAt, expiresAt}
     pokemonLastSpawnAt: 0,
   };
@@ -92,7 +97,7 @@ class Store {
   constructor(filePath = null, defaults = DEFAULTS) {
     this.path = filePath && filePath !== ':memory:' ? filePath : null;
     this.defaults = { ...DEFAULTS, ...defaults };
-    this.data = { users: {}, groups: {}, meta: { createdAt: Date.now() } };
+    this.data = { users: {}, groups: {}, meta: { createdAt: Date.now(), blocked: {}, botAdmins: [], botName: null, botBio: null } };
     this._timer = null;
   }
 
@@ -142,6 +147,26 @@ class Store {
   }
 
   allUsers() { return Object.values(this.data.users); }
+
+  /** Global block list — blocked users cannot run any command anywhere. */
+  isBlocked(uid) { return !!this.data.meta.blocked[String(uid)]; }
+  blockUser(uid, name) { this.data.meta.blocked[String(uid)] = { name, at: Date.now() }; }
+  unblockUser(uid) { delete this.data.meta.blocked[String(uid)]; }
+
+  /** Bot admins beyond config.ownerIds. */
+  isBotAdmin(uid) {
+    const meta = this.data.meta;
+    return (meta.botAdmins || []).includes(String(uid));
+  }
+  addBotAdmin(uid) {
+    const meta = this.data.meta;
+    meta.botAdmins = meta.botAdmins || [];
+    if (!meta.botAdmins.includes(String(uid))) meta.botAdmins.push(String(uid));
+  }
+  removeBotAdmin(uid) {
+    const meta = this.data.meta;
+    meta.botAdmins = (meta.botAdmins || []).filter((u) => String(u) !== String(uid));
+  }
 }
 
 module.exports = { Store, DEFAULTS, defaultUser, defaultGroup };

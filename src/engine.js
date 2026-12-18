@@ -55,6 +55,12 @@ function createEngine({ config = {}, registry, store, services, cooldowns } = {}
       const senderID = event.senderID != null ? String(event.senderID) : null;
       if (!senderID || (engine.botID && senderID === String(engine.botID))) return false;
 
+      // Globally blocked users cannot run any command.
+      if (store.isBlocked && store.isBlocked(senderID)) {
+        await reply('⛔ You are blocked from using this bot.');
+        return true;
+      }
+
       const threadID = event.threadID != null ? String(event.threadID) : senderID;
       const group = store.getGroup(threadID);
       const user = store.getUser(senderID, event.senderName || 'User');

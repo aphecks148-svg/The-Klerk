@@ -1,6 +1,16 @@
 'use strict';
-const { formatMoney, moneyOf } = require('../src/core/helpers');
+const { formatMoney, moneyOf, duration } = require('../src/core/helpers');
 const cards = require('../src/cards');
+
+/** "10m" -> 600000 ms, "5s" -> 5000, "1h" -> 3600000, null if invalid. */
+function parseDuration(str) {
+  const m = String(str || '').trim().match(/^(\d+)\s*([smhd])$/);
+  if (!m) return null;
+  const v = Number(m[1]);
+  const mult = { s: 1000, m: 60000, h: 3600000, d: 86400000 }[m[2]];
+  return v * mult;
+}
+
 function formatBanDate(ts, user) {
   const s = (user && user.settings) || {};
   const d = new Date(Number(ts) || Date.now());
@@ -417,6 +427,533 @@ module.exports = [
         return `• ${when} — ${e.actorName} \`${e.action}\` on ${who}`;
       });
       await ctx.reply(`📋 Mod log — page ${page}/${totalPages}:\n${lines.join('\n')}`);
+    },
+  },
+
+  /* ---------------- mute / unmute ---------------- */
+  {
+    name: 'mute', aliases: ['silence'], category: 'Admin', permission: 'groupAdmin', cooldown: 3,
+    description: 'Mute a user from commands for a duration', usage: 'mute @tag 10m',
+    async execute(ctx) {
+      const targetID = ctx.targetID();
+      if (!targetID) throw new Error(`Usage: ${ctx.prefix}mute @tag <duration> e.g. ${ctx.prefix}mute @user 10m`);
+      const ms = parseDuration(ctx.args[ctx.args.length - 1] || ctx.args[1]);
+      if (!ms) throw new Error('Invalid duration — use e.g. 10m, 1h, 30s, 1d.');
+      if (String(targetID) === ctx.senderID) throw new Error("You can't mute yourself.");
+      if (isOwner(ctx, targetID)) throw new Error('The bot owner cannot be muted.');
+      if (!ctx.group.muted) ctx.group.muted = {};
+      ctx.group.muted[targetID] = { until: Date.now() + ms, reason: ctx.rawArgs, by: ctx.senderID };
+      const target = { id: targetID, name: ctx.targetName('them') };
+      logModAction(ctx.group, ctx.senderID, ctx.user.name, targetID, ctx.targetName('them'), 'mute');
+      await ctx.reply(`🔇 ${target.name} is muted for ${duration(ms)}.`);
+    },
+  },
+  {
+    name: 'unmute', aliases: ['unmuteuser'], category: 'Admin', permission: 'groupAdmin', cooldown: 3,
+    description: 'Unmute a user', usage: 'unmute @tag',
+    async execute(ctx) {
+      const targetID = ctx.targetID();
+      if (!targetID) throw new Error(`Usage: ${ctx.prefix}unmute @tag`);
+      if (!ctx.group.muted || !ctx.group.muted[targetID]) {
+        throw new Error(`${ctx.targetName('them')} is not muted.`);
+      }
+      delete ctx.group.muted[targetID];
+      logModAction(ctx.group, ctx.senderID, ctx.user.name, targetID, ctx.targetName('them'), 'unmute');
+      await ctx.reply(`🔊 ${ctx.targetName('them')} is unmuted.`);
+    },
+  },
+
+  /* ---------------- warn / warnings / clearwarn ---------------- */
+  {
+    name: 'warn', category: 'Admin', permission: 'groupAdmin', cooldown: 3,
+    description: 'Warn a user with a reason', usage: 'warn @user reason',
+    async execute(ctx) {
+      const targetID = ctx.targetID();
+      if (!targetID) throw new Error(`Usage: ${ctx.prefix}warn @user <reason>`);
+      const reason = ctx.rawArgs.slice(ctx.rawArgs.indexOf(' ') + 1).trim() || 'No reason given.';
+      if (!ctx.group.warnings) ctx.group.warnings = {};
+      if (!ctx.group.warnings[targetID]) ctx.group.warnings[targetID] = [];
+      ctx.group.warnings[targetID].push({ reason, at: Date.now(), by: ctx.senderID });
+      logModAction(ctx.group, ctx.senderID, ctx.user.name, targetID, ctx.targetName('them'), 'warn');
+      await ctx.reply(`⚠️ Warned ${ctx.targetName('them')}: ${reason}`);
+    },
+  },
+  {
+    name: 'warnings', aliases: ['warns'], category: 'Admin', permission: 'groupAdmin', cooldown: 3,
+    description: 'Check a user\'s warnings', usage: 'warnings @user',
+    async execute(ctx) {
+      const targetID = ctx.targetID();
+      if (!targetID) throw new Error(`Usage: ${ctx.prefix}warnings @user`);
+      const warns = (ctx.group.warnings && ctx.group.warnings[targetID]) || [];
+      if (!warns.length) { await ctx.reply(`✅ ${ctx.targetName('them')} has no warnings.`); return; }
+      const list = warns.map((w, i) => `${i + 1}. ${w.reason} — by ${w.by} on ${new Date(w.at).toLocaleString()}`).join('\n');
+      await ctx.reply(`⚠️ Warnings for ${ctx.targetName('them')} (${warns.length}):\n${list}`);
+    },
+  },
+  {
+    name: 'clearwarn', aliases: ['clearwarns'], category: 'Admin', permission: 'groupAdmin', cooldown: 3,
+    description: 'Clear a user\'s warnings', usage: 'clearwarn @user',
+    async execute(ctx) {
+      const targetID = ctx.targetID();
+      if (!targetID) throw new Error(`Usage: ${ctx.prefix}clearwarn @user`);
+      if (!ctx.group.warnings || !ctx.group.warnings[targetID]) {
+        throw new Error(`${ctx.targetName('them')} has no warnings to clear.`);
+      }
+      const count = ctx.group.warnings[targetID].length;
+      delete ctx.group.warnings[targetID];
+      logModAction(ctx.group, ctx.senderID, ctx.user.name, targetID, ctx.targetName('them'), 'clearwarn');
+      await ctx.reply(`✅ Cleared ${count} warning(s) for ${ctx.targetName('them')}.`);
+    },
+  },
+
+  /* ---------------- promote / demote (group admin rights) ---------------- */
+  {
+    name: 'promote', aliases: ['makeadmin'], category: 'Admin', permission: 'groupAdmin', cooldown: 3,
+    description: 'Promote a member to group admin (FB)', usage: 'promote @tag',
+    async execute(ctx) {
+      const targetID = ctx.targetID();
+      if (!targetID) throw new Error(`Usage: ${ctx.prefix}promote @tag`);
+      const api = ctx.api || {};
+      const fn = api.addAdmin || api.promoteUser || api.setGroupAdmin;
+      if (typeof fn !== 'function') throw new Error('This Facebook client cannot promote members.');
+      try { await fn(String(targetID), ctx.threadID); } catch (err) {
+        throw new Error(`Couldn't promote ${ctx.targetName('them')}: ${err.message}`);
+      }
+      logModAction(ctx.group, ctx.senderID, ctx.user.name, targetID, ctx.targetName('them'), 'promote');
+      await ctx.reply(`👑 ${ctx.targetName('them')} is now a group admin.`);
+    },
+  },
+  {
+    name: 'demote', aliases: ['downgrade'], category: 'Admin', permission: 'groupAdmin', cooldown: 3,
+    description: 'Remove group admin rights (FB)', usage: 'demote @tag',
+    async execute(ctx) {
+      const targetID = ctx.targetID();
+      if (!targetID) throw new Error(`Usage: ${ctx.prefix}demote @tag`);
+      const api = ctx.api || {};
+      const fn = api.removeAdmin || api.demoteUser || api.unsetGroupAdmin;
+      if (typeof fn !== 'function') throw new Error('This Facebook client cannot demote members.');
+      try { await fn(String(targetID), ctx.threadID); } catch (err) {
+        throw new Error(`Couldn't demote ${ctx.targetName('them')}: ${err.message}`);
+      }
+      logModAction(ctx.group, ctx.senderID, ctx.user.name, targetID, ctx.targetName('them'), 'demote');
+      await ctx.reply(`📉 ${ctx.targetName('them')} is no longer a group admin.`);
+    },
+  },
+
+  /* ---------------- restart / shutdown ---------------- */
+  {
+    name: 'restart', aliases: ['reboot'], category: 'Admin', permission: 'owner', cooldown: 5,
+    description: 'Restart the bot process (owner only)', usage: 'restart',
+    async execute(ctx) {
+      logModAction(ctx.group, ctx.senderID, ctx.user.name, null, 'restart', 'restart');
+      await ctx.reply('🔄 Restarting bot process...');
+      setTimeout(() => process.exit(0), 1000);
+    },
+  },
+  {
+    name: 'shutdown', aliases: ['stop', 'off'], category: 'Admin', permission: 'owner', cooldown: 5,
+    description: 'Turn off the bot (owner only)', usage: 'shutdown',
+    async execute(ctx) {
+      logModAction(ctx.group, ctx.senderID, ctx.user.name, null, 'shutdown', 'shutdown');
+      await ctx.reply('🛑 Shutting down...');
+      setTimeout(() => process.exit(0), 1000);
+    },
+  },
+
+  /* ---------------- eval / exec ---------------- */
+  {
+    name: 'eval', category: 'Admin', permission: 'owner', cooldown: 3,
+    description: 'Evaluate JavaScript code live (owner only — dangerous)', usage: 'eval <code>',
+    async execute(ctx) {
+      if (!ctx.rawArgs) throw new Error(`Usage: ${ctx.prefix}eval <code>`);
+      try {
+        let result = eval(ctx.rawArgs);
+        if (result != null && typeof result.then === 'function') result = await result;
+        const out = typeof result === 'object' ? JSON.stringify(result, null, 2) : String(result);
+        await ctx.reply(`📥 Result:\n${out.slice(0, 1500)}${out.length > 1500 ? '…' : ''}`);
+      } catch (err) {
+        await ctx.reply(`❌ Eval error: ${err.message}`);
+      }
+    },
+  },
+  {
+    name: 'exec', category: 'Admin', permission: 'owner', cooldown: 5,
+    description: 'Run a shell command (owner only — dangerous)', usage: 'exec <command>',
+    async execute(ctx) {
+      if (!ctx.rawArgs) throw new Error(`Usage: ${ctx.prefix}exec <command>`);
+      const { exec } = require('child_process');
+      exec(ctx.rawArgs, { timeout: 15000, maxBuffer: 1024 * 1024 }, (err, stdout, stderr) => {
+        const out = (stdout || '').trim() + (stderr ? `\n${stderr.trim()}` : '');
+        if (err) void ctx.reply(`❌ Exit ${err.code}: ${err.message}\n${out.slice(0, 1500)}`);
+        else void ctx.reply(`📤 Output:\n${out.slice(0, 1500)}${out.length > 1500 ? '…' : ''}`);
+      });
+      await ctx.reply('⏳ Command started — output will appear when it finishes.');
+    },
+  },
+
+  /* ---------------- setname / setbio ---------------- */
+  {
+    name: 'setname', aliases: ['botname'], category: 'Admin', permission: 'owner', cooldown: 3,
+    description: 'Change the bot\'s display name (owner only)', usage: 'setname <name>',
+    async execute(ctx) {
+      if (!ctx.rawArgs) throw new Error(`Usage: ${ctx.prefix}setname <name>`);
+      ctx.config.botName = ctx.rawArgs.trim();
+      ctx.store.data.meta.botName = ctx.config.botName;
+      await ctx.reply(`🏷️ Bot name changed to "${ctx.config.botName}".`);
+    },
+  },
+  {
+    name: 'setbio', aliases: ['setbotbio'], category: 'Admin', permission: 'owner', cooldown: 3,
+    description: 'Change the bot\'s bio (owner only)', usage: 'setbio <text>',
+    async execute(ctx) {
+      if (!ctx.rawArgs) throw new Error(`Usage: ${ctx.prefix}setbio <text>`);
+      ctx.store.data.meta.botBio = ctx.rawArgs.trim();
+      await ctx.reply(`📝 Bot bio updated.`);
+    },
+  },
+
+  /* ---------------- join / leave group ---------------- */
+  {
+    name: 'join', aliases: ['joingroup'], category: 'Admin', permission: 'owner', cooldown: 5,
+    description: 'Make the bot join a group by ID or invite link (owner only)', usage: 'join <groupID>',
+    async execute(ctx) {
+      const target = String(ctx.args[0] || '').trim();
+      if (!target) throw new Error(`Usage: ${ctx.prefix}join <groupID|inviteLink>`);
+      const api = ctx.api || {};
+      const fn = api.createGroup || api.joinGroup || api.acceptInvite;
+      if (typeof fn !== 'function') throw new Error('This Facebook client cannot join groups.');
+      try { await fn(target); } catch (err) {
+        throw new Error(`Couldn't join: ${err.message}`);
+      }
+      await ctx.reply(`✅ Joined: ${target}`);
+    },
+  },
+  {
+    name: 'leave', aliases: ['leavegroup'], category: 'Admin', permission: 'owner', cooldown: 5,
+    description: 'Make the bot leave the current group (owner only)', usage: 'leave',
+    async execute(ctx) {
+      if (!ctx.threadID) throw new Error('No thread to leave from.');
+      const api = ctx.api || {};
+      const fn = api.leaveGroup || api.leaveThread;
+      if (typeof fn !== 'function') throw new Error('This Facebook client cannot leave groups.');
+      try { await fn(String(ctx.threadID)); } catch (err) {
+        throw new Error(`Couldn't leave: ${err.message}`);
+      }
+      await ctx.reply('👋 Left the group.');
+    },
+  },
+
+  /* ---------------- removemoney ---------------- */
+  {
+    name: 'removemoney', aliases: ['takemoney'], category: 'Admin', permission: 'owner', cooldown: 3,
+    description: 'Take money from a user (owner only)', usage: 'removemoney @tag|<id> <amount>',
+    async execute(ctx) {
+      const targetID = ctx.targetID();
+      if (!targetID) throw new Error(`Usage: ${ctx.prefix}removemoney @tag|<id> <amount>`);
+      const amt = ctx.svc.economy.assertPositiveInt(ctx.args[ctx.args.length - 1] || ctx.args[1], 'Amount');
+      const target = ctx.store.getUser(targetID, ctx.targetName('them'));
+      if ((target.money || 0) < amt) throw new Error(`${target.name} only has $${formatMoney(target.money)} — can't take $${formatMoney(amt)}.`);
+      target.money -= amt;
+      logModAction(ctx.group, ctx.senderID, ctx.user.name, targetID, target.name, 'removemoney');
+      await ctx.reply(`💸 Took $${formatMoney(amt)} from ${target.name}.\n💵 New wallet: $${formatMoney(target.money)}`);
+    },
+  },
+
+  /* ---------------- block / unblock (global) ---------------- */
+  {
+    name: 'block', aliases: ['globalban'], category: 'Admin', permission: 'owner', cooldown: 3,
+    description: 'Globally block a user from the bot (owner only)', usage: 'block @tag|<id>',
+    async execute(ctx) {
+      const targetID = ctx.targetID();
+      if (!targetID) throw new Error(`Usage: ${ctx.prefix}block @tag|<id>`);
+      if (isOwner(ctx, targetID)) throw new Error("You can't block another owner.");
+      const target = ctx.store.getUser(targetID, ctx.targetName('them'));
+      ctx.store.blockUser(targetID, target.name);
+      logModAction(ctx.group, ctx.senderID, ctx.user.name, targetID, target.name, 'block');
+      await ctx.reply(`🚫 ${target.name} (${targetID}) is globally blocked from the bot.`);
+    },
+  },
+  {
+    name: 'unblock', aliases: ['globalunban'], category: 'Admin', permission: 'owner', cooldown: 3,
+    description: 'Unblock a globally blocked user (owner only)', usage: 'unblock @tag|<id>',
+    async execute(ctx) {
+      const targetID = ctx.targetID();
+      if (!targetID) throw new Error(`Usage: ${ctx.prefix}unblock @tag|<id>`);
+      ctx.store.unblockUser(targetID);
+      const target = { id: targetID, name: ctx.targetName('them') };
+      logModAction(ctx.group, ctx.senderID, ctx.user.name, targetID, ctx.targetName('them'), 'unblock');
+      await ctx.reply(`✅ ${target.name} (${targetID}) is unblocked.`);
+    },
+  },
+
+  /* ---------------- antilink / antispam / welcome ---------------- */
+  {
+    name: 'antilink', aliases: ['blocklinks'], category: 'Admin', permission: 'groupAdmin', cooldown: 3,
+    description: 'Toggle link blocking in this chat', usage: 'antilink on|off',
+    async execute(ctx) {
+      const v = String(ctx.args[0] || '').toLowerCase();
+      if (v !== 'on' && v !== 'off') throw new Error(`Usage: ${ctx.prefix}antilink on|off`);
+      ctx.group.settings.antilink = v === 'on';
+      await ctx.reply(v === 'on' ? '🔗 Anti-link ON — links will be removed.' : '✅ Anti-link OFF.');
+    },
+  },
+  {
+    name: 'antispam', aliases: ['spamprot'], category: 'Admin', permission: 'groupAdmin', cooldown: 3,
+    description: 'Toggle anti-spam in this chat', usage: 'antispam on|off',
+    async execute(ctx) {
+      const v = String(ctx.args[0] || '').toLowerCase();
+      if (v !== 'on' && v !== 'off') throw new Error(`Usage: ${ctx.prefix}antispam on|off`);
+      ctx.group.settings.antispam = v === 'on';
+      await ctx.reply(v === 'on' ? '🛡️ Anti-spam ON.' : '✅ Anti-spam OFF.');
+    },
+  },
+  {
+    name: 'welcome', aliases: ['welcomemsg'], category: 'Admin', permission: 'groupAdmin', cooldown: 3,
+    description: 'Toggle welcome messages in this chat', usage: 'welcome on|off',
+    async execute(ctx) {
+      const v = String(ctx.args[0] || '').toLowerCase();
+      if (v !== 'on' && v !== 'off') throw new Error(`Usage: ${ctx.prefix}welcome on|off`);
+      ctx.group.settings.welcome = v === 'on';
+      await ctx.reply(v === 'on' ? '👋 Welcome messages ON.' : '✅ Welcome messages OFF.');
+    },
+  },
+
+  /* ---------------- lockgroup / unlockgroup ---------------- */
+  {
+    name: 'lockgroup', aliases: ['lock'], category: 'Admin', permission: 'groupAdmin', cooldown: 3,
+    description: 'Lock the group — only admins can run commands', usage: 'lockgroup',
+    async execute(ctx) {
+      ctx.group.settings.lockgroup = true;
+      logModAction(ctx.group, ctx.senderID, ctx.user.name, null, 'lockgroup', 'lockgroup');
+      await ctx.reply('🔒 Group locked — only admins can use commands.');
+    },
+  },
+  {
+    name: 'unlockgroup', aliases: ['unlock'], category: 'Admin', permission: 'groupAdmin', cooldown: 3,
+    description: 'Unlock the group — everyone can run commands', usage: 'unlockgroup',
+    async execute(ctx) {
+      ctx.group.settings.lockgroup = false;
+      logModAction(ctx.group, ctx.senderID, ctx.user.name, null, 'unlockgroup', 'unlockgroup');
+      await ctx.reply('🔓 Group unlocked.');
+    },
+  },
+
+  /* ---------------- tagall / hidetag ---------------- */
+  {
+    name: 'tagall', aliases: ['mentionall'], category: 'Admin', permission: 'groupAdmin', cooldown: 5,
+    description: 'Tag everyone in the group', usage: 'tagall',
+    async execute(ctx) {
+      const users = ctx.store.allUsers();
+      if (!users.length) { await ctx.reply('No users tracked yet.'); return; }
+      const mentions = users.map((u) => `${u.name} (${u.id})`).join(', ');
+      await ctx.reply(`👥 @everyone:\n${mentions.slice(0, 3000)}${mentions.length > 3000 ? '…' : ''}`);
+    },
+  },
+  {
+    name: 'hidetag', aliases: ['silenttag'], category: 'Admin', permission: 'groupAdmin', cooldown: 5,
+    description: 'Tag everyone silently with a message', usage: 'hidetag <text>',
+    async execute(ctx) {
+      if (!ctx.rawArgs) throw new Error(`Usage: ${ctx.prefix}hidetag <text>`);
+      const users = ctx.store.allUsers();
+      if (!users.length) { await ctx.reply('No users tracked yet.'); return; }
+      await ctx.reply(`${ctx.rawArgs}\n\n— ${users.map((u) => u.name).join(', ')}`);
+    },
+  },
+
+  /* ---------------- pin / unpin / delete / purge ---------------- */
+  {
+    name: 'pin', aliases: ['pinmsg'], category: 'Admin', permission: 'groupAdmin', cooldown: 3,
+    description: 'Pin the replied-to message', usage: 'pin (reply to a message)',
+    async execute(ctx) {
+      const api = ctx.api || {};
+      const fn = api.pinMessage || api.pin;
+      if (typeof fn !== 'function') throw new Error('This Facebook client cannot pin messages.');
+      const mid = ctx.event && ctx.event.messageID;
+      if (!mid) throw new Error('Reply to a message to pin it.');
+      try { await fn(String(ctx.threadID), String(mid)); } catch (err) {
+        throw new Error(`Couldn't pin: ${err.message}`);
+      }
+      await ctx.reply('📌 Message pinned.');
+    },
+  },
+  {
+    name: 'unpin', aliases: ['unpinmsg'], category: 'Admin', permission: 'groupAdmin', cooldown: 3,
+    description: 'Unpin the pinned message', usage: 'unpin',
+    async execute(ctx) {
+      const api = ctx.api || {};
+      const fn = api.unpinMessage || api.unpin;
+      if (typeof fn !== 'function') throw new Error('This Facebook client cannot unpin messages.');
+      try { await fn(String(ctx.threadID)); } catch (err) {
+        throw new Error(`Couldn't unpin: ${err.message}`);
+      }
+      await ctx.reply('📌 Pinned message removed.');
+    },
+  },
+  {
+    name: 'delete', aliases: ['del', 'deletemsg'], category: 'Admin', permission: 'groupAdmin', cooldown: 3,
+    description: 'Delete the replied-to message', usage: 'delete (reply to a message)',
+    async execute(ctx) {
+      const api = ctx.api || {};
+      const fn = api.deleteMessage || api.unsend;
+      if (typeof fn !== 'function') throw new Error('This Facebook client cannot delete messages.');
+      const mid = ctx.event && ctx.event.messageReply && ctx.event.messageReply.messageID;
+      if (!mid) throw new Error('Reply to a message to delete it.');
+      try { await fn(String(mid)); } catch (err) {
+        throw new Error(`Couldn't delete: ${err.message}`);
+      }
+      await ctx.reply('🗑️ Message deleted.');
+    },
+  },
+  {
+    name: 'purge', aliases: ['clearmsgs'], category: 'Admin', permission: 'groupAdmin', cooldown: 5,
+    description: 'Delete the last N messages', usage: 'purge 50',
+    async execute(ctx) {
+      const amt = ctx.svc.economy.assertPositiveInt(ctx.args[0], 'Number of messages');
+      if (amt > 200) throw new Error('Max purge is 200 messages.');
+      const api = ctx.api || {};
+      const fn = api.deleteMessage || api.unsend;
+      if (typeof fn !== 'function') throw new Error('This Facebook client cannot delete messages.');
+      let deleted = 0;
+      for (let i = 0; i < amt; i += 1) {
+        try { await fn(String(ctx.event.messageID)); deleted += 1; } catch { break; }
+      }
+      await ctx.reply(`🗑️ Purged ${deleted} message(s).`);
+    },
+  },
+
+  /* ---------------- slowmode ---------------- */
+  {
+    name: 'slowmode', aliases: ['slow'], category: 'Admin', permission: 'groupAdmin', cooldown: 3,
+    description: 'Set slowmode delay between messages', usage: 'slowmode 5s',
+    async execute(ctx) {
+      const ms = parseDuration(ctx.args[0]);
+      if (ms == null || ms < 0) throw new Error(`Usage: ${ctx.prefix}slowmode <duration> e.g. 5s, 30s, 1m`);
+      if (ms > 3600000) throw new Error('Max slowmode is 1 hour.');
+      ctx.group.settings.slowmode = ms;
+      await ctx.reply(`⏱️ Slowmode set to ${duration(ms)}.`);
+    },
+  },
+
+  /* ---------------- setgroupname / setgrouppic / setgroupdesc ---------------- */
+  {
+    name: 'setgroupname', aliases: ['groupname'], category: 'Admin', permission: 'groupAdmin', cooldown: 3,
+    description: 'Change the group name (FB)', usage: 'setgroupname <name>',
+    async execute(ctx) {
+      if (!ctx.rawArgs) throw new Error(`Usage: ${ctx.prefix}setgroupname <name>`);
+      const api = ctx.api || {};
+      const fn = api.setGroupName || api.changeGroupName;
+      if (typeof fn !== 'function') throw new Error('This Facebook client cannot change group names.');
+      try { await fn(ctx.rawArgs.trim(), String(ctx.threadID)); } catch (err) {
+        throw new Error(`Couldn't rename: ${err.message}`);
+      }
+      ctx.group.name = ctx.rawArgs.trim();
+      await ctx.reply(`🏷️ Group renamed to "${ctx.group.name}".`);
+    },
+  },
+  {
+    name: 'setgrouppic', aliases: ['groupicon'], category: 'Admin', permission: 'groupAdmin', cooldown: 3,
+    description: 'Change the group picture (reply to an image)', usage: 'setgrouppic (reply to image)',
+    async execute(ctx) {
+      const api = ctx.api || {};
+      const fn = api.changeGroupImage || api.setGroupImage;
+      if (typeof fn !== 'function') throw new Error('This Facebook client cannot change group images.');
+      const attachment = ctx.event && ctx.event.attachment;
+      if (!attachment) throw new Error('Reply to an image to set it as the group picture.');
+      try { await fn(attachment, String(ctx.threadID)); } catch (err) {
+        throw new Error(`Couldn't set group pic: ${err.message}`);
+      }
+      await ctx.reply('🖼️ Group picture updated.');
+    },
+  },
+  {
+    name: 'setgroupdesc', aliases: ['groupdesc'], category: 'Admin', permission: 'groupAdmin', cooldown: 3,
+    description: 'Change the group description (FB)', usage: 'setgroupdesc <text>',
+    async execute(ctx) {
+      if (!ctx.rawArgs) throw new Error(`Usage: ${ctx.prefix}setgroupdesc <text>`);
+      const api = ctx.api || {};
+      const fn = api.setGroupDescription || api.changeGroupDescription;
+      if (typeof fn !== 'function') throw new Error('This Facebook client cannot change group descriptions.');
+      try { await fn(ctx.rawArgs.trim(), String(ctx.threadID)); } catch (err) {
+        throw new Error(`Couldn't set description: ${err.message}`);
+      }
+      await ctx.reply(`📝 Group description updated.`);
+    },
+  },
+
+  /* ---------------- invite / revoke ---------------- */
+  {
+    name: 'invite', aliases: ['grouplink', 'invitelink'], category: 'Admin', permission: 'groupAdmin', cooldown: 5,
+    description: 'Get the group invite link', usage: 'invite',
+    async execute(ctx) {
+      const api = ctx.api || {};
+      const fn = api.getGroupInviteLink || api.createInvite;
+      if (typeof fn !== 'function') throw new Error('This Facebook client cannot generate invite links.');
+      try {
+        const link = await fn(String(ctx.threadID));
+        await ctx.reply(`🔗 Group invite: ${link}`);
+      } catch (err) {
+        throw new Error(`Couldn't get invite link: ${err.message}`);
+      }
+    },
+  },
+  {
+    name: 'revoke', aliases: ['resetlink'], category: 'Admin', permission: 'groupAdmin', cooldown: 5,
+    description: 'Reset the group invite link', usage: 'revoke',
+    async execute(ctx) {
+      const api = ctx.api || {};
+      const fn = api.revokeGroupInvite || api.resetInvite;
+      if (typeof fn !== 'function') throw new Error('This Facebook client cannot revoke invite links.');
+      try { await fn(String(ctx.threadID)); } catch (err) {
+        throw new Error(`Couldn't revoke link: ${err.message}`);
+      }
+      await ctx.reply('🔄 Invite link reset.');
+    },
+  },
+
+  /* ---------------- adminlist ---------------- */
+  {
+    name: 'adminlist', aliases: ['groupadmins'], category: 'Admin', permission: 'groupAdmin', cooldown: 3,
+    description: 'List group admins (FB)', usage: 'adminlist',
+    async execute(ctx) {
+      const api = ctx.api || {};
+      if (typeof api.getThreadInfo !== 'function') throw new Error('This Facebook client cannot fetch thread info.');
+      try {
+        const info = await api.getThreadInfo(String(ctx.threadID));
+        const admins = ((info && info.adminIDs) || []).map((a) => a.id || a);
+        if (!admins.length) { await ctx.reply('No admins found.'); return; }
+        await ctx.reply(`👑 Group admins:\n${admins.join('\n')}`);
+      } catch (err) {
+        throw new Error(`Couldn't fetch admins: ${err.message}`);
+      }
+    },
+  },
+
+  /* ---------------- addadmin / removeadmin (bot admins) ---------------- */
+  {
+    name: 'addadmin', aliases: ['botadmin'], category: 'Admin', permission: 'owner', cooldown: 3,
+    description: 'Add a bot admin (owner only)', usage: 'addadmin @tag|<id>',
+    async execute(ctx) {
+      const targetID = ctx.targetID();
+      if (!targetID) throw new Error(`Usage: ${ctx.prefix}addadmin @tag|<id>`);
+      const target = ctx.store.getUser(targetID, ctx.targetName('them'));
+      ctx.store.addBotAdmin(targetID);
+      logModAction(ctx.group, ctx.senderID, ctx.user.name, targetID, target.name, 'addadmin');
+      await ctx.reply(`👑 ${target.name} (${targetID}) added as a bot admin.`);
+    },
+  },
+  {
+    name: 'removeadmin', aliases: ['unbotadmin'], category: 'Admin', permission: 'owner', cooldown: 3,
+    description: 'Remove a bot admin (owner only)', usage: 'removeadmin @tag|<id>',
+    async execute(ctx) {
+      const targetID = ctx.targetID();
+      if (!targetID) throw new Error(`Usage: ${ctx.prefix}removeadmin @tag|<id>`);
+      if (isOwner(ctx, targetID) && String(targetID) !== ctx.senderID) {
+        throw new Error("You can't remove another owner's admin status.");
+      }
+      ctx.store.removeBotAdmin(targetID);
+      const target = { id: targetID, name: ctx.targetName('them') };
+      logModAction(ctx.group, ctx.senderID, ctx.user.name, targetID, ctx.targetName('them'), 'removeadmin');
+      await ctx.reply(`📉 ${target.name} (${targetID}) removed from bot admins.`);
     },
   },
 ];
