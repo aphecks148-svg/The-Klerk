@@ -1,5 +1,6 @@
 'use strict';
 const { formatMoney, bar } = require('../src/core/helpers');
+const cards = require('../src/cards');
 
 function rewardText(q) {
   const parts = [];
@@ -16,17 +17,22 @@ module.exports = [
     description: 'Today\'s daily quests, progress and rewards', usage: 'quests',
     async execute(ctx) {
       const b = ctx.svc.quests.boardStatus(ctx.user);
-      const lines = [`📜 Daily Quests — ${b.date}`];
-      for (const q of b.quests) {
-        const state = q.claimed ? '✅ CLAIMED' : q.done ? `🎁 DONE — ${ctx.prefix}claim ${q.index}` : '';
-        lines.push(`${q.index}. ${q.label}`);
-        lines.push(`   ${bar(q.progress, q.target, 12)} ${q.progress}/${q.target} • reward ${rewardText(q)}${state ? ` • ${state}` : ''}`);
+      const img = cards.renderQuests(ctx.user, b);
+      if (img) {
+        await ctx.replyAttachment(img, `📜 Daily Quests — ${b.date}\n${b.bonusClaimed ? '🎁 Bonus chest: claimed today ✅' : b.allClaimed ? `🎁 Bonus chest READY: $${formatMoney(b.bonusMoney)} + ${b.bonusGems}💎 — ${ctx.prefix}claimbonus` : `🎁 Finish all 3 for a bonus chest: $${formatMoney(b.bonusMoney)} + ${b.bonusGems}💎`}`);
+      } else {
+        const lines = [`📜 Daily Quests — ${b.date}`];
+        for (const q of b.quests) {
+          const state = q.claimed ? '✅ CLAIMED' : q.done ? `🎁 DONE — ${ctx.prefix}claim ${q.index}` : '';
+          lines.push(`${q.index}. ${q.label}`);
+          lines.push(`   ${bar(q.progress, q.target, 12)} ${q.progress}/${q.target} • reward ${rewardText(q)}${state ? ` • ${state}` : ''}`);
+        }
+        if (b.bonusClaimed) lines.push(`🎁 Bonus chest: claimed today ✅`);
+        else if (b.allClaimed) lines.push(`🎁 Bonus chest READY: $${formatMoney(b.bonusMoney)} + ${b.bonusGems}💎 — ${ctx.prefix}claimbonus`);
+        else lines.push(`🎁 Finish all 3 for a bonus chest: $${formatMoney(b.bonusMoney)} + ${b.bonusGems}💎`);
+        lines.push('Progress counts automatically as you play (hunt, work, battle…) — new board every day.');
+        await ctx.reply(lines.join('\n'));
       }
-      if (b.bonusClaimed) lines.push(`🎁 Bonus chest: claimed today ✅`);
-      else if (b.allClaimed) lines.push(`🎁 Bonus chest READY: $${formatMoney(b.bonusMoney)} + ${b.bonusGems}💎 — ${ctx.prefix}claimbonus`);
-      else lines.push(`🎁 Finish all 3 for a bonus chest: $${formatMoney(b.bonusMoney)} + ${b.bonusGems}💎`);
-      lines.push('Progress counts automatically as you play (hunt, work, battle…) — new board every day.');
-      await ctx.reply(lines.join('\n'));
     },
   },
   {
@@ -35,11 +41,16 @@ module.exports = [
     async execute(ctx) {
       if (!ctx.rawArgs) throw new Error(`Usage: ${ctx.prefix}claim <number from !quests>`);
       const r = ctx.svc.quests.claim(ctx.user, ctx.rawArgs);
+      const img = await cards.renderClaim(ctx.user, r);
       const gains = [`+$${formatMoney(r.rewardMoney)}`];
       if (r.rewardXp) gains.push(`+${r.rewardXp} XP`);
       if (r.rewardGems) gains.push(`+${r.rewardGems}💎`);
       if (r.rewardItemName) gains.push(`+1 ${r.rewardItemName}`);
-      await ctx.reply(`🎁 Quest complete: "${r.quest.label}"\nYou earned ${gains.join(', ')}${r.levelsGained ? ' — ⭐ LEVEL UP!' : ''}\n💵 Wallet: $${formatMoney(r.money)}`);
+      if (img) {
+        await ctx.replyAttachment(img, `🎁 Quest complete: "${r.quest.label}"\nYou earned ${gains.join(', ')}${r.levelsGained ? ' — ⭐ LEVEL UP!' : ''}`);
+      } else {
+        await ctx.reply(`🎁 Quest complete: "${r.quest.label}"\nYou earned ${gains.join(', ')}${r.levelsGained ? ' — ⭐ LEVEL UP!' : ''}\n💵 Wallet: $${formatMoney(r.money)}`);
+      }
     },
   },
   {
@@ -47,7 +58,12 @@ module.exports = [
     description: 'Claim the all-3-quests bonus chest', usage: 'claimbonus',
     async execute(ctx) {
       const r = ctx.svc.quests.claimBonus(ctx.user);
-      await ctx.reply(`🎁 BONUS CHEST claimed! +$${formatMoney(r.rewardMoney)} +${r.rewardGems}💎 +${r.rewardXp} XP${r.levelsGained ? ' — ⭐ LEVEL UP!' : ''}\n💵 Wallet: $${formatMoney(r.money)}\nNew board tomorrow — !quests to see today's progress.`);
+      const img = await cards.renderClaim(ctx.user, r);
+      if (img) {
+        await ctx.replyAttachment(img, `🎁 BONUS CHEST claimed! +$${formatMoney(r.rewardMoney)} +${r.rewardGems}💎 +${r.rewardXp} XP${r.levelsGained ? ' — ⭐ LEVEL UP!' : ''}`);
+      } else {
+        await ctx.reply(`🎁 BONUS CHEST claimed! +$${formatMoney(r.rewardMoney)} +${r.rewardGems}💎 +${r.rewardXp} XP${r.levelsGained ? ' — ⭐ LEVEL UP!' : ''}\n💵 Wallet: $${formatMoney(r.money)}\nNew board tomorrow — !quests to see today's progress.`);
+      }
     },
   },
 ];

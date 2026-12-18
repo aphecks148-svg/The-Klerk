@@ -283,8 +283,18 @@ module.exports = [
     async execute(ctx) {
       const rows = ctx.svc.pets.petRank(ctx.store.allUsers());
       if (!rows.length) { await ctx.reply('No pets registered yet — !adopt to enter the ranks!'); return; }
-      const lines = rows.map((r) => `${r.rank}. ${r.emoji} ${r.petName} (${r.label} Lv.${r.level}, ${r.wins} wins) — ${r.ownerName}`);
-      await ctx.reply(`🏆 Top Pets:\n${lines.join('\n')}\n👑 Champion: ${rows[0].emoji} ${rows[0].petName}!`);
+      const pics = {};
+      for (const r of rows.slice(0, 10)) {
+        const u = ctx.store.allUsers().find((x) => x.name === r.ownerName);
+        if (u) pics[u.id] = await cards.fetchProfilePic(u.id);
+      }
+      const img = await cards.renderPetRank(rows, ctx.user.name, pics);
+      if (img) {
+        await ctx.replyAttachment(img, `🏆 Top Pets — #1 ${rows[0].emoji} ${rows[0].petName} by ${rows[0].ownerName} — Champion pet rules the kennel!`);
+      } else {
+        const lines = rows.map((r) => `${r.rank}. ${r.emoji} ${r.petName} (${r.label} Lv.${r.level}, ${r.wins} wins) — ${r.ownerName}`);
+        await ctx.reply(`🏆 Top Pets:\n${lines.join('\n')}\n👑 Champion: ${rows[0].emoji} ${rows[0].petName}!`);
+      }
     },
   },
   {
@@ -311,13 +321,18 @@ module.exports = [
     description: 'Your pet species collection (discovered via adopt/rescue/breed/evolve)', usage: 'petdex',
     async execute(ctx) {
       const d = ctx.svc.pets.dexList(ctx.user);
-      const lines = [`📖 Pet Dex — ${d.discovered}/${d.total} species discovered • ${d.caught} pets caught all-time`];
-      for (const s of d.species) {
-        lines.push(s.discovered
-          ? `${s.emoji} ${s.label} (${s.tier}) — discovered!`
-          : `❓ ??? (${s.tier})${s.price ? '' : ' — evolve-only'}`);
+      const img = cards.renderPetDex(ctx.user);
+      if (img) {
+        await ctx.replyAttachment(img, `📖 Pet Dex — ${d.discovered}/${d.total} species discovered • ${d.caught} pets caught`);
+      } else {
+        const lines = [`📖 Pet Dex — ${d.discovered}/${d.total} species discovered • ${d.caught} pets caught all-time`];
+        for (const s of d.species) {
+          lines.push(s.discovered
+            ? `${s.emoji} ${s.label} (${s.tier}) — discovered!`
+            : `❓ ??? (${s.tier})${s.price ? '' : ' — evolve-only'}`);
+        }
+        await ctx.reply(lines.join('\n'));
       }
-      await ctx.reply(lines.join('\n'));
     },
   },
   {

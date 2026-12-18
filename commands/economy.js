@@ -168,7 +168,12 @@ module.exports = [
     description: 'Claim a bigger weekly reward (once per week)', usage: 'weekly',
     async execute(ctx) {
       const r = ctx.svc.economy.weekly(ctx.user);
-      await ctx.reply(`📅 Weekly claimed! +$${formatMoney(r.reward)}.\n💵 Wallet: $${formatMoney(r.money)}`);
+      const img = await cards.renderWeekly(ctx.user, r);
+      if (img) {
+        await ctx.replyAttachment(img, `📅 Weekly claimed! +$${formatMoney(r.reward)}.\n💵 Wallet: $${formatMoney(r.money)}`);
+      } else {
+        await ctx.reply(`📅 Weekly claimed! +$${formatMoney(r.reward)}.\n💵 Wallet: $${formatMoney(r.money)}`);
+      }
     },
   },
   {
@@ -176,7 +181,12 @@ module.exports = [
     description: 'Claim a large monthly reward (once per month)', usage: 'monthly',
     async execute(ctx) {
       const r = ctx.svc.economy.monthly(ctx.user);
-      await ctx.reply(`🗓️ Monthly claimed! +$${formatMoney(r.reward)}.\n💵 Wallet: $${formatMoney(r.money)}`);
+      const img = await cards.renderMonthly(ctx.user, r);
+      if (img) {
+        await ctx.replyAttachment(img, `🗓️ Monthly claimed! +$${formatMoney(r.reward)}.\n💵 Wallet: $${formatMoney(r.money)}`);
+      } else {
+        await ctx.reply(`🗓️ Monthly claimed! +$${formatMoney(r.reward)}.\n💵 Wallet: $${formatMoney(r.money)}`);
+      }
     },
   },
   {

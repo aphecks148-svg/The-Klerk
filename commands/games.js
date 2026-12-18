@@ -13,8 +13,13 @@ module.exports = [
     description: 'Slot machine — pairs pay 2x, triples up to 25x', usage: 'slots <bet>',
     async execute(ctx) {
       const r = ctx.svc.games.slots(ctx.user, betFrom(ctx, 'slots <bet>'));
+      const img = await cards.renderSlots(ctx.user, r);
       const verdict = r.kind === 'jackpot' ? '🎉 JACKPOT!' : r.kind === 'pair' ? '✨ Pair!' : 'No luck — spin again!';
-      await ctx.reply(`🎰 ${r.reels.join(' ')}\n${verdict} ${r.payout ? `+$${formatMoney(r.payout)}` : `-$${formatMoney(r.bet)}`} • 💵 $${formatMoney(r.money)}`);
+      if (img) {
+        await ctx.replyAttachment(img, `${verdict} ${r.payout ? `+$${formatMoney(r.payout)}` : `-$${formatMoney(r.bet)}`} • 💵 $${formatMoney(r.money)}`);
+      } else {
+        await ctx.reply(`🎰 ${r.reels.join(' ')}\n${verdict} ${r.payout ? `+$${formatMoney(r.payout)}` : `-$${formatMoney(r.bet)}`} • 💵 $${formatMoney(r.money)}`);
+      }
     },
   },
   {
@@ -22,7 +27,12 @@ module.exports = [
     description: 'Guess the d6 roll — correct pays 5x', usage: 'dice <bet> <1-6>',
     async execute(ctx) {
       const r = ctx.svc.games.dice(ctx.user, betFrom(ctx, 'dice <bet> <1-6>'), ctx.args[1]);
-      await ctx.reply(`🎲 You guessed ${r.guess}, rolled ${r.roll}.${r.win ? ` You win $${formatMoney(r.payout)}! 🎉` : ` You lose $${formatMoney(r.bet)}.`}\n💵 $${formatMoney(r.money)}`);
+      const img = await cards.renderDice(ctx.user, r);
+      if (img) {
+        await ctx.replyAttachment(img, `🎲 You guessed ${r.guess}, rolled ${r.roll}.${r.win ? ` You win $${formatMoney(r.payout)}! 🎉` : ` You lose $${formatMoney(r.bet)}.`}\n💵 $${formatMoney(r.money)}`);
+      } else {
+        await ctx.reply(`🎲 You guessed ${r.guess}, rolled ${r.roll}.${r.win ? ` You win $${formatMoney(r.payout)}! 🎉` : ` You lose $${formatMoney(r.bet)}.`}\n💵 $${formatMoney(r.money)}`);
+      }
     },
   },
   {
@@ -30,7 +40,12 @@ module.exports = [
     description: 'Heads or tails — correct pays 2x', usage: 'coinflip <bet> <heads|tails>',
     async execute(ctx) {
       const r = ctx.svc.games.coinflip(ctx.user, betFrom(ctx, 'coinflip <bet> <heads|tails>'), ctx.args[1]);
-      await ctx.reply(`🪙 It landed on ${r.result}. ${r.win ? `You win $${formatMoney(r.payout)}! 🎉` : `You lose $${formatMoney(r.bet)}.`}\n💵 $${formatMoney(r.money)}`);
+      const img = await cards.renderCoinflip(ctx.user, r);
+      if (img) {
+        await ctx.replyAttachment(img, `🪙 It landed on ${r.result}. ${r.win ? `You win $${formatMoney(r.payout)}! 🎉` : `You lose $${formatMoney(r.bet)}.`}\n💵 $${formatMoney(r.money)}`);
+      } else {
+        await ctx.reply(`🪙 It landed on ${r.result}. ${r.win ? `You win $${formatMoney(r.payout)}! 🎉` : `You lose $${formatMoney(r.bet)}.`}\n💵 $${formatMoney(r.money)}`);
+      }
     },
   },
   {
@@ -39,8 +54,13 @@ module.exports = [
     async execute(ctx) {
       const emoji = { rock: '🪨', paper: '📄', scissors: '✂️' };
       const r = ctx.svc.games.rps(ctx.user, betFrom(ctx, 'rps <bet> <rock|paper|scissors>'), ctx.args[1]);
+      const img = await cards.renderRPS(ctx.user, r);
       const verdict = r.result === 'win' ? `You win $${formatMoney(r.payout)}! 🎉` : r.result === 'draw' ? 'Draw — bet refunded.' : `You lose $${formatMoney(r.bet)}.`;
-      await ctx.reply(`${emoji[r.you]} vs ${emoji[r.computer]} — ${verdict}\n💵 $${formatMoney(r.money)}`);
+      if (img) {
+        await ctx.replyAttachment(img, `${emoji[r.you]} vs ${emoji[r.computer]} — ${verdict}\n💵 $${formatMoney(r.money)}`);
+      } else {
+        await ctx.reply(`${emoji[r.you]} vs ${emoji[r.computer]} — ${verdict}\n💵 $${formatMoney(r.money)}`);
+      }
     },
   },
   {

@@ -13,10 +13,15 @@ module.exports = [
         await ctx.reply(`🌱 Empty farm (${s.maxPlots} plots). Plant something: ${ctx.prefix}plant carrot`);
         return;
       }
-      const lines = s.plots.map((p) => p.ready
-        ? `${p.emoji} ${p.label} — READY!`
-        : `${p.emoji} ${p.label} — ready in ${duration(p.remainingMs)}`);
-      await ctx.reply(`🚜 Farm (${s.plots.length}/${s.maxPlots} plots):\n${lines.join('\n')}${s.plots.some((p) => p.ready) ? `\nHarvest with ${ctx.prefix}harvest!` : ''}`);
+      const img = cards.renderFarm(ctx.user);
+      if (img) {
+        await ctx.replyAttachment(img, `🚜 Farm (${s.plots.length}/${s.maxPlots} plots):\n${s.plots.map((p) => p.ready ? `${p.emoji} ${p.label} — READY!` : `${p.emoji} ${p.label} — ready in ${duration(p.remainingMs)}`).join('\n')}${s.plots.some((p) => p.ready) ? `\nHarvest with ${ctx.prefix}harvest!` : ''}`);
+      } else {
+        const lines = s.plots.map((p) => p.ready
+          ? `${p.emoji} ${p.label} — READY!`
+          : `${p.emoji} ${p.label} — ready in ${duration(p.remainingMs)}`);
+        await ctx.reply(`🚜 Farm (${s.plots.length}/${s.maxPlots} plots):\n${lines.join('\n')}${s.plots.some((p) => p.ready) ? `\nHarvest with ${ctx.prefix}harvest!` : ''}`);
+      }
     },
   },
   {
@@ -57,13 +62,18 @@ module.exports = [
       const s = ctx.svc.farming.farmStats(ctx.user);
       const status = ctx.svc.farming.status(ctx.user);
       const ready = status.plots.filter((p) => p.ready).length;
-      await ctx.reply(
-        `🚜 Farm Stats:\n` +
-        `📊 Plots: ${s.plots}/${s.maxPlots} (${ready} ready to harvest)\n` +
-        `🐾 Animals: ${s.animals}\n` +
-        `🧺 Total harvests: ${s.harvests}\n` +
-        `🌾 Farm level: Lv.${s.level}`
-      );
+      const img = cards.renderFarm(ctx.user);
+      if (img) {
+        await ctx.replyAttachment(img, `🚜 Farm Stats:\n📊 Plots: ${s.plots}/${s.maxPlots} (${ready} ready to harvest)\n🐾 Animals: ${s.animals}\n🧺 Total harvests: ${s.harvests}\n🌾 Farm level: Lv.${s.level}`);
+      } else {
+        await ctx.reply(
+          `🚜 Farm Stats:\n` +
+          `📊 Plots: ${s.plots}/${s.maxPlots} (${ready} ready to harvest)\n` +
+          `🐾 Animals: ${s.animals}\n` +
+          `🧺 Total harvests: ${s.harvests}\n` +
+          `🌾 Farm level: Lv.${s.level}`
+        );
+      }
     },
   },
   {
@@ -229,11 +239,20 @@ module.exports = [
     async execute(ctx) {
       const users = ctx.store.allUsers();
       const ranked = users
-        .map((u) => ({ name: u.name, harvests: u.stats.harvests || 0, animals: u.farm && u.farm.animals ? Object.entries(u.farm.animals).filter(([k]) => !k.endsWith('_lastFed') && !k.endsWith('_lastProduced')).reduce((sum, [, v]) => sum + v, 0) : 0 }))
+        .map((u) => ({ name: u.name, id: u.id, harvests: u.stats.harvests || 0, animals: u.farm && u.farm.animals ? Object.entries(u.farm.animals).filter(([k]) => !k.endsWith('_lastFed') && !k.endsWith('_lastProduced')).reduce((sum, [, v]) => sum + v, 0) : 0 }))
         .sort((a, b) => b.harvests - a.harvests || b.animals - a.animals).slice(0, 10);
       if (!ranked.length) { await ctx.reply('No farmers yet — start with !plant carrot.'); return; }
-      const lines = ranked.map((r, i) => `${i + 1}. ${r.name} — ${r.harvests} harvests, ${r.animals} animals`);
-      await ctx.reply(`🏆 Farming Leaderboard:\n${lines.join('\n')}`);
+      const pics = {};
+      for (const r of ranked) {
+        pics[r.id] = await cards.fetchProfilePic(r.id);
+      }
+      const img = await cards.renderFarmRank(ranked, ctx.user.name, pics);
+      if (img) {
+        await ctx.replyAttachment(img, `🏆 Farming Leaderboard — #1 ${ranked[0].name} (${ranked[0].harvests} harvests)`);
+      } else {
+        const lines = ranked.map((r, i) => `${i + 1}. ${r.name} — ${r.harvests} harvests, ${r.animals} animals`);
+        await ctx.reply(`🏆 Farming Leaderboard:\n${lines.join('\n')}`);
+      }
     },
   },
   {

@@ -17,13 +17,19 @@ module.exports = [
         await ctx.reply(`🎒 You have no pokemon yet. Wait for a pokemon to spawn in this chat, then reply with its name to catch it!\nAuto-spawns every 15 minutes (use ${ctx.prefix}pokestop to pause).`);
         return;
       }
-      const page = Math.max(1, ctx.svc.economy.assertPositiveInt(ctx.args[0] || 1, 'Page'));
-      const perPage = 10;
-      const totalPages = Math.ceil(list.length / perPage);
-      const start = (page - 1) * perPage;
-      const slice = list.slice(start, start + perPage);
-      const lines = slice.map((p, i) => `${start + i + 1}. ${rarityEmoji(p.rarity)} ${p.emoji} ${p.name} — CP ${p.cp} • ${p.type}`).join('\n');
-      await ctx.reply(`🐾 ${u.name}'s Pokemon (${list.length} total)\n${lines}\nPage ${page}/${totalPages} — ${ctx.prefix}pokemon <page>`);
+      const img = cards.renderPokemon(ctx.user);
+      if (img) {
+        const page = Math.max(1, ctx.svc.economy.assertPositiveInt(ctx.args[0] || 1, 'Page'));
+        await ctx.replyAttachment(img, `🐾 ${u.name}'s Pokemon (${list.length} total)`);
+      } else {
+        const page = Math.max(1, ctx.svc.economy.assertPositiveInt(ctx.args[0] || 1, 'Page'));
+        const perPage = 10;
+        const totalPages = Math.ceil(list.length / perPage);
+        const start = (page - 1) * perPage;
+        const slice = list.slice(start, start + perPage);
+        const lines = slice.map((p, i) => `${start + i + 1}. ${rarityEmoji(p.rarity)} ${p.emoji} ${p.name} — CP ${p.cp} • ${p.type}`).join('\n');
+        await ctx.reply(`🐾 ${u.name}'s Pokemon (${list.length} total)\n${lines}\nPage ${page}/${totalPages} — ${ctx.prefix}pokemon <page>`);
+      }
     },
   },
   {
@@ -78,11 +84,20 @@ module.exports = [
     async execute(ctx) {
       const users = ctx.store.allUsers()
         .filter((u) => (u.pokemonCaught || 0) > 0)
-        .map((u) => ({ name: u.name, caught: u.pokemonCaught || 0, total: (u.pokemon || []).length }))
+        .map((u) => ({ id: u.id, name: u.name, caught: u.pokemonCaught || 0, total: (u.pokemon || []).length }))
         .sort((a, b) => b.caught - a.caught || b.total - a.total).slice(0, 10);
       if (!users.length) { await ctx.reply('No pokemon caught yet — start catching!'); return; }
-      const lines = users.map((u, i) => `${i + 1}. ${u.name} — ${u.caught} caught (${u.total} in box)`).join('\n');
-      await ctx.reply(`🏆 Pokemon Leaderboard:\n${lines}`);
+      const pics = {};
+      for (const u of users) {
+        pics[u.id] = await cards.fetchProfilePic(u.id);
+      }
+      const img = await cards.renderPokeTop(users, ctx.user.name, pics);
+      if (img) {
+        await ctx.replyAttachment(img, `🏆 Pokemon Leaderboard — #1 ${users[0].name} (${users[0].caught} caught)`);
+      } else {
+        const lines = users.map((u, i) => `${i + 1}. ${u.name} — ${u.caught} caught (${u.total} in box)`).join('\n');
+        await ctx.reply(`🏆 Pokemon Leaderboard:\n${lines}`);
+      }
     },
   },
   {

@@ -92,12 +92,17 @@ module.exports = [
     async execute(ctx) {
       const u = ctx.user;
       ctx.svc.economy.regen(u); // apply passive regen since last action
-      const maxHp = ctx.svc.economy.maxHp(u);
-      await ctx.reply(
-        `⚡ Energy: ${Math.floor(u.energy || 0)}/100 (regens ${ctx.config.tuning.energyRegenPerMin}/min)\n` +
-        `❤️ HP: ${Math.floor(u.hp || maxHp)}/${maxHp}\n` +
-        `Energy is spent on hunt/fish/mine, battles, jobs and crime. Rest to refill.`
-      );
+      const img = await cards.renderEnergy(ctx.user);
+      if (img) {
+        await ctx.replyAttachment(img, `⚡ Energy: ${Math.floor(u.energy || 0)}/100 • ❤️ HP: ${Math.floor(u.hp || ctx.svc.economy.maxHp(u))}/${ctx.svc.economy.maxHp(u)}`);
+      } else {
+        const maxHp = ctx.svc.economy.maxHp(u);
+        await ctx.reply(
+          `⚡ Energy: ${Math.floor(u.energy || 0)}/100 (regens ${ctx.config.tuning.energyRegenPerMin}/min)\n` +
+          `❤️ HP: ${Math.floor(u.hp || maxHp)}/${maxHp}\n` +
+          `Energy is spent on hunt/fish/mine, battles, jobs and crime. Rest to refill.`
+        );
+      }
     },
   },
   {
@@ -105,16 +110,21 @@ module.exports = [
     description: 'Your skill levels (hunt, fish, mine, farm, gta, rpg)', usage: 'skills',
     async execute(ctx) {
       const u = ctx.user;
-      const lines = ['🎯 Your skills:'];
-      let any = false;
-      for (const [skill, xp] of Object.entries(u.skills || {})) {
-        const lvl = ctx.svc.economy.skillLevel(xp);
-        lines.push(`  ${skill}: Lv.${lvl} (${(xp || 0).toLocaleString('en-US')} XP)`);
-        any = true;
+      const img = await cards.renderSkills(ctx.user);
+      if (img) {
+        await ctx.replyAttachment(img, `🎯 Your skills: ${Object.entries(u.skills || {}).map(([s, xp]) => `${s} Lv.${ctx.svc.economy.skillLevel(xp)}`).join(' • ') || 'None yet'}`);
+      } else {
+        const lines = ['🎯 Your skills:'];
+        let any = false;
+        for (const [skill, xp] of Object.entries(u.skills || {})) {
+          const lvl = ctx.svc.economy.skillLevel(xp);
+          lines.push(`  ${skill}: Lv.${lvl} (${(xp || 0).toLocaleString('en-US')} XP)`);
+          any = true;
+        }
+        if (!any) lines.push('  None yet — hunt, fish, mine, farm, do GTA jobs or battle to gain XP.');
+        lines.push('💡 Each gathering level gives +1% lucky rare chance (cap 20%).');
+        await ctx.reply(lines.join('\n'));
       }
-      if (!any) lines.push('  None yet — hunt, fish, mine, farm, do GTA jobs or battle to gain XP.');
-      lines.push('💡 Each gathering level gives +1% lucky rare chance (cap 20%).');
-      await ctx.reply(lines.join('\n'));
     },
   },
   {
@@ -123,12 +133,17 @@ module.exports = [
     async execute(ctx) {
       const u = ctx.user;
       const interest = Math.floor((u.bank || 0) * ctx.config.tuning.bankInterestRate);
-      await ctx.reply(
-        `🏦 Bank: $${(u.bank || 0).toLocaleString('en-US')}\n` +
-        `💵 Wallet: $${(u.money || 0).toLocaleString('en-US')}\n` +
-        `📈 Daily interest (on !daily): $${interest} at ${(ctx.config.tuning.bankInterestRate * 100)}%\n` +
-        `Move cash with ${ctx.prefix}deposit <amt> / ${ctx.prefix}withdraw <amt>.`
-      );
+      const img = await cards.renderBank(ctx.user);
+      if (img) {
+        await ctx.replyAttachment(img, `🏦 Bank: $${(u.bank || 0).toLocaleString('en-US')} • 💵 Wallet: $${(u.money || 0).toLocaleString('en-US')} • 📈 Interest: $${interest}`);
+      } else {
+        await ctx.reply(
+          `🏦 Bank: $${(u.bank || 0).toLocaleString('en-US')}\n` +
+          `💵 Wallet: $${(u.money || 0).toLocaleString('en-US')}\n` +
+          `📈 Daily interest (on !daily): $${interest} at ${(ctx.config.tuning.bankInterestRate * 100)}%\n` +
+          `Move cash with ${ctx.prefix}deposit <amt> / ${ctx.prefix}withdraw <amt>.`
+        );
+      }
     },
   },
 ];

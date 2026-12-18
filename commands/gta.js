@@ -23,10 +23,15 @@ module.exports = [
     description: 'Commit a street crime — good money, jail risk', usage: 'crime',
     async execute(ctx) {
       const r = ctx.svc.gta.crime(ctx.user);
-      if (r.success) {
-        await ctx.reply(`🚨 Crime pays! You grabbed $${formatMoney(r.pay)}.\n⭐ Wanted level: ${r.wanted} (more wanted = easier to catch, !bribe to clear it)`);
+      const img = await cards.renderCrime(ctx.user, r);
+      if (img) {
+        await ctx.replyAttachment(img, r.success ? `🚨 Crime pays! You grabbed $${formatMoney(r.pay)}.` : `🚔 The job went wrong.${jailText(r)}`);
       } else {
-        await ctx.reply(`🚔 The job went wrong.${jailText(r)}`);
+        if (r.success) {
+          await ctx.reply(`🚨 Crime pays! You grabbed $${formatMoney(r.pay)}.\n⭐ Wanted level: ${r.wanted} (more wanted = easier to catch, !bribe to clear it)`);
+        } else {
+          await ctx.reply(`🚔 The job went wrong.${jailText(r)}`);
+        }
       }
     },
   },
@@ -35,10 +40,15 @@ module.exports = [
     description: 'Hit a big target — huge payout, double jail time if caught', usage: 'heist',
     async execute(ctx) {
       const r = ctx.svc.gta.heist(ctx.user);
-      if (r.success) {
-        await ctx.reply(`💰 HEIST SUCCESS! $${formatMoney(r.pay)}${r.gems ? ` + ${r.gems}💎` : ''}!\n⭐ Wanted level: ${r.wanted}`);
+      const img = await cards.renderHeist(ctx.user, r);
+      if (img) {
+        await ctx.replyAttachment(img, r.success ? `💰 HEIST SUCCESS! $${formatMoney(r.pay)}${r.gems ? ` + ${r.gems}💎` : ''}!` : `🚔 Heist failed! Fined $${formatMoney(r.fine)}.${jailText(r)}`);
       } else {
-        await ctx.reply(`🚔 Heist failed! Fined $${formatMoney(r.fine)}.${jailText(r)}`);
+        if (r.success) {
+          await ctx.reply(`💰 HEIST SUCCESS! $${formatMoney(r.pay)}${r.gems ? ` + ${r.gems}💎` : ''}!\n⭐ Wanted level: ${r.wanted}`);
+        } else {
+          await ctx.reply(`🚔 Heist failed! Fined $${formatMoney(r.fine)}.${jailText(r)}`);
+        }
       }
     },
   },
@@ -47,9 +57,14 @@ module.exports = [
     description: 'Street race your car for $350 ($100 entry)', usage: 'race',
     async execute(ctx) {
       const r = ctx.svc.gta.race(ctx.user);
-      await ctx.reply(r.win
-        ? `🏁 You won the race! +$${formatMoney(r.payout)} (better cars win more often — !buycar).`
-        : '🏁 You lost the race and the $100 entry fee. Upgrade your ride with !buycar.');
+      const img = await cards.renderRace(ctx.user, r);
+      if (img) {
+        await ctx.replyAttachment(img, r.win ? `🏁 You won the race! +$${formatMoney(r.payout)} (better cars win more often — !buycar).` : '🏁 You lost the race and the $100 entry fee. Upgrade your ride with !buycar.');
+      } else {
+        await ctx.reply(r.win
+          ? `🏁 You won the race! +$${formatMoney(r.payout)} (better cars win more often — !buycar).`
+          : '🏁 You lost the race and the $100 entry fee. Upgrade your ride with !buycar.');
+      }
     },
   },
   {
@@ -91,13 +106,18 @@ module.exports = [
     description: 'Your car, weapon, wanted level and jail status', usage: 'garage',
     async execute(ctx) {
       const s = ctx.svc.gta.garageStatus(ctx.user);
-      const lines = [
-        `🚗 Car: ${s.car ? `${s.car.emoji} ${s.car.label}` : 'none — !buycar'}`,
-        `🔫 Weapon: ${s.weapon ? `${s.weapon.emoji} ${s.weapon.label}` : 'none — !buyweapon'}`,
-        `⭐ Wanted: ${s.wanted}/5`,
-      ];
-      if (s.jailed) lines.push(`⛓️ In jail for ${duration(s.jailRemainingMs)} more (!bribe $500).`);
-      await ctx.reply(lines.join('\n'));
+      const img = cards.renderGarage(ctx.user);
+      if (img) {
+        await ctx.replyAttachment(img, `🚗 Car: ${s.car ? `${s.car.emoji} ${s.car.label}` : 'none'} • 🔫 Weapon: ${s.weapon ? `${s.weapon.emoji} ${s.weapon.label}` : 'none'} • ⭐ Wanted: ${s.wanted}/5`);
+      } else {
+        const lines = [
+          `🚗 Car: ${s.car ? `${s.car.emoji} ${s.car.label}` : 'none — !buycar'}`,
+          `🔫 Weapon: ${s.weapon ? `${s.weapon.emoji} ${s.weapon.label}` : 'none — !buyweapon'}`,
+          `⭐ Wanted: ${s.wanted}/5`,
+        ];
+        if (s.jailed) lines.push(`⛓️ In jail for ${duration(s.jailRemainingMs)} more (!bribe $500).`);
+        await ctx.reply(lines.join('\n'));
+      }
     },
   },
   {
@@ -195,9 +215,14 @@ module.exports = [
     description: 'Street race your car for $350 ($100 entry)', usage: 'racing',
     async execute(ctx) {
       const r = ctx.svc.gta.race(ctx.user);
-      await ctx.reply(r.win
-        ? `🏁 You won the race! +$${formatMoney(r.payout)} (better cars win more often — !buycar).`
-        : '🏁 You lost the race and the $100 entry fee. Upgrade your ride with !buycar.');
+      const img = await cards.renderRace(ctx.user, r);
+      if (img) {
+        await ctx.replyAttachment(img, r.win ? `🏁 You won the race! +$${formatMoney(r.payout)} (better cars win more often — !buycar).` : '🏁 You lost the race and the $100 entry fee. Upgrade your ride with !buycar.');
+      } else {
+        await ctx.reply(r.win
+          ? `🏁 You won the race! +$${formatMoney(r.payout)} (better cars win more often — !buycar).`
+          : '🏁 You lost the race and the $100 entry fee. Upgrade your ride with !buycar.');
+      }
     },
   },
   {
@@ -205,9 +230,14 @@ module.exports = [
     description: 'Drag race — $200 entry, $700 payout', usage: 'dragrace',
     async execute(ctx) {
       const r = ctx.svc.gta.dragrace(ctx.user);
-      await ctx.reply(r.win
-        ? `🏎️ Drag race win! +$${formatMoney(r.payout)}!`
-        : `🏎️ Drag race lost — $${formatMoney(r.entry)} entry fee gone.`);
+      const img = await cards.renderRace(ctx.user, r);
+      if (img) {
+        await ctx.replyAttachment(img, r.win ? `🏎️ Drag race win! +$${formatMoney(r.payout)}!` : `🏎️ Drag race lost — $${formatMoney(r.entry)} entry fee gone.`);
+      } else {
+        await ctx.reply(r.win
+          ? `🏎️ Drag race win! +$${formatMoney(r.payout)}!`
+          : `🏎️ Drag race lost — $${formatMoney(r.entry)} entry fee gone.`);
+      }
     },
   },
   {
@@ -215,9 +245,14 @@ module.exports = [
     description: 'Drift race — $150 entry, $500 payout', usage: 'drift',
     async execute(ctx) {
       const r = ctx.svc.gta.drift(ctx.user);
-      await ctx.reply(r.win
-        ? `🌪️ Drift win! +$${formatMoney(r.payout)}!`
-        : `🌪️ Drift failed — $${formatMoney(r.entry)} entry fee gone.`);
+      const img = await cards.renderRace(ctx.user, r);
+      if (img) {
+        await ctx.replyAttachment(img, r.win ? `🌪️ Drift win! +$${formatMoney(r.payout)}!` : `🌪️ Drift failed — $${formatMoney(r.entry)} entry fee gone.`);
+      } else {
+        await ctx.reply(r.win
+          ? `🌪️ Drift win! +$${formatMoney(r.payout)}!`
+          : `🌪️ Drift failed — $${formatMoney(r.entry)} entry fee gone.`);
+      }
     },
   },
   {

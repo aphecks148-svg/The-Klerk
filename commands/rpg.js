@@ -22,12 +22,17 @@ module.exports = [
     async execute(ctx) {
       const ps = ctx.svc.rpg.playerStats(ctx.user);
       const u = ctx.user;
-      await ctx.reply([
-        `⚔️ ${u.name} — Lv.${u.level}`,
-        `❤️ HP ${Math.floor(ps.hp)}/${ps.maxHp} • 🗡️ ATK ${ps.atk} • 🛡️ DEF ${ps.def}`,
-        `⚡ Energy ${Math.floor(u.energy || 0)}/100 • 🔫 Weapon: ${u.weapon || 'none'}`,
-        `🏅 Battles won: ${u.stats.battlesWon || 0} • Bosses: ${u.stats.bossesBeat || 0}`,
-      ].join('\n'));
+      const img = cards.renderStats(ctx.user);
+      if (img) {
+        await ctx.replyAttachment(img, `⚔️ ${u.name} — Lv.${u.level} • ❤️ HP ${Math.floor(ps.hp)}/${ps.maxHp} • 🗡️ ATK ${ps.atk} • 🛡️ DEF ${ps.def}`);
+      } else {
+        await ctx.reply([
+          `⚔️ ${u.name} — Lv.${u.level}`,
+          `❤️ HP ${Math.floor(ps.hp)}/${ps.maxHp} • 🗡️ ATK ${ps.atk} • 🛡️ DEF ${ps.def}`,
+          `⚡ Energy ${Math.floor(u.energy || 0)}/100 • 🔫 Weapon: ${u.weapon || 'none'}`,
+          `🏅 Battles won: ${u.stats.battlesWon || 0} • Bosses: ${u.stats.bossesBeat || 0}`,
+        ].join('\n'));
+      }
     },
   },
   {
@@ -35,7 +40,12 @@ module.exports = [
     description: 'Battle a monster (costs energy, damages HP)', usage: 'battle',
     async execute(ctx) {
       const r = ctx.svc.rpg.battle(ctx.user);
-      await ctx.reply(battleText(ctx, r));
+      const img = await cards.renderBattle(ctx.user, r);
+      if (img) {
+        await ctx.replyAttachment(img, r.win ? `🏆 VICTORY in ${r.rounds} rounds! +$${formatMoney(r.money)} +${r.xp} XP${r.gems ? ` +${r.gems}💎` : ''}${r.loot ? ` • loot: ${r.loot.name}` : ''}` : `💀 Defeated in ${r.rounds} rounds... +${r.xp} XP. !heal up and try again.`);
+      } else {
+        await ctx.reply(battleText(ctx, r));
+      }
     },
   },
   {
@@ -43,7 +53,12 @@ module.exports = [
     description: 'Fight today\'s boss for gems and big cash (once/day)', usage: 'boss',
     async execute(ctx) {
       const r = ctx.svc.rpg.boss(ctx.user);
-      await ctx.reply(battleText(ctx, r));
+      const img = await cards.renderBattle(ctx.user, r);
+      if (img) {
+        await ctx.replyAttachment(img, r.win ? `🏆 VICTORY in ${r.rounds} rounds! +$${formatMoney(r.money)} +${r.xp} XP${r.gems ? ` +${r.gems}💎` : ''}${r.loot ? ` • loot: ${r.loot.name}` : ''}` : `💀 Defeated in ${r.rounds} rounds... +${r.xp} XP. !heal up and try again.`);
+      } else {
+        await ctx.reply(battleText(ctx, r));
+      }
     },
   },
   {
@@ -70,14 +85,22 @@ module.exports = [
       if (!targetID) throw new Error(`Tag who you want to duel: ${ctx.prefix}duel @tag`);
       const target = ctx.store.getUser(targetID, ctx.targetName('them'));
       const r = ctx.svc.rpg.duel(ctx.user, target);
-      const lines = [
-        `⚔️ Duel: ${ctx.user.name} vs ${target.name}`,
-        ...r.log,
-        r.win ? `🏆 You won! +$${formatMoney(r.reward)} +15 XP` : `💀 You lost...`,
-        `❤️ Your HP: ${Math.floor(r.hpLeft)}/${r.maxHp} • ${target.name}'s HP: ${Math.floor(r.targetHpLeft)}/${r.maxHp}`,
-        `🏆 Arena rating: ${ctx.user.arenaRating || 1000}`,
-      ];
-      await ctx.reply(lines.join('\n'));
+      const pics = {};
+      pics[ctx.user.id] = await cards.fetchProfilePic(ctx.user.id);
+      pics[target.id] = await cards.fetchProfilePic(target.id);
+      const img = await cards.renderDuel(ctx.user, target, r);
+      if (img) {
+        await ctx.replyAttachment(img, r.win ? `🏆 You won! +$${formatMoney(r.reward)} +15 XP` : `💀 You lost...`);
+      } else {
+        const lines = [
+          `⚔️ Duel: ${ctx.user.name} vs ${target.name}`,
+          ...r.log,
+          r.win ? `🏆 You won! +$${formatMoney(r.reward)} +15 XP` : `💀 You lost...`,
+          `❤️ Your HP: ${Math.floor(r.hpLeft)}/${r.maxHp} • ${target.name}'s HP: ${Math.floor(r.targetHpLeft)}/${r.maxHp}`,
+          `🏆 Arena rating: ${ctx.user.arenaRating || 1000}`,
+        ];
+        await ctx.reply(lines.join('\n'));
+      }
     },
   },
   {
@@ -86,8 +109,18 @@ module.exports = [
     async execute(ctx) {
       const ranked = ctx.svc.rpg.arenarank(ctx.store.allUsers());
       if (!ranked.length) { await ctx.reply('No duelists yet — !duel someone to enter the arena!'); return; }
-      const lines = ranked.map((r, i) => `${i + 1}. ${r.name} — ${r.rating} rating (${r.wins}W/${r.losses}L)`);
-      await ctx.reply(`🏆 Arena Leaderboard:\n${lines.join('\n')}\nYour rating: ${ctx.user.arenaRating || 1000}`);
+      const pics = {};
+      for (const r of ranked.slice(0, 10)) {
+        const u = ctx.store.allUsers().find((x) => x.name === r.name);
+        if (u) pics[u.id] = await cards.fetchProfilePic(u.id);
+      }
+      const img = await cards.renderArena(ranked, ctx.user.name, pics);
+      if (img) {
+        await ctx.replyAttachment(img, `🏆 Arena Leaderboard — #1 ${ranked[0].name} (${ranked[0].rating} rating)`);
+      } else {
+        const lines = ranked.map((r, i) => `${i + 1}. ${r.name} — ${r.rating} rating (${r.wins}W/${r.losses}L)`);
+        await ctx.reply(`🏆 Arena Leaderboard:\n${lines.join('\n')}\nYour rating: ${ctx.user.arenaRating || 1000}`);
+      }
     },
   },
   {
@@ -193,7 +226,12 @@ module.exports = [
     description: 'Alias for the daily boss fight', usage: 'worldboss',
     async execute(ctx) {
       const r = ctx.svc.rpg.boss(ctx.user);
-      await ctx.reply(battleText(ctx, r));
+      const img = await cards.renderBattle(ctx.user, r);
+      if (img) {
+        await ctx.replyAttachment(img, r.win ? `🏆 VICTORY in ${r.rounds} rounds! +$${formatMoney(r.money)} +${r.xp} XP${r.gems ? ` +${r.gems}💎` : ''}${r.loot ? ` • loot: ${r.loot.name}` : ''}` : `💀 Defeated in ${r.rounds} rounds... +${r.xp} XP. !heal up and try again.`);
+      } else {
+        await ctx.reply(battleText(ctx, r));
+      }
     },
   },
 ];
