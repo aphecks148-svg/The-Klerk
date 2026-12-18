@@ -3,6 +3,21 @@ const cards = require('../src/cards');
 const economy = require('../src/services/economy');
 const { formatMoney, bar, duration, moneyOf } = require('../src/core/helpers');
 
+/** Transient song search results per user — cleared after use or on new search. */
+const songSearchResults = new Map(); // userID -> [{title, artist, url, source}]
+
+async function playAudio(ctx, url, title, artist) {
+  try {
+    const res = await fetch(url, { timeout: 20000 });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const buffer = Buffer.from(await res.arrayBuffer());
+    if (buffer.length > 25 * 1024 * 1024) throw new Error('Audio file too large (max 25MB).');
+    await ctx.replyAttachment(buffer, `🎵 Now playing: ${title}${artist ? ` — ${artist}` : ''}`);
+  } catch (err) {
+    await ctx.reply(`❌ Couldn't load audio: ${err.message}`);
+  }
+}
+
 function profileText(ctx) {
   const u = ctx.user;
   economy.ensureHp(u);
@@ -58,18 +73,96 @@ module.exports = [
   },
   {
     name: 'sing', aliases: ['song', 'audio'], category: 'System', cooldown: 10,
-    description: 'Play a song (send an audio file URL or use default sample)', usage: 'sing [mp3_url]',
+    description: 'Search and play a song by title and artist (Groq-powered)', usage: 'sing <title> [artist] | pick <n> | list',
     async execute(ctx) {
-      const audioUrl = ctx.args[0] || 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3';
-      try {
-        const res = await fetch(audioUrl, { timeout: 20000 });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const buffer = Buffer.from(await res.arrayBuffer());
-        if (buffer.length > 25 * 1024 * 1024) throw new Error('Audio file too large (max 25MB).');
-        await ctx.replyAttachment(buffer, '🎵 Now playing:');
-      } catch (err) {
-        await ctx.reply(`❌ Couldn't load audio: ${err.message}\nTry: ${ctx.prefix}sing <mp3_url>`);
+      const sub = String(ctx.args[0] || '').toLowerCase();
+
+      // !sing pick <n> — select from search results
+      if (sub === 'pick') {
+        const n = Number(ctx.args[1]);
+        if (!n || n < 1) throw new Error(`Usage: ${ctx.prefix}sing pick <number>`);
+        const results = songSearchResults.get(ctx.senderID) || [];
+        const item = results[n - 1];
+        if (!item) throw new Error(`No result #${n}. Use ${ctx.prefix}sing list to see results.`);
+        songSearchResults.delete(ctx.senderID);
+        await playAudio(ctx, item.url, item.title, item.artist);
+        return;
       }
+
+      // !sing list — show search results
+      if (sub === 'list') {
+        const results = songSearchResults.get(ctx.senderID) || [];
+        if (!results.length) { await ctx.reply('No search results yet. Run `!sing <title> [artist]` first.'); return; }
+        const lines = results.map((r, i) => `${i + 1}. ${r.title} — ${r.artist} (${r.source})`).join('\n');
+        await ctx.reply(`🎵 Search results:\n${lines}\n\nReply \`${ctx.prefix}sing pick <number>\` to play one.`);
+        return;
+      }
+
+      // !sing <title> [artist] — search and play
+      const title = ctx.rawArgs.trim();
+      if (!title) throw new Error(`Usage: ${ctx.prefix}sing <title> [artist] | pick <n> | list`);
+
+      // Parse title and optional artist (after "by" or "-")
+      let artist = '';
+      const byMatch = title.match(/\s+(by|-)\s+(.+)$/i);
+      if (byMatch) {
+        title = title.slice(0, byMatch.index).trim();
+        artist = byMatch[2].trim();
+      }
+
+      await ctx.reply(`🔍 Searching for "${title}"${artist ? ` by ${artist}` : ''}…`);
+
+      // Use Groq to generate search queries for where to find the audio
+      let searchQueries = [];
+      try {
+        const groqPrompt = `The user wants to listen to the song "${title}"${artist ? ` by ${artist}` : ''}. Generate 3 different search queries or likely direct MP3/audio URLs where this song might be found. Return ONLY a JSON array of strings, no other text. Example: ["https://example.com/song.mp3", "query: song title artist", "query: song title official audio"]`;
+        const groqRes = await ctx.svc.ai.ask(groqPrompt, { system: 'You are a helpful assistant that finds audio sources. Return only valid JSON arrays.' });
+        try { searchQueries = JSON.parse(groqRes); } catch { searchQueries = [groqRes]; }
+      } catch {
+        // Groq not available — fall back to direct title search
+      }
+
+      // Also add a direct query fallback
+      if (!searchQueries.length) {
+        searchQueries = [`query: ${title} ${artist}`.trim()];
+      }
+
+      // Try each query until one works
+      let played = false;
+      const candidates = [];
+      for (const q of searchQueries) {
+        if (played) break;
+        try {
+          const url = q.startsWith('http') ? q : null;
+          if (url) {
+            const res = await fetch(url, { timeout: 15000 });
+            if (res.ok && res.headers.get('content-type') && /audio|mpeg|mp3/.test(res.headers.get('content-type'))) {
+              const buffer = Buffer.from(await res.arrayBuffer());
+              if (buffer.length > 25 * 1024 * 1024) throw new Error('Audio file too large');
+              await ctx.replyAttachment(buffer, `🎵 Now playing: ${title}${artist ? ` — ${artist}` : ''}`);
+              played = true;
+              break;
+            }
+          } else {
+            // It's a search query — store as a candidate for user to pick
+            candidates.push({ title, artist, url: q, source: 'groq-search' });
+          }
+        } catch {
+          // try next
+        }
+      }
+
+      if (played) return;
+
+      // If we have candidates (search queries without direct URLs), store for selection
+      if (candidates.length) {
+        songSearchResults.set(ctx.senderID, candidates);
+        const lines = candidates.map((r, i) => `${i + 1}. ${r.title} — ${r.artist}\n   ${r.url}`).join('\n');
+        await ctx.reply(`🎵 Found ${candidates.length} possible match${candidates.length > 1 ? 'es' : ''}:\n${lines}\n\nReply \`${ctx.prefix}sing pick <number>\` to play one, or \`${ctx.prefix}sing list\` to see them again.`);
+        return;
+      }
+
+      await ctx.reply(`❌ Couldn't find audio for "${title}"${artist ? ` by ${artist}` : ''}. Try a direct URL: ${ctx.prefix}sing <mp3_url>`);
     },
   },
   {
