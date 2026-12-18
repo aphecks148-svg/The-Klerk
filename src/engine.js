@@ -7,6 +7,7 @@ const permissions = require('./core/permissions');
 const helpers = require('./core/helpers');
 const { createServices } = require('./services');
 const pokemon = require('./services/pokemon');
+const cards = require('./cards');
 
 /**
  * The dispatcher: event -> prefix -> command -> permission -> cooldown ->
@@ -67,6 +68,57 @@ function createEngine({ config = {}, registry, store, services, cooldowns } = {}
     startedAt: Date.now(),
 
     async handleEvent(event, { api } = {}) {
+      // ── Handle group join / leave log events (welcome / goodbye cards) ──
+      if (event && event.type === 'log' && event.log && event.threadID) {
+        const threadID = String(event.threadID);
+        const group = store.getGroup(threadID);
+        const et = event.log.event_type || '';
+
+        if (et === 'add_thread_members' && group.settings.welcome && api) {
+          const added = (event.log.addedParticipants || []).map(String);
+          const actor = String(event.log.actorFbId || '');
+          for (const uid of added) {
+            if (uid === engine.botID) continue;
+            try {
+              const info = await api.getUserInfo([uid]);
+              const u = info[uid] || {};
+              const name = u.name || 'New Member';
+              const card = await cards.renderWelcome(name, uid, group.settings.welcomeText);
+              if (card) {
+                await helpers.makeIo(api, { threadID, messageID: null, isGroup: true }).replyAttachment(card);
+              } else {
+                const text = group.settings.welcomeText || `👋 Welcome to the group, ${name}!`;
+                await helpers.makeIo(api, { threadID, messageID: null, isGroup: true }).reply(text);
+              }
+            } catch {
+              // ignore individual failures
+            }
+          }
+          return true;
+        }
+
+        if (et === 'remove_thread_members' && group.settings.welcome && api) {
+          const left = String(event.log.leftParticipantFbId || '');
+          if (left && left !== engine.botID) {
+            try {
+              const info = await api.getUserInfo([left]);
+              const u = info[left] || {};
+              const name = u.name || 'Member';
+              const card = await cards.renderGoodbye(name, left, group.settings.goodbyeText);
+              if (card) {
+                await helpers.makeIo(api, { threadID, messageID: null, isGroup: true }).replyAttachment(card);
+              } else {
+                const text = group.settings.goodbyeText || `👋 Sad to see you go, ${name}.`;
+                await helpers.makeIo(api, { threadID, messageID: null, isGroup: true }).reply(text);
+              }
+            } catch {
+              // ignore individual failures
+            }
+          }
+          return true;
+        }
+      }
+
       if (!event || typeof event.body !== 'string' || !event.body) return false;
       if (event.type && event.type !== 'message' && event.type !== 'message_reply') return false;
       if (event.isSelf) return false;

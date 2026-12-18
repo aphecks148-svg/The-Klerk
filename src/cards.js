@@ -2692,6 +2692,7 @@ async function renderUnfriend(user, ex) {
   renderDice,
   renderCoinflip,
   renderRPS,
+
 module.exports = {
   available,
   renderProfile,
@@ -2765,3 +2766,72 @@ module.exports = {
   renderHotOrNot,
   renderGuessAge,
 };
+
+/* ---------- WELCOME CARD — green/gold ---------- */
+
+async function renderWelcome(userName, userID, customText) {
+  const c = lib();
+  if (!c) return null;
+  const W = 920; const H = 640;
+  const canvas = c.createCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+  background(ctx, W, H, '#06d6a0');
+
+  const pic = await fetchProfilePic(userID, 160);
+
+  panel(ctx, 32, 32, W - 64, 200, 24, 'rgba(255,255,255,0.08)', '#ffd166');
+  text(ctx, '👋  WELCOME TO THE GROUP  👋', 72, 86, 44, '#ffffff');
+  text(ctx, String(userName || 'New Member').slice(0, 26), 72, 130, 32, '#ffffff');
+
+  if (pic) {
+    await drawAvatar(ctx, pic, W - 150, 120, 60, userName ? userName[0] : '?', '#ffd166');
+  } else {
+    drawAvatar(ctx, null, W - 150, 120, 60, userName ? userName[0] : '?', '#ffd166');
+  }
+
+  const gx = 72; const gw = W - 144;
+  panel(ctx, gx, 260, gw, 140, 20);
+  text(ctx, customText || `Welcome to the group, ${userName}! We are glad to have you here.`, gx + 20, 300, 24, '#ffffff');
+  text(ctx, 'Make yourself at home and enjoy your stay!', gx + 20, 340, 20, '#cfd8ff', '400');
+
+  panel(ctx, 32, H - 64, W - 64, 44, 12, 'rgba(0,0,0,0.3)');
+  text(ctx, `💬 Say hello to your new group member!`, 72, H - 26, 20, '#ffd166', '400');
+
+  return canvas.toBuffer('image/png');
+}
+
+/* ---------- GOODBYE CARD — red/gray ---------- */
+
+async function renderGoodbye(userName, userID, customText) {
+  const c = lib();
+  if (!c) return null;
+  const W = 920; const H = 640;
+  const canvas = c.createCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+  background(ctx, W, H, '#ef476f');
+
+  const pic = await fetchProfilePic(userID, 160);
+
+  panel(ctx, 32, 32, W - 64, 200, 24, 'rgba(255,255,255,0.08)', '#f78c6b');
+  text(ctx, '👋  GOODBYE  👋', 72, 86, 44, '#ffffff');
+  text(ctx, String(userName || 'Member').slice(0, 26), 72, 130, 32, '#ffffff');
+
+  if (pic) {
+    await drawAvatar(ctx, pic, W - 150, 120, 60, userName ? userName[0] : '?', '#f78c6b');
+  } else {
+    drawAvatar(ctx, null, W - 150, 120, 60, userName ? userName[0] : '?', '#f78c6b');
+  }
+
+  const gx = 72; const gw = W - 144;
+  panel(ctx, gx, 260, gw, 140, 20);
+  text(ctx, customText || `Sad to see you go, ${userName}.`, gx + 20, 300, 24, '#ffffff');
+  text(ctx, 'You will be missed in this group.', gx + 20, 340, 20, '#cfd8ff', '400');
+
+  panel(ctx, 32, H - 64, W - 64, 44, 12, 'rgba(0,0,0,0.3)');
+  text(ctx, `💬 Until we meet again!`, 72, H - 26, 20, '#ffd166', '400');
+
+  return canvas.toBuffer('image/png');
+}
+
+module.exports.renderWelcome = renderWelcome;
+module.exports.renderGoodbye = renderGoodbye;
