@@ -200,3 +200,81 @@ test('social: marry, gift and divorce move state through the shared wallet', () 
   svc.social.divorce(a);
   assert.equal(a.partner, null);
 });
+
+test('coins: add, spend, buy and sell through the service', () => {
+  const { svc } = makeSvc();
+  const u = defaultUser('u', 'U');
+  assert.equal((u.coins || 0), 0);
+
+  const added = svc.economy.addCoins(u, 100);
+  assert.equal(added, 100);
+  assert.equal(u.coins, 100);
+
+  const spent = svc.economy.spendCoins(u, 30, 'a crate');
+  assert.equal(spent, 70);
+  assert.equal(u.coins, 70);
+
+  assert.throws(() => svc.economy.spendCoins(u, 9999), /Not enough coins/);
+  assert.equal(u.coins, 70); // unchanged on failed spend
+
+  // Buy coins: $100 per coin
+  u.money = 5000;
+  const bought = svc.economy.buyCoins(u, 10);
+  assert.equal(bought.coins, 10);
+  assert.equal(bought.cost, 1000);
+  assert.equal(u.money, 4000);
+  assert.equal(u.coins, 80);
+
+  // Sell coins: $50 per coin
+  const sold = svc.economy.sellCoins(u, 20);
+  assert.equal(sold.coins, 20);
+  assert.equal(sold.total, 1000);
+  assert.equal(u.money, 5000);
+  assert.equal(u.coins, 60);
+
+  assert.throws(() => svc.economy.sellCoins(u, 9999), /only have/);
+});
+
+test('crates: all four tiers open and grant loot', () => {
+  const { svc } = makeSvc(() => 0.5); // mid-roll rng
+  const u = defaultUser('u', 'U');
+  svc.economy.addCoins(u, 5000);
+
+  const wooden = svc.crates.open(u, 'wooden');
+  assert.equal(wooden.cost, 10);
+  assert.equal(u.coins, 4990);
+  assert.ok(wooden.items.length >= 1 && wooden.items.length <= 3);
+  assert.ok(wooden.items.every((i) => i.item && i.name));
+
+  const silver = svc.crates.open(u, 'silver');
+  assert.equal(silver.cost, 50);
+  assert.equal(u.coins, 4940);
+
+  const gold = svc.crates.open(u, 'gold');
+  assert.equal(gold.cost, 200);
+  assert.equal(u.coins, 4740);
+
+  const diamond = svc.crates.open(u, 'diamond');
+  assert.equal(diamond.cost, 1000);
+  assert.equal(u.coins, 3740);
+
+  assert.throws(() => svc.crates.open(u, 'mythic'), /Unknown crate/);
+});
+
+test('crates: deterministic rare rolls with seeded rng', () => {
+  // rng always returns tiny value -> picks first weighted entry
+  const { svc } = makeSvc(() => 0.001);
+  const u = defaultUser('u', 'U');
+  svc.economy.addCoins(u, 10000);
+
+  const r = svc.crates.open(u, 'wooden');
+  assert.equal(r.items[0].item, 'stick'); // first entry in wooden loot
+  assert.equal(u.coins, 9990);
+});
+
+test('crates: insufficient coins throws', () => {
+  const { svc } = makeSvc();
+  const u = defaultUser('u', 'U');
+  // default user has 0 coins
+  assert.throws(() => svc.crates.open(u, 'wooden'), /Not enough coins/);
+});

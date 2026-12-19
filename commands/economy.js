@@ -393,6 +393,79 @@ module.exports = [
     },
   },
   {
+    name: 'coins', aliases: ['coinbalance', 'cbal'], category: 'Economy', cooldown: 3,
+    description: 'Your coin balance — premium currency for crates', usage: 'coins',
+    async execute(ctx) {
+      const u = ctx.user;
+      const coins = u.coins || 0;
+      const money = u.money || 0;
+      const lines = [
+        `🪙 Your Coins: ${coins}`,
+        `💵 Wallet: $${formatMoney(money)}`,
+        '',
+        `Buy coins: ${ctx.prefix}buycoins <amount> ($${100} per coin)`,
+        `Sell coins: ${ctx.prefix}sellcoins <amount> ($${50} per coin)`,
+        `Open crates: ${ctx.prefix}crate <wooden|silver|gold|diamond>`,
+      ];
+      await ctx.reply(lines.join('\n'));
+    },
+  },
+  {
+    name: 'buycoins', aliases: ['purchasecoins'], category: 'Economy', cooldown: 3,
+    description: 'Buy coins with cash', usage: 'buycoins <amount>',
+    async execute(ctx) {
+      const qty = parseInt(ctx.args[0], 10);
+      if (!qty || qty <= 0) throw new Error(`Usage: ${ctx.prefix}buycoins <amount>`);
+      const r = ctx.svc.economy.buyCoins(ctx.user, qty);
+      await ctx.reply(`🪙 Bought ${r.coins} coin(s) for $${formatMoney(r.cost)}!\n💵 Wallet: $${formatMoney(r.money)} • 🪙 Coins: ${r.coinsTotal}`);
+    },
+  },
+  {
+    name: 'sellcoins', aliases: ['sellcoin'], category: 'Economy', cooldown: 3,
+    description: 'Sell coins for cash', usage: 'sellcoins <amount>',
+    async execute(ctx) {
+      const qty = parseInt(ctx.args[0], 10);
+      if (!qty || qty <= 0) throw new Error(`Usage: ${ctx.prefix}sellcoins <amount>`);
+      const r = ctx.svc.economy.sellCoins(ctx.user, qty);
+      await ctx.reply(`🪙 Sold ${r.coins} coin(s) for $${formatMoney(r.total)}!\n💵 Wallet: $${formatMoney(r.money)} • 🪙 Coins left: ${r.coinsLeft}`);
+    },
+  },
+  {
+    name: 'crateshop', aliases: ['cratelist', 'cratestore'], category: 'Economy', cooldown: 3,
+    description: 'View available crates and their coin costs', usage: 'crateshop',
+    async execute(ctx) {
+      const crates = ctx.svc.crates.list();
+      const lines = ['📦 Crate Shop — open with !crate <type> (costs coins):'];
+      for (const [key, c] of Object.entries(crates)) {
+        lines.push(`${c.emoji} ${c.label} — ${c.cost} coins\n   ${c.desc}`);
+      }
+      lines.push('');
+      lines.push(`Your coins: ${ctx.user.coins || 0}`);
+      await ctx.reply(lines.join('\n'));
+    },
+  },
+  {
+    name: 'crate', aliases: ['open', 'opencrate'], category: 'Economy', cooldown: 5,
+    description: 'Open a crate for random loot (costs coins)', usage: 'crate <wooden|silver|gold|diamond>',
+    async execute(ctx) {
+      const type = (ctx.args[0] || '').toLowerCase();
+      const valid = Object.keys(ctx.svc.crates.list());
+      if (!valid.includes(type)) {
+        throw new Error(`Usage: ${ctx.prefix}crate <${valid.join('|')}>`);
+      }
+      const r = ctx.svc.crates.open(ctx.user, type);
+      const lines = [
+        `${r.crate.emoji} Opened ${r.crate.label} for ${r.cost} coins!`,
+        '',
+      ];
+      for (const item of r.items) {
+        lines.push(`${item.rare ? '✨ ' : ''}+1 ${item.name}${item.rare ? ' (RARE!)' : ''}`);
+      }
+      lines.push(`🪙 Coins left: ${r.coinsLeft}`);
+      await ctx.reply(lines.join('\n'));
+    },
+  },
+  {
     name: 'scratch', aliases: ['scratchcard'], category: 'Economy', cooldown: 3,
     description: 'Scratch card — $200, instant win or lose', usage: 'scratch',
     async execute(ctx) {

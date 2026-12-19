@@ -14,6 +14,7 @@ const quests = require('./quests');
 const pokemon = require('./pokemon');
 const stocks = require('./stocks');
 const businesses = require('./businesses');
+const crates = require('./crates');
 
 /**
  * createServices wires the pure service functions to this bot's rng, clock
@@ -45,7 +46,7 @@ function createServices({ config = {}, rng = Math.random, nowFn = Date.now } = {
   }
 
   return {
-raw: { economy, items, pets, farming, gathering, gta, rpg, games, social, ai, tools, quests, pokemon, stocks, businesses },
+raw: { economy, items, pets, farming, gathering, gta, rpg, games, social, ai, tools, quests, pokemon, stocks, businesses, crates },
     economy: {
       // pure, no env needed
       addMoney: economy.addMoney, spendMoney: economy.spendMoney,
@@ -58,6 +59,9 @@ raw: { economy, items, pets, farming, gathering, gta, rpg, games, social, ai, to
       assertPositiveInt: economy.assertPositiveInt, // was missing -> !loan crashed
       applyOverdueInterest: economy.applyOverdueInterest,
       GEM_SELL_PRICE: economy.GEM_SELL_PRICE, GEM_BUY_PRICE: economy.GEM_BUY_PRICE,
+      COIN_BUY_RATE: economy.COIN_BUY_RATE, COIN_SELL_RATE: economy.COIN_SELL_RATE,
+      addCoins: economy.addCoins, spendCoins: economy.spendCoins,
+      buyCoins: economy.buyCoins, sellCoins: economy.sellCoins,
       // env-bound (+ quest tracking)
       regen: (u) => economy.regen(u, env()),
       spendEnergy: (u, amt) => economy.spendEnergy(u, amt, env()),
@@ -128,6 +132,10 @@ raw: { economy, items, pets, farming, gathering, gta, rpg, games, social, ai, to
       ...items,
       sellItem: (u, item, qty) => { const r = items.sellItem(u, item, qty); track(u, 'earn', r.total); u.stats.soldTotal = (u.stats.soldTotal || 0) + r.total; return r; },
       sellAll: (u) => { const r = items.sellAll(u); track(u, 'earn', r.total); u.stats.soldTotal = (u.stats.soldTotal || 0) + r.total; return r; },
+    },
+    crates: {
+      list: () => crates.CRATES,
+      open: (u, type) => { const r = crates.openCrate(u, type, env()); track(u, 'crate'); return r; },
     },
     pets: {
       petStats: pets.petStats, activePet: pets.activePet, addPetXp: pets.addPetXp,
