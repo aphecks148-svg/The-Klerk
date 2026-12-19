@@ -708,6 +708,18 @@ module.exports = [
       await ctx.reply(`💸 Took $${formatMoney(amt)} from ${target.name}.\n💵 New wallet: $${formatMoney(target.money)}`);
     },
   },
+  {
+    name: 'addmymoney', aliases: ['mymoney', 'selfmoney'], category: 'Admin', permission: 'owner', cooldown: 3,
+    description: 'Add money to yourself (owner only)', usage: 'addmymoney <amount>',
+    async execute(ctx) {
+      if (!isOwner(ctx, ctx.senderID)) throw new Error('Owner only.');
+      const amt = ctx.svc.economy.assertPositiveInt(ctx.args[0], 'Amount');
+      const target = ctx.store.getUser(ctx.senderID, ctx.user.name);
+      ctx.svc.economy.addMoney(target, amt);
+      logModAction(ctx.group, ctx.senderID, ctx.user.name, ctx.senderID, target.name, 'addmymoney');
+      await ctx.reply(`💵 Added $${formatMoney(amt)} to your wallet.\n💵 New wallet: $${formatMoney(target.money)}`);
+    },
+  },
 
   /* ---------------- block / unblock (global) ---------------- */
   {
