@@ -172,7 +172,10 @@ const duels = new Map();         // duelId -> { challenger, target, challengerPe
       if (event.type && event.type !== 'message' && event.type !== 'message_reply') return false;
       if (event.isSelf) return false;
       const senderID = event.senderID != null ? String(event.senderID) : null;
-      if (!senderID || (engine.botID && senderID === String(engine.botID))) return false;
+      // Filter out our own messages, but allow owner IDs (bot may use owner's account)
+      const isOwner = config.ownerIds && config.ownerIds.includes(senderID);
+      if (!senderID || (engine.botID && senderID === String(engine.botID) && !isOwner))
+        return false;
 
       // Globally blocked users cannot run any command.
       if (store.isBlocked && store.isBlocked(senderID)) {
@@ -672,6 +675,7 @@ function loadAppState(config = {}) {
  * Real Messenger wiring (not used in tests). ws3-fca 3.5.2 shape, verified
  * against iKON: login({appState}, options, cb), listenMqtt(callback)
  * where callback receives (err, event) for every message/message_reply.
+ * Owner IDs are allowed even if they match botID (bot may use owner's account).
  */
 function connectMessenger(config, engine, { onLogin } = {}) {
   return new Promise((resolve, reject) => {
@@ -704,8 +708,9 @@ function connectMessenger(config, engine, { onLogin } = {}) {
       try { engine.botID = api.getCurrentUserID ? String(api.getCurrentUserID()) : engine.botID; } catch { /* optional */ }
       if (onLogin) onLogin(api);
       api.listenMqtt(async (err, event) => {
-        if (err) { console.error('[mqtt] error:', err); return; }
-        if (!event || event.type !== 'message' && event.type !== 'message_reply') return;
+        if (!event || event.type !== 'message' && event.type !== 'message_reply') {
+          return;
+        }
         engine.handleEvent(event, { api }).catch((e) => console.error('[engine] unhandled:', e && e.message));
       });
       resolve(api);
