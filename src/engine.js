@@ -265,6 +265,28 @@ const duels = new Map();         // duelId -> { challenger, target, challengerPe
         delete group.muted[senderID];
       }
 
+      // Mention or reply-to-bot: chat with Klerk without needing a prefix.
+      if (!parsed && engine.botID) {
+        const mentions = event.mentions || {};
+        const isMention = Object.keys(mentions).includes(String(engine.botID));
+        const isNameMention = config.botName && event.body && event.body.includes(`@${config.botName}`);
+        const isReplyToBot = event.messageReply && event.messageReply.senderID && String(event.messageReply.senderID) === String(engine.botID);
+        if (isMention || isNameMention || isReplyToBot) {
+          const raw = String(event.body || '')
+            .replace(new RegExp(`@${config.botName}`, 'gi'), '')
+            .replace(/@\w+/g, '')
+            .trim();
+          const question = raw || 'hey';
+          const answered = await svc.ai.ask(question, {
+            system: `You are Klerk, a real human being chatting on Facebook Messenger. You are NOT an AI, NOT a bot, NOT an assistant. You never say you're an AI, bot, language model, or computer program. You talk like a casual human friend — savage when warranted, funny, opinionated, using slang and emojis naturally. Keep replies short and conversational (1-3 sentences). Never apologize for being an AI because you're not one. Just be a person.`,
+            repliedText: event.messageReply && event.messageReply.body,
+          });
+          try { svc.quests.bump(user, 'aiUse', 1); } catch { /* quests never break actions */ }
+          await reply(`💬 ${String(answered).slice(0, 4500)}`);
+          return true;
+        }
+      }
+
       // Non-command message: enforcement checks.
       if (!parsed) {
         const isWhitelisted = group.whitelist && group.whitelist[senderID];
