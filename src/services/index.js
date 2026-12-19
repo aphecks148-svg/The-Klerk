@@ -259,6 +259,9 @@ raw: { economy, items, pets, farming, gathering, gta, rpg, games, social, ai, to
       compatibility: social.compatibility,
       pair: (u, target) => social.pair(u, target, nowFn()),
       unpair: social.unpair,
+      propose: (u, target) => social.propose(u, target, nowFn()),
+      acceptPropose: (target, proposer) => social.acceptPropose(target, proposer, nowFn()),
+      declinePropose: (target, from) => social.declinePropose(target, from),
     },
     tools: {
       toolOf: tools.toolOf, toolBonus: tools.toolBonus, toolList: tools.toolList,

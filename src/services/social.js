@@ -142,4 +142,47 @@ function unpair(user) {
   return ex;
 }
 
-module.exports = { INTERACTIONS, interact, gift, marry, divorce, setBestie, setCrush, removeBestie, compatibility, pair, unpair };
+/* ---------- PROPOSE — engagement flow ---------- */
+
+function propose(user, target, now = Date.now()) {
+  if (!target || !target.id) throw new Error('Tag someone to propose to.');
+  if (String(target.id) === String(user.id)) throw new Error("You can't propose to yourself.");
+  if (user.partner) throw new Error(`You're already married to ${user.partner.name}!`);
+  if (target.partner) throw new Error(`${target.name} is already married!`);
+  if (target.pendingProposal && String(target.pendingProposal.from) === String(user.id)) {
+    throw new Error(`You already have a pending proposal to ${target.name}.`);
+  }
+  target.pendingProposal = { from: String(user.id), fromName: user.name, since: now };
+  user.stats.proposalsSent = (user.stats.proposalsSent || 0) + 1;
+  return { from: user.id, fromName: user.name, to: target.id, toName: target.name };
+}
+
+function acceptPropose(targetUser, proposerUser, now = Date.now()) {
+  if (!targetUser.pendingProposal) throw new Error("You have no pending proposal to accept.");
+  if (String(targetUser.pendingProposal.from) !== String(proposerUser.id)) {
+    throw new Error("This proposal isn't from that person.");
+  }
+  if (targetUser.partner) throw new Error(`You're already married to ${targetUser.partner.name}!`);
+  if (proposerUser.partner) throw new Error(`${proposerUser.name} is already married!`);
+
+  const since = now;
+  targetUser.partner = { id: String(proposerUser.id), name: proposerUser.name, since };
+  proposerUser.partner = { id: String(targetUser.id), name: targetUser.name, since };
+  targetUser.pendingProposal = null;
+  targetUser.stats.marriages = (targetUser.stats.marriages || 0) + 1;
+  proposerUser.stats.marriages = (proposerUser.stats.marriages || 0) + 1;
+
+  return { user: targetUser, partner: proposerUser };
+}
+
+function declinePropose(targetUser, proposerId) {
+  if (!targetUser.pendingProposal) throw new Error("You have no pending proposal to decline.");
+  if (String(targetUser.pendingProposal.from) !== String(proposerId)) {
+    throw new Error("There's no proposal from that person.");
+  }
+  const fromName = targetUser.pendingProposal.fromName;
+  targetUser.pendingProposal = null;
+  return fromName;
+}
+
+module.exports = { INTERACTIONS, interact, gift, marry, divorce, setBestie, setCrush, removeBestie, compatibility, pair, unpair, propose, acceptPropose, declinePropose };

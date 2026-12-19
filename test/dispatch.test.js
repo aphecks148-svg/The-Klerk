@@ -32,7 +32,7 @@ function setup() {
 }
 
 test('end-to-end dispatch with a mock Messenger api', async () => {
-  const { engine, api, event, last } = setup();
+  const { engine, api, event, last, store } = setup();
 
   // plain chat is ignored
   assert.equal(await engine.handleEvent(event('just chatting'), { api }), false);
@@ -109,4 +109,37 @@ test('end-to-end dispatch with a mock Messenger api', async () => {
   // unpair removes the bond
   await engine.handleEvent(event('!unpair'), { api });
   assert.match(last(), /no longer paired/);
+
+  // propose: u1 proposes to u2
+  await engine.handleEvent(event('!propose @u2', 'u1', {
+    mentions: { u2: 'Partner2' }, senderName: 'Tester1',
+  }), { api });
+  assert.match(last(), /proposed/);
+  assert.match(last(), /Tester1/);
+  assert.match(last(), /Partner2/);
+
+  // declinepropose: u2 declines u1's proposal
+  await engine.handleEvent(event('!declinepropose', 'u2', {
+    mentions: { u1: 'Tester1' }, senderName: 'Partner2',
+  }), { api });
+  assert.match(last(), /declined/);
+
+  // propose again: u3 proposes to u4 (different users to avoid cooldown)
+  await engine.handleEvent(event('!propose @u4', 'u3', {
+    mentions: { u4: 'Partner4' }, senderName: 'Tester3',
+  }), { api });
+  assert.match(last(), /proposed/);
+
+  // acceptpropose: u4 accepts u3's proposal → they get married
+  await engine.handleEvent(event('!acceptpropose', 'u4', {
+    mentions: { u3: 'Tester3' }, senderName: 'Partner4',
+  }), { api });
+  assert.match(last(), /accepted/);
+  assert.match(last(), /married/);
+
+  // verify both are married in the store
+  const u3 = store.getUser('u3', 'Tester3');
+  const u4 = store.getUser('u4', 'Partner4');
+  assert.equal(u3.partner.name, 'Partner4');
+  assert.equal(u4.partner.name, 'Tester3');
 });

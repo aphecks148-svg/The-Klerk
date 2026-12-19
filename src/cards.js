@@ -2237,6 +2237,67 @@ async function renderPair(user, target, result) {
   return canvas.toBuffer('image/png');
 }
 
+/* ---------- PROPOSE — romantic proposal card ---------- */
+
+async function renderPropose(from, to) {
+  const c = lib();
+  if (!c) return null;
+  const W = 920; const H = 720;
+  const canvas = c.createCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+
+  // Romantic rose-gold gradient background
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, '#2d1a3e');
+  bg.addColorStop(0.3, '#4a1a5a');
+  bg.addColorStop(0.7, '#8a2b5a');
+  bg.addColorStop(1, '#2d1a3e');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Sparkle accents
+  ctx.fillStyle = 'rgba(255,255,255,0.12)';
+  for (let i = 0; i < 30; i++) {
+    const sx = (i * 149) % W;
+    const sy = (i * 89) % H;
+    const r = 1 + (i % 3);
+    ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Header panel
+  panel(ctx, 32, 32, W - 64, 120, 24, 'rgba(255,255,255,0.07)', '#ff6b9d', 2);
+  text(ctx, '💍  WILL YOU MARRY ME?  💍', 72, 90, 46, '#ffd166');
+  text(ctx, String(from.name || 'Someone').slice(0, 22) + '  ❤️  ' + String(to.name || 'Someone').slice(0, 22), 72, 130, 30, '#ffffff');
+
+  // Two avatars side by side
+  const pics = {};
+  pics[from.id] = await fetchProfilePic(from.id);
+  pics[to.id] = await fetchProfilePic(to.id);
+  const midX = W / 2;
+
+  await drawAvatar(ctx, pics[from.id], 170, 300, 85, from.name[0], '#ff6b9d');
+  await drawAvatar(ctx, pics[to.id], 750, 300, 85, to.name[0], '#8ecae6');
+
+  text(ctx, from.name, 100, 415, 30, '#ffffff', '700');
+  text(ctx, to.name, 750 - measureText(ctx, to.name, 30) - 40, 415, 30, '#ffffff', '700');
+
+  // Ring in the middle
+  text(ctx, '💍', midX - 40, 380, 90, '#ffd166');
+
+  // Proposal arrow
+  text(ctx, '➜', midX - 15, 510, 60, '#ff6b9d', '700');
+
+  // Decorative divider
+  text(ctx, '🌸  ♡  ♢  ♤  ♧  ♡  🌸', midX - measureText(ctx, '🌸  ♡  ♢  ♤  ♧  ♡  🌸', 20) / 2, 555, 20, 'rgba(255,255,255,0.5)', '400');
+
+  // Footer
+  panel(ctx, 32, H - 64, W - 64, 44, 12, 'rgba(0,0,0,0.3)');
+  const msg = `${from.name} is asking ${to.name} to be their forever. Say yes with \`!acceptpropose\` or decline with \`!declinepropose\`.`; 
+  text(ctx, `💬 ${msg}`, 72, H - 26, 18, '#ffd166', '400');
+
+  return canvas.toBuffer('image/png');
+}
+
 /* ---------- FRIENDS — cyan/purple social circle ---------- */
 
 async function renderFriends(user) {
@@ -2819,6 +2880,7 @@ module.exports = {
   renderCouple,
   renderShip,
   renderPair,
+  renderPropose,
   renderFriends,
   renderRelationshipStatus,
   renderAnniversary,

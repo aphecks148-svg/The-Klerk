@@ -36,7 +36,7 @@ module.exports = [
     },
   })),
   {
-    name: 'marry', aliases: ['propose'], category: 'Social', cooldown: 5,
+    name: 'marry', aliases: [], category: 'Social', cooldown: 5,
     description: 'Marry a tagged/replied user', usage: 'marry @tag',
     async execute(ctx) {
       const targetID = needTarget(ctx, 'marry');
@@ -48,6 +48,48 @@ module.exports = [
       } else {
         await ctx.reply(`💍 ${ctx.user.name} and ${p.name} are now married! Congratulations! 🎉`);
       }
+    },
+  },
+  {
+    name: 'propose', aliases: ['proposal'], category: 'Social', cooldown: 10,
+    description: 'Propose marriage to a tagged/replied user', usage: 'propose @tag',
+    async execute(ctx) {
+      const targetID = ctx.targetID();
+      if (!targetID) throw new Error(`Tag someone to propose to: ${ctx.prefix}propose @tag`);
+      const target = ctx.store.getUser(targetID, ctx.targetName('them'));
+      const result = ctx.svc.social.propose(ctx.user, target);
+      const img = await cards.renderPropose(ctx.user, target);
+      if (img) {
+        await ctx.replyAttachment(img, `💍 ${ctx.user.name} proposed to ${target.name}! They can \`!acceptpropose\` or \`!declinepropose\`.`);
+      } else {
+        await ctx.reply(`💍 ${ctx.user.name} proposed to ${target.name}! They can \`!acceptpropose\` or \`!declinepropose\`.`);
+      }
+    },
+  },
+  {
+    name: 'acceptpropose', aliases: ['acceptprop'], category: 'Social', cooldown: 3,
+    description: 'Accept a pending marriage proposal', usage: 'acceptpropose',
+    async execute(ctx) {
+      const u = ctx.user;
+      if (!u.pendingProposal) throw new Error(`You have no pending proposal to accept.`);
+      const proposer = ctx.store.getUser(u.pendingProposal.from, u.pendingProposal.fromName);
+      const r = ctx.svc.social.acceptPropose(u, proposer);
+      const img = await cards.renderMarry(u, { id: r.partner.id, name: r.partner.name });
+      if (img) {
+        await ctx.replyAttachment(img, `💍 ${u.name} accepted ${r.partner.name}'s proposal! You are now married! 🎉`);
+      } else {
+        await ctx.reply(`💍 ${u.name} accepted ${r.partner.name}'s proposal! You are now married! 🎉`);
+      }
+    },
+  },
+  {
+    name: 'declinepropose', aliases: ['decline'], category: 'Social', cooldown: 3,
+    description: 'Decline a pending marriage proposal', usage: 'declinepropose',
+    async execute(ctx) {
+      const u = ctx.user;
+      if (!u.pendingProposal) throw new Error(`You have no pending proposal to decline.`);
+      const fromName = ctx.svc.social.declinePropose(u, u.pendingProposal.from);
+      await ctx.reply(`💔 ${u.name} declined ${fromName}'s proposal.`);
     },
   },
   {
