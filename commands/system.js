@@ -6,6 +6,16 @@ const { formatMoney, bar, duration, moneyOf } = require('../src/core/helpers');
 /** Transient song search results per user — cleared after use or on new search. */
 const songSearchResults = new Map(); // userID -> [{title, artist, url, source}]
 
+/** Send the small live bot picture image right below the help menu text. */
+async function sendBotCard(ctx, { botName, ownerName, prefix, categories }) {
+  try {
+    const img = await cards.renderBotCard(botName, ownerName, prefix, categories);
+    if (img) {
+      await ctx.replyAttachment(img, `🤖 ${botName} — bot picture`);
+    }
+  } catch { /* card failures never break help */ }
+}
+
 async function playAudio(ctx, url, title, artist) {
   try {
     const res = await fetch(url, { timeout: 20000 });
@@ -68,7 +78,32 @@ module.exports = [
     description: 'Check the bot is alive', usage: 'ping',
     async execute(ctx) {
       const t = Date.now();
-      await ctx.reply(`🏓 Pong! (${Date.now() - t}ms)`);
+      await ctx.reply(`🏓 Pong! Bot is alive — ${Date.now() - t}ms`);
+    },
+  },
+  {
+    name: 'count', aliases: ['cmdcount', 'commandcount'], category: 'System', cooldown: 3,
+    description: 'Count loaded commands by category', usage: 'count',
+    async execute(ctx) {
+      const { list } = ctx.registry;
+      const byCat = new Map();
+      for (const c of list) {
+        if (!byCat.has(c.category)) byCat.set(c.category, 0);
+        byCat.set(c.category, byCat.get(c.category) + 1);
+      }
+      const catIcons = {
+        admin: '🛡️', ai: '🤖', economy: '💰', farming: '🌾', games: '🎰',
+        gta: '🚗', gathering: '🏹', pets: '🐾', pokemon: '🦄', quests: '📜',
+        rpg: '⚔️', settings: '⚙️', social: '👯', system: '⚡',
+      };
+      const lines = [`📊 ${ctx.config.botName || 'The Klerk'} — ${list.length} commands across ${byCat.size} categories · prefix: ${ctx.prefix}`];
+      lines.push('');
+      for (const [cat, n] of [...byCat.entries()].sort((a, b) => b[1] - a[1])) {
+        lines.push(`  ${catIcons[cat] || '📂'} ${cat}: ${n}`);
+      }
+      lines.push('');
+      lines.push('💡 Use !help <category> to see commands in a category.');
+      await ctx.reply(lines.join('\n'));
     },
   },
   {
@@ -177,53 +212,106 @@ module.exports = [
         byCat.get(c.category).push(c);
       }
 
-      // Savage one-liners per category.
+      // Category emojis + savage taglines.
+      const catIcons = {
+        admin: '🛡️', ai: '🤖', economy: '💰', farming: '🌾', games: '🎰',
+        gta: '🚗', gathering: '🏹', pets: '🐾', pokemon: '🦄', quests: '📜',
+        rpg: '⚔️', settings: '⚙️', social: '👯', system: '⚡',
+      };
       const savage = {
-        admin: 'Use !help admin to see the god-mode commands — only for those who think they own the chat.',
-        ai: 'Use !help ai to talk to a brain that costs more than your data plan.',
-        economy: 'Use !help economy to learn how not to be broke — your wallet will thank you.',
-        farming: 'Use !help farming to grow something besides your regrets.',
-        games: 'Use !help games to lose money faster than a casino.',
-        gta: 'Use !help gta to commit crimes from your couch.',
-        gathering: 'Use !help gathering to hunt, fish, mine like you\'re surviving the apocalypse.',
-        pets: 'Use !help pets to adopt something that won\'t leave you.',
-        pokemon: 'Use !help pokemon to catch \'em all and still be single.',
-        quests: 'Use !help quests to do chores for fake money.',
-        rpg: 'Use !help rpg to battle monsters because real life is too easy.',
-        settings: 'Use !help settings to pretend you\'re configuring something important.',
-        social: 'Use !help social to find friends you don\'t have in real life.',
-        system: 'Use !help system for the basics — like how to read this help menu.',
+        admin: 'God-mode commands — only for those who think they own the chat.',
+        ai: 'Talk to a brain that costs more than your data plan.',
+        economy: 'Learn how not to be broke — your wallet will thank you.',
+        farming: 'Grow something besides your regrets.',
+        games: 'Lose money faster than a casino.',
+        gta: 'Commit crimes from your couch.',
+        gathering: 'Hunt, fish, mine like you\'re surviving the apocalypse.',
+        pets: 'Adopt something that won\'t leave you.',
+        pokemon: 'Catch \'em all and still be single.',
+        quests: 'Do chores for fake money.',
+        rpg: 'Battle monsters because real life is too easy.',
+        settings: 'Pretend you\'re configuring something important.',
+        social: 'Find friends you don\'t have in real life.',
+        system: 'The basics — like how to read this help menu.',
       };
 
-      // If a specific category is requested, list its commands (existing behavior).
+      const bold = (s) => {
+        const map = {
+          'a':'𝐚','b':'𝐛','c':'𝐜','d':'𝐝','e':'𝐞','f':'𝐟','g':'𝐠','h':'𝐡',
+          'i':'𝐢','j':'𝐣','k':'𝐤','l':'𝐥','m':'𝐦','n':'𝐧','o':'𝐨','p':'𝐩',
+          'q':'𝐪','r':'𝐫','s':'𝐬','t':'𝐭','u':'𝐮','v':'𝐯','w':'𝐰','x':'𝐱',
+          'y':'𝐲','z':'𝐳','A':'𝐀','B':'𝐁','C':'𝐂','D':'𝐃','E':'𝐄','F':'𝐅',
+          'G':'𝐆','H':'𝐇','I':'𝐈','J':'𝐉','K':'𝐊','L':'𝐋','M':'𝐌','N':'𝐍',
+          'O':'𝐎','P':'𝐏','Q':'𝐐','R':'𝐑','S':'𝐒','T':'𝐓','U':'𝐔','V':'𝐕',
+          'W':'𝐖','X':'𝐗','Y':'𝐘','Z':'𝐙','0':'𝟎','1':'𝟏','2':'𝟐','3':'𝟑',
+          '4':'𝟒','5':'𝟓','6':'𝟔','7':'𝟕','8':'𝟖','9':'𝟗',' ':' ',
+        };
+        return String(s).split('').map((ch) => map[ch] || ch).join('');
+      };
+
+      const p = ctx.prefix;
+      const botName = ctx.config.botName || 'The Klerk';
+      const owners = (ctx.config.ownerIds || []).map(String);
+      const ownerLine = '👑 Owner: Aphecks iKon Klerk';
+
       if (wanted) {
         const matched = [...byCat.entries()].filter(([cat]) => cat.toLowerCase() === wanted);
         if (!matched.length) {
-          return await ctx.reply(`No category "${ctx.args[0]}". Try: ${[...byCat.keys()].join(', ')}`);
+          const cats = [...byCat.keys()].map((c) => `${p}help ${c}`).join(' · ');
+          return await ctx.reply(
+            `❌ No category "${ctx.args[0]}". Available:\n${cats}`
+          );
         }
-        const maxDisplay = (ctx.user.settings && ctx.user.settings.maxDisplay) || 50;
-        const lines = [`${ctx.config.botName || 'The Klerk'} — ${matched[0][1].length} commands in "${matched[0][0]}" (prefix ${ctx.prefix}):`];
-        const shown = matched[0][1].slice(0, maxDisplay);
+        const [catName, cmds] = matched[0];
+        const icon = catIcons[catName] || '📂';
+        const PAGE_SIZE = 30;
+        const page = Math.max(1, Number(ctx.args[1] || 1));
+        const totalPages = Math.ceil(cmds.length / PAGE_SIZE) || 1;
+        const safePage = Math.min(page, totalPages);
+        const start = (safePage - 1) * PAGE_SIZE;
+        const shown = cmds.slice(start, start + PAGE_SIZE);
+        const lines = [];
+        lines.push(`┌─ ${bold(botName)} — ${bold(catName.toUpperCase())} ─${'─'.repeat(Math.max(0, 30 - catName.length))}┐`);
+        lines.push(`│ ${icon} ${cmds.length} commands · Page ${safePage}/${totalPages} · prefix: ${p} · savage: ${savage[catName]} │`);
+        lines.push('├─');
         for (const c of shown) {
-          lines.push(`  ${ctx.prefix}${c.name}${c.usage ? ` ${c.usage}` : ''}`);
+          const usage = c.usage ? ` ${c.usage}` : '';
+          const desc = c.description ? `  └ ${c.description}` : '';
+          lines.push(`│ ${p}${c.name}${usage}`);
+          if (desc) lines.push(`│ ${desc}`);
         }
-        if (matched[0][1].length > maxDisplay) lines.push(`   …and ${matched[0][1].length - maxDisplay} more (use ${ctx.prefix}setmaxdisplay to raise the limit).`);
-        return await ctx.reply(lines.join('\n').slice(0, 12000));
+        lines.push('└─');
+        lines.push('');
+        if (totalPages > 1) {
+          lines.push(`📄 Page ${safePage}/${totalPages} — use ${p}help ${catName} <page> (30 per page)`);
+        }
+        lines.push(`💡 Tip: ${p}help <category> — e.g. ${p}help economy`);
+        lines.push('');
+        lines.push(`🤖 ${botName} · ${ownerLine}`);
+        await sendBotCard(ctx, { botName, ownerName: 'Aphecks iKon Klerk', prefix: p, categories: byCat });
+        await ctx.reply(lines.join('\n').slice(0, 12000));
+        return;
       }
 
-      // No category: show just the category names with hints and savage replies.
-      const lines = [`${ctx.config.botName || 'The Klerk'} — ${list.length} commands across ${byCat.size} categories (prefix ${ctx.prefix})`];
-      lines.push('');
-      lines.push('📂 CATEGORIES:');
+      // No category: beautiful category grid.
+      const lines = [];
+      lines.push(`┌─ ${bold(botName)} ─${'─'.repeat(Math.max(0, 40 - botName.length))}┐`);
+      lines.push(`│ ${list.length} commands · ${byCat.size} categories · prefix: ${p} │`);
+      lines.push(`│ ${ownerLine} │`);
+      lines.push('├──────────────────────────────────────────┤');
+      lines.push(`│ ${bold('📂 CATEGORIES')}                                                │`);
+      lines.push('├──────────────────────────────────────────┤');
       for (const [cat] of [...byCat.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
-        const hint = savage[cat] || `Use ${ctx.prefix}help ${cat} to see what this category does.`;
-        lines.push(`  • ${ctx.prefix}help ${cat} — ${byCat.get(cat).length} commands`);
-        lines.push(`    ${hint}`);
+        const icon = catIcons[cat] || '📂';
+        const count = byCat.get(cat).length;
+        const tagline = savage[cat] || '';
+        lines.push(`│ ${icon} ${p}help ${cat.padEnd(14)} │ ${count} cmd${count === 1 ? '' : 's'} · ${tagline} │`);
       }
-      lines.push('');
-      lines.push(`💡 Pick a category: ${ctx.prefix}help <name> — e.g. ${ctx.prefix}help economy`);
-      lines.push(`🗡️ Don't be shy. The commands won't bite. Much.`);
-
+      lines.push('├──────────────────────────────────────────┤');
+      lines.push(`│ 💡 ${bold('TIP')}: ${p}help <category> — e.g. ${p}help economy                                │`);
+      lines.push('│ 🗡️ Don\'t be shy. The commands won\'t bite. Much.                                         │');
+      lines.push('└──────────────────────────────────────────┘');
+      await sendBotCard(ctx, { botName, ownerName: 'Aphecks iKon Klerk', prefix: p, categories: byCat });
       await ctx.reply(lines.join('\n').slice(0, 12000));
     },
   },
@@ -231,7 +319,7 @@ module.exports = [
     name: 'uptime', aliases: ['up'], category: 'System', cooldown: 5,
     description: 'How long the bot has been online', usage: 'uptime',
     async execute(ctx) {
-      await ctx.reply(`⏱️ Online for ${duration(Date.now() - ctx.engine.startedAt)} (${ctx.registry.list.length} commands loaded).`);
+      await ctx.reply(`⏱️ ONLINE — Up for ${duration(Date.now() - ctx.engine.startedAt)} · ${ctx.registry.list.length} commands loaded`);
     },
   },
   {
@@ -244,7 +332,7 @@ module.exports = [
       if (img) {
         await ctx.replyAttachment(img, `🪪 ${u.name} (${u.id})\n🧵 Thread: ${ctx.threadID}`);
       } else {
-        await ctx.reply(`🪪 User id: ${target}\n🧵 Thread id: ${ctx.threadID}\n👤 You: ${ctx.senderID}${target !== ctx.senderID ? ` (target: ${ctx.targetName('them')})` : ''}`);
+        await ctx.reply(`🪪 USER ID\n─────────\n👤 Name: ${u.name}\n🆔 User ID: ${target}\n🧵 Thread ID: ${ctx.threadID}${target !== ctx.senderID ? `\n🎯 Target: ${ctx.targetName('them')}` : ''}`);
       }
     },
   },
@@ -373,6 +461,349 @@ module.exports = [
       });
       lines.push('', '💡 Tap any link to open the image.');
       await ctx.reply(lines.join('\n'));
+    },
+  },
+  {
+    name: 'emoji', aliases: ['emojimean', 'emomean'], category: 'System', cooldown: 3,
+    description: 'Look up the meaning of an emoji', usage: 'emoji <emoji>',
+    async execute(ctx) {
+      const input = String(ctx.args[0] || '').trim();
+      if (!input) throw new Error(`Usage: ${ctx.prefix}emoji <emoji>`);
+      const char = input[0];
+      const cp = char.codePointAt(0).toString(16).toUpperCase();
+      const names = {
+        '😂': 'Face with Tears of Joy — laughing hard',
+        '😭': 'Loudly Crying Face — overwhelmed (happy or sad)',
+        '😍': 'Smiling Face with Heart-Eyes — love / adoration',
+        '🔥': 'Fire — lit, amazing, hot, savage',
+        '💀': 'Skull — dead from laughter or embarrassment',
+        '💯': 'Hundred Points — perfect, keep it real',
+        '🙄': 'Face with Rolling Eyes — annoyed, sarcastic',
+        '🤔': 'Thinking Face — pondering, suspicious',
+        '🤣': 'Rolling on the Floor Laughing — dying of laughter',
+        '🥺': 'Pleading Face — puppy eyes, begging',
+        '😎': 'Smiling Face with Sunglasses — cool, confident',
+        '😈': 'Smiling Face with Horns — mischievous, naughty',
+        '🙈': 'See-No-Evil Monkey — ignoring something',
+        '🙉': 'Hear-No-Evil Monkey — ignoring something',
+        '🙊': 'Speak-No-Evil Monkey — staying quiet',
+        '💅': 'Nail Polish — sassy, unbothered, fancy',
+        '👁️👄👁️': 'It Is What It Is — shocked, speechless',
+        '🤡': 'Clown Face — foolish, clown behavior',
+        '💅✨': 'Nails + Sparkles — doing it with flair',
+        '🫠': 'Melting Face — embarrassed, overwhelmed, sinking',
+        '🥶': 'Cold Face — freezing, "cold" burn',
+        '🤬': 'Face with Symbols on Mouth — furious, swearing',
+        '😩': 'Weary Face — exhausted, done with everything',
+        '🙃': 'Upside-Down Face — irony, sarcasm, chaos',
+        '🙂': 'Slightly Smiling Face — passive aggressive, fake happy',
+        '🫡': 'Saluting Face — respect, yes sir',
+        '💅🏻': 'Nail Polish (light skin tone) — sassy, unbothered',
+        '🤍': 'White Heart — pure love, sympathy',
+        '🖤': 'Black Heart — dark love, goth, soulmate',
+        '💔': 'Broken Heart — heartbroken, sad',
+        '❤️': 'Red Heart — love, affection',
+        '🧡': 'Orange Heart — care, comfort',
+        '💛': 'Yellow Heart — friendship, happiness',
+        '💚': 'Green Heart — nature, jealousy, health',
+        '💙': 'Blue Heart — trust, calm, loyalty',
+        '💜': 'Purple Heart — compassion, luxury',
+        '🤎': 'Brown Heart — comfort, support',
+        '😊': 'Smiling Face with Smiling Eyes — warm, genuine',
+        '😁': 'Beaming Face with Smiling Eyes — excited, happy',
+        '🥰': 'Smiling Face with Hearts — adored, loved up',
+        '😇': 'Smiling Face with Halo — innocent, angelic',
+        '🤗': 'Hugging Face — hugs, affection',
+        '🤨': 'Face with Raised Eyebrow — skeptical, suspicious',
+        '😬': 'Grimacing Face — awkward, nervous',
+        '😳': 'Flushed Face — embarrassed, shocked',
+        '🥴': 'Woozy Face — drunk, dizzy, tired',
+        '😴': 'Sleeping Face — bored, asleep',
+        '🤫': 'Shushing Face — quiet, secret',
+        '🤭': 'Face with Hand Over Mouth — giggling, surprised',
+        '🤥': 'Lying Face — liar, Pinocchio',
+        '😴': 'Sleeping Face — zzz, bored',
+        '🫣': 'Face with Peeking Eye — curious, shy',
+        '🤯': 'Exploding Head — mind blown, shocked',
+        '😵‍💫': 'Face with Spiral Eyes — dizzy, confused',
+        '🤓': 'Nerd Face — smart, geeky',
+        '🧐': 'Face with Monocle — inspecting, fancy',
+        '😺': 'Grinning Cat — happy cat',
+        '😸': 'Grinning Cat with Smiling Eyes — cat happy',
+        '😹': 'Cat with Tears of Joy — cat laughing',
+        '🙀': 'Weary Cat — shocked cat',
+        '😿': 'Crying Cat — sad cat',
+        '😾': 'Pouting Cat — angry cat',
+        '👋': 'Waving Hand — hello, goodbye',
+        '🤚': 'Raised Back of Hand — stop, hold up',
+        '🖐️': 'Hand with Fingers Splayed — open hand',
+        '✋': 'Raised Hand — high five, stop',
+        '🖖': 'Vulcan Salute — live long and prosper',
+        '👌': 'OK Hand — perfect, okay',
+        '🤌': 'Pinched Fingers — Italian gesture, what do you want',
+        '🤏': 'Pinching Hand — small amount, almost',
+        '✌️': 'Victory Hand — peace, victory',
+        '🤞': 'Crossed Fingers — hoping, luck',
+        '🤟': 'Love-You Gesture — I love you (ASL)',
+        '🤘': 'Sign of the Horns — rock on',
+        '👈': 'Backhand Index Pointing Left — look here',
+        '👉': 'Backhand Index Pointing Right — look there',
+        '👆': 'Backhand Index Pointing Up — look up',
+        '🖕': 'Middle Finger — f you, rude',
+        '👇': 'Backhand Index Pointing Down — look below',
+        '☝️': 'Index Pointing Up — number one, wait',
+        '👍': 'Thumbs Up — good, approve',
+        '👎': 'Thumbs Down — bad, disapprove',
+        '✊': 'Raised Fist — power, solidarity',
+        '👊': 'Oncoming Fist — punch, fist bump',
+        '🤛': 'Left-Facing Fist — fist bump',
+        '🤜': 'Right-Facing Fist — fist bump',
+        '👏': 'Clapping Hands — applause',
+        '🙌': 'Raised Hands — celebration, praise',
+        '👐': 'Open Hands — openness, hug',
+        '🤲': 'Palms Up Together — prayer, begging',
+        '🤝': 'Handshake — deal, agreement',
+        '🙏': 'Folded Hands — please, thank you, prayer',
+        '✍️': 'Writing Hand — writing, signing',
+        '💅': 'Nail Polish — sassy, fancy',
+        '🤳': 'Selfie — selfie, camera',
+        '💪': 'Flexed Biceps — strong, workout',
+        '🦾': 'Mechanical Arm — cyborg, strong',
+        '🦿': 'Mechanical Leg — prosthetic, strong',
+        '🦵': 'Leg — kick, leg',
+        '🦶': 'Foot — foot, step',
+        '👣': 'Footprints — walking, steps',
+        '💋': 'Kiss Mark — kiss, love',
+        '👄': 'Mouth — speaking, lips',
+        '👅': 'Tongue — playful, suggestive',
+        '👂': 'Ear — listening',
+        '👃': 'Nose — smell',
+        '🧠': 'Brain — thinking, smart',
+        '🫀': 'Anatomical Heart — heart, health',
+        '🫁': 'Lungs — breathing, health',
+        '🦷': 'Tooth — tooth, dentist',
+        '🦴': 'Bone — bone, skeleton',
+        '👁️': 'Eye — watching, seeing',
+        '👅': 'Tongue — playful',
+        '👃': 'Nose — smell, sniff',
+        '🫂': 'People Hugging — hug, support',
+        '👯': 'People with Bunny Ears — party, fun',
+        '👭': 'Two Women Holding Hands — friendship',
+        '👬': 'Two Men Holding Hands — friendship',
+        '👫': 'Woman and Man Holding Hands — couple',
+        '👨‍❤️‍👨': 'Two Men in Love — gay couple',
+        '👩‍❤️‍👩': 'Two Women in Love — lesbian couple',
+        '💏': 'Kiss — couple kissing',
+        '💑': 'Couple with Heart — romance',
+        '👨‍👩‍👧': 'Family — mom dad daughter',
+        '👨‍👩‍👦': 'Family — mom dad son',
+        '👨‍👨‍👦': 'Family — two dads son',
+        '👩‍👩‍👧': 'Family — two moms daughter',
+        '🗣️': 'Speaking Head — talking, announcement',
+        '👤': 'Bust in Silhouette — user, profile',
+        '👥': 'Busts in Silhouette — users, group',
+        '👣': 'Footprints — walking',
+        '🖼️': 'Framed Picture — art, frame',
+        '🎨': 'Artist Palette — art, creative',
+        '🧵': 'Thread — thread, sewing',
+        '🧶': 'Yarn — knitting, craft',
+        '👓': 'Glasses — reading, nerdy',
+        '🕶️': 'Sunglasses — cool, mysterious',
+        '🎩': 'Top Hat — fancy, formal',
+        '🧢': 'Billed Cap — cap, lying (slang)',
+        '👑': 'Crown — royalty, king, queen',
+        '👒': "Woman's Hat — sun hat",
+        '🎓': 'Graduation Cap — education, graduation',
+        '🧢': 'Billed Cap — baseball cap',
+        '⛑️': 'Rescue Worker Helmet — rescue, safety',
+        '🪖': 'Military Helmet — army, war',
+        '⚔️': 'Crossed Swords — battle, fight',
+        '🛡️': 'Shield — protection, defense',
+        '🔧': 'Wrench — tools, fix',
+        '🔨': 'Hammer — build, smash',
+        '🛠️': 'Hammer and Wrench — tools, repair',
+        '⚙️': 'Gear — settings, mechanics',
+        '🧰': 'Toolbox — tools, ready',
+        '🧪': 'Test Tube — science, experiment',
+        '🧫': 'Petri Dish — bacteria, culture',
+        '🧬': 'DNA — genetics, biology',
+        '🔬': 'Microscope — science, lab',
+        '🔭': 'Telescope — space, stars',
+        '📡': 'Satellite — signal, space',
+        '⚡': 'High Voltage — energy, power, lightning',
+        '🔋': 'Battery — power, charge',
+        '🪫': 'Low Battery — dying, tired',
+        '🔌': 'Electric Plug — power, connect',
+        '💡': 'Light Bulb — idea, bright',
+        '🔦': 'Flashlight — dark, light',
+        '🕯️': 'Candle — light, vigil, prayer',
+        '🏮': 'Red Paper Lantern — festival, China',
+        '🪔': 'Diya Lamp — festival, light',
+        '🪄': 'Magic Wand — magic, spell',
+        '🧿': 'Nazar Amulet — evil eye, protection',
+        '🪬': 'Hamsa — protection, hand',
+        '🔮': 'Crystal Ball — future, magic',
+        '🧿': 'Evil Eye — protection',
+        '🪄': 'Magic Wand — magic',
+        '📿': 'Prayer Beads — prayer, religion',
+        '💈': 'Barber Pole — haircut',
+        '⚕️': 'Medical Symbol — health, medicine',
+        '🧩': 'Puzzle Piece — puzzle, missing piece',
+        '🧮': 'Abacus — math, calculation',
+        '🧭': 'Compass — direction, travel',
+        '🌡️': 'Thermometer — temperature, fever',
+        '🧪': 'Test Tube — science',
+        '🧫': 'Petri Dish — bacteria',
+        '🧬': 'DNA — genetics',
+        '🦠': 'Microbe — virus, germ, sick',
+        '💊': 'Pill — medicine, health',
+        '💉': 'Syringe — vaccine, injection',
+        '🩸': 'Drop of Blood — blood, injury',
+        '🩹': 'Adhesive Bandage — heal, hurt',
+        '🩺': 'Stethoscope — doctor, health',
+        '🚪': 'Door — exit, enter',
+        '🛗': 'Elevator — lift, floor',
+        '🪞': 'Mirror — reflection, self',
+        '🪟': 'Window — view, house',
+        '🚪': 'Door — entrance, exit',
+        '🛏️': 'Bed — sleep, rest',
+        '🛋️': 'Couch — sit, relax',
+        '🪑': 'Chair — sit, furniture',
+        '🚽': 'Toilet — bathroom, poop',
+        '🚿': 'Shower — wash, clean',
+        '🛁': 'Bathtub — bath, relax',
+        '🧼': 'Soap — clean, wash',
+        '🧽': 'Sponge — clean, absorb',
+        '🧴': 'Lotion Bottle — lotion, moisturize',
+        '🧷': 'Safety Pin — fix, punk',
+        '🧹': 'Broom — clean, sweep',
+        '🧺': 'Basket — laundry, carry',
+        '🧻': 'Toilet Paper — bathroom, wipe',
+        '🪣': 'Bucket — carry, clean',
+        '🧼': 'Soap — clean',
+        '🧽': 'Sponge — clean',
+        '🚬': 'Cigarette — smoke, tobacco',
+        '⚰️': 'Coffin — death, funeral',
+        '🪦': 'Headstone — grave, RIP',
+        '💀': 'Skull — death, dead',
+        '☠️': 'Skull and Crossbones — danger, poison',
+        '🪓': 'Axe — chop, wood',
+        '🔪': 'Kitchen Knife — cook, cut, danger',
+        '🗡️': 'Dagger — weapon, fight',
+        '⚔️': 'Crossed Swords — battle',
+        '🛡️': 'Shield — defend',
+        '🏹': 'Bow and Arrow — hunt, aim',
+        '🔫': 'Pistol — gun, shoot',
+        '💣': 'Bomb — explode, danger',
+        '🧨': 'Firecracker — celebrate, explode',
+        '🎆': 'Fireworks — celebrate, party',
+        '🎇': 'Sparkler — celebrate, light',
+        '✨': 'Sparkles — magic, clean, pretty',
+        '💫': 'Dizzy — dizzy, magical',
+        '🌟': 'Glowing Star — wish, star',
+        '⭐': 'Star — star, favorite',
+        '🌠': 'Shooting Star — wish, meteor',
+        '🌌': 'Milky Way — space, galaxy',
+        '☀️': 'Sun — bright, day, hot',
+        '🌙': 'Crescent Moon — night, sleep',
+        '🌚': 'New Moon Face — creepy moon',
+        '🌝': 'Full Moon Face — bright moon',
+        '🌞': 'Sun with Face — sunny, happy',
+        '🌛': 'First Quarter Moon Face — night',
+        '🌜': 'Last Quarter Moon Face — night',
+        '🌤️': 'Sun Behind Small Cloud — partly cloudy',
+        '🌥️': 'Sun Behind Large Cloud — cloudy',
+        '🌦️': 'Sun Behind Rain Cloud — rain and sun',
+        '🌧️': 'Rain Cloud — rain, sad',
+        '🌨️': 'Snow Cloud — snow, cold',
+        '🌩️': 'Thunder Cloud — storm, lightning',
+        '🌪️': 'Tornado — storm, destroy',
+        '🌫️': 'Fog — foggy, unclear',
+        '🌬️': 'Wind Face — windy, blow',
+        '🌀': 'Cyclone — dizzy, whirlpool',
+        '🌈': 'Rainbow — hope, pride, after rain',
+        '🌂': 'Closed Umbrella — rain, dry',
+        '☂️': 'Umbrella — rain, protect',
+        '☔': 'Umbrella with Rain Drops — raining',
+        '☔': 'Umbrella with Rain Drops — rainy day',
+        '🧭': 'Compass — navigate',
+        '🗺️': 'World Map — travel, world',
+        '🗾': 'Map of Japan — Japan',
+        '🏔️': 'Snow-Capped Mountain — mountain, cold',
+        '🌋': 'Volcano — erupt, danger',
+        '🗻': 'Mount Fuji — Japan, mountain',
+        '🏕️': 'Camping — outdoors, tent',
+        '🏖️': 'Beach with Umbrella — vacation, summer',
+        '🏜️': 'Desert — hot, dry, sand',
+        '🏝️': 'Desert Island — stranded, vacation',
+        '🏞️': 'National Park — nature, outdoors',
+        '🏟️': 'Stadium — sports, concert',
+        '🏛️': 'Classical Building — government, law',
+        '🏗️': 'Building Construction — build, work',
+        '🧱': 'Brick — build, wall',
+        '🏢': 'Office Building — work, business',
+        '🏥': 'Hospital — health, sick',
+        '🏦': 'Bank — money, finance',
+        '🏨': 'Hotel — stay, travel',
+        '🏪': 'Convenience Store — shop, buy',
+        '🏫': 'School — learn, education',
+        '🏬': 'Department Store — shop, mall',
+        '🏭': 'Factory — industry, work',
+        '🏯': 'Japanese Castle — Japan, history',
+        '🏰': 'Castle — fairy tale, history',
+        '💒': 'Wedding — marriage, love',
+        '🏠': 'House — home, live',
+        '🏡': 'House with Garden — home, yard',
+        '🏘️': 'Houses — neighborhood, homes',
+        '🏚️': 'Derelict House — abandoned, broken',
+        '🏗️': 'Building Construction — constructing',
+        '🏭': 'Factory — industrial',
+        '🏢': 'Office — work',
+        '🏥': 'Hospital — medical',
+        '🏦': 'Bank — money',
+        '🏨': 'Hotel — lodging',
+        '🏪': 'Store — shop',
+        '🏫': 'School — study',
+        '🏬': 'Mall — shopping',
+        '🏥': 'Hospital — health',
+        '🏪': 'Convenience — shop',
+        '🏫': 'School — learn',
+        '🏬': 'Store — shop',
+        '🏭': 'Factory — make',
+        '🏯': 'Castle — Japan',
+        '🏰': 'Castle — Europe',
+        '💒': 'Wedding — marry',
+        '🗼': 'Tokyo Tower — Japan, tower',
+        '🗽': 'Statue of Liberty — USA, freedom',
+        '⛪': 'Church — religion, pray',
+        '🕌': 'Mosque — religion, pray',
+        '🕍': 'Synagogue — religion, pray',
+        '🕋': 'Kaaba — Mecca, Islam',
+        '⛩️': 'Shinto Shrine — Japan, religion',
+        '🛕': 'Hindu Temple — religion, pray',
+        '🗿': 'Moai — Easter Island, statue',
+        '🗼': 'Tower — city, view',
+        '🗽': 'Liberty — freedom, USA',
+        '⛪': 'Church — pray',
+        '🕌': 'Mosque — pray',
+        '🕍': 'Synagogue — pray',
+        '🕋': 'Kaaba — Mecca',
+        '⛩️': 'Shrine — Japan',
+        '🛕': 'Temple — pray',
+        '🗿': 'Moai — statue',
+        '🗿': 'Moai Head — mysterious',
+        '🗽': 'Statue of Liberty — NYC',
+        '🗼': 'Tokyo Tower — Japan',
+        '⛪': 'Church — religious',
+        '🕌': 'Mosque — religious',
+        '🕍': 'Synagogue — religious',
+        '🕋': 'Kaaba — Islamic',
+        '⛩️': 'Shrine — Shinto',
+        '🛕': 'Temple — Hindu',
+        '🗿': 'Moai — mysterious',
+      };
+      const meaning = names[char] || `No known meaning for "${char}" (U+${cp}) — it might be a rare or custom emoji.`;
+      await ctx.reply(`🔤 EMOJI MEANING\n─────────────\nEmoji: ${char}\nMeaning: ${meaning}\nCode: U+${cp}`);
     },
   },
 ];

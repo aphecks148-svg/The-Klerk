@@ -44,6 +44,25 @@ const duels = new Map();         // duelId -> { challenger, target, challengerPe
 
   function pickEmoji(pool) { return pool[Math.floor(Math.random() * pool.length)]; }
 
+  const SAVAGE_ERRORS = [
+    `💥 That blew up in your face.`,
+    `🗑️ Trash attempt. Try again.`,
+    `🙄 Seriously? That didn't work.`,
+    `💩 Epic fail.`,
+    `🤡 Nice one, genius.`,
+    `🔥 And that's how you crash and burn.`,
+    `😬 Yikes. Not your finest moment.`,
+    `📉 That aged like milk.`,
+    `🚨 Operation: disaster.`,
+    `💀 Rip. That hurt to watch.`,
+    `🤦 Even a potato could've done better.`,
+    `🎭 Clown moment brought to you by you.`,
+    `⚡ Something broke and honestly? Same.`,
+    `🌶️ Too hot to handle — you got burned.`,
+    `🎯 You missed. Badly.`,
+  ];
+  function savageError() { return pickEmoji(SAVAGE_ERRORS); }
+
   function isRecent(event) {
     const ts = event && event.timestamp;
     if (!ts) return true;
@@ -168,6 +187,18 @@ const duels = new Map();         // duelId -> { challenger, target, challengerPe
       const io = helpers.makeIo(api, event);
       const reply = io.reply;
 
+      // Track message count and history for this chat (admin commands use it).
+      group.msgCount = (group.msgCount || 0) + 1;
+      if (!group.msgHistory) group.msgHistory = [];
+      group.msgHistory.push({
+        senderID,
+        senderName: event.senderName || 'User',
+        body: event.body,
+        at: Date.now(),
+      });
+      if (group.msgHistory.length > 20) group.msgHistory = group.msgHistory.slice(-20);
+      store.saveSoon();
+
       // Antibot: block known bots when enabled.
       if (group.settings.antibot && group.botBlockList && group.botBlockList[senderID]) {
         await reply('🤖 Bots are not allowed in this group.');
@@ -234,6 +265,28 @@ const duels = new Map();         // duelId -> { challenger, target, challengerPe
         delete group.muted[senderID];
       }
 
+      // Mention or reply-to-bot: chat with Klerk without needing a prefix.
+      if (!parsed && engine.botID) {
+        const mentions = event.mentions || {};
+        const isMention = Object.keys(mentions).includes(String(engine.botID));
+        const isNameMention = config.botName && event.body && event.body.includes(`@${config.botName}`);
+        const isReplyToBot = event.messageReply && event.messageReply.senderID && String(event.messageReply.senderID) === String(engine.botID);
+        if (isMention || isNameMention || isReplyToBot) {
+          const raw = String(event.body || '')
+            .replace(new RegExp(`@${config.botName}`, 'gi'), '')
+            .replace(/@\w+/g, '')
+            .trim();
+          const question = raw || 'hey';
+          const answered = await svc.ai.ask(question, {
+            system: `You are Klerk, a real human being chatting on Facebook Messenger. You are NOT an AI, NOT a bot, NOT an assistant. You never say you're an AI, bot, language model, or computer program. You talk like a casual human friend — savage when warranted, funny, opinionated, using slang and emojis naturally. Keep replies short and conversational (1-3 sentences). Never apologize for being an AI because you're not one. Just be a person.`,
+            repliedText: event.messageReply && event.messageReply.body,
+          });
+          try { svc.quests.bump(user, 'aiUse', 1); } catch { /* quests never break actions */ }
+          await reply(`💬 ${String(answered).slice(0, 4500)}`);
+          return true;
+        }
+      }
+
       // Non-command message: enforcement checks.
       if (!parsed) {
         const isWhitelisted = group.whitelist && group.whitelist[senderID];
@@ -285,23 +338,51 @@ const duels = new Map();         // duelId -> { challenger, target, challengerPe
           slowmodeMap.set(spamKey, now);
         }
 
-        // Check for a pokemon catch attempt
-        const spawn = group.pokemonSpawn;
-        if (spawn && spawn.active && Date.now() < spawn.expiresAt) {
-          const guess = String(event.body).trim();
-          const result = pokemon.tryCatch(group, user, guess, Math.random, Date.now());
-          if (result.error) {
-            await reply(`❓ ${result.error}`);
+        // Auto-spawn pokemon every 15 minutes when enabled (default ON in every GC).
+        let justSpawned = false;
+        if (group.settings.pokemonAutoSpawn !== false && api && event.isGroup) {
+          const spawnIntervalMs = (pokemon.SPAWN_INTERVAL_MIN || 15) * 60 * 1000;
+          const lastSpawn = group.pokemonLastSpawnAt || 0;
+          if (!group.pokemonSpawn || !group.pokemonSpawn.active) {
+            if (now - lastSpawn >= spawnIntervalMs) {
+              const pokeSpawn = svc.pokemon.spawn(group, Math.random, now);
+              const io = helpers.makeIo(api, { threadID, messageID: null, isGroup: true });
+              await io.reply(`🦄 A wild ${pokeSpawn.emoji} ${pokeSpawn.name} (${pokeSpawn.rarity}) has appeared! Type its name to catch it. Expires in ${pokemon.SPAWN_WINDOW_MIN} minutes.`);
+              justSpawned = true;
+            }
+          }
+        }
+
+        // Check for a pokemon catch attempt (skip if we just spawned on this message).
+        if (!justSpawned) {
+          const spawn = group.pokemonSpawn;
+          if (spawn && spawn.active && Date.now() < spawn.expiresAt) {
+            const guess = String(event.body).trim();
+            const result = pokemon.tryCatch(group, user, guess, Math.random, Date.now());
+            if (result.error) {
+              await reply(`❓ ${result.error}`);
+              return true;
+            }
+            if (result.caught) {
+              await reply(`🎯 You caught ${result.emoji} ${result.name} (${result.rarity})! CP ${result.cp}.`);
+            } else {
+              await reply(`😞 ${result.error}`);
+            }
             return true;
           }
-          if (result.caught) {
-            await reply(`🎯 You caught ${result.emoji} ${result.name} (${result.rarity})! CP ${result.cp}.`);
-          } else {
-            await reply(`😞 ${result.error}`);
-          }
-          return true;
         }
-        return false;
+
+        // Default reply for any non-command message that passed enforcement.
+        const savageHi = [
+          `👋 I see you typing, but I only respond to commands. Try ${prefix}help.`,
+          `🤨 Cool story bro. Try ${prefix}help instead.`,
+          `📵 That's not a command. Use ${prefix}help if you need direction.`,
+          `🙃 Adorable. But not a command. ${prefix}help is your friend.`,
+          `🦴 Fetch? No. Commands? Yes. Start with ${prefix}help.`,
+          `🎯 You're aiming at nothing. Try ${prefix}help.`,
+        ];
+        await reply(pickEmoji(savageHi));
+        return true;
       }
 
       const cmd = engine.registry.byName.get(parsed.name);
@@ -365,7 +446,7 @@ const duels = new Map();         // duelId -> { challenger, target, challengerPe
         }
       } catch (err) {
         console.error(`[engine] ${prefix}${cmd.name} failed for ${senderID}:`, err);
-        await reply(`⚠️ ${err && err.message ? err.message : 'Something went wrong.'}`);
+        await reply(`${savageError()} ${err && err.message ? err.message : 'What even was that.'}`);
         if (group.settings.autoreact !== false && config.autoReact !== false && isRecent(event)) {
           await io.react(pickEmoji(REACTION_EMOJIS.failure));
         }
@@ -588,8 +669,8 @@ function loadAppState(config = {}) {
 }
 
 /**
- * Real Messenger wiring (not used in tests). ws3-fca 3.5.2 shape, verified
- * against iKON: login({appState}, options, cb), events from the emitter
+ * Real Messenger wiring (not used in tests). ws3-fca 2.0.1 shape:
+ * login(cookie, options, cb) — cookie passed directly as first arg.
  * api.listenMqtt() returns, messages of type message/message_reply.
  */
 function connectMessenger(config, engine, { onLogin } = {}) {
@@ -615,7 +696,7 @@ function connectMessenger(config, engine, { onLogin } = {}) {
       autoReconnect: true,
     };
 
-    fcaLogin({ appState }, options, (err, api) => {
+    fcaLogin(appState, options, (err, api) => {
       if (err || !api) {
         reject(new Error(`Login failed: ${(err && err.message) || 'no api returned'} — check your APPSTATE.`));
         return;

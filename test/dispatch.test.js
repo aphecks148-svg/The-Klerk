@@ -34,8 +34,9 @@ function setup() {
 test('end-to-end dispatch with a mock Messenger api', async () => {
   const { engine, api, event, last, store } = setup();
 
-  // plain chat is ignored
-  assert.equal(await engine.handleEvent(event('just chatting'), { api }), false);
+  // plain chat gets a default reply now
+  assert.equal(await engine.handleEvent(event('just chatting'), { api }), true);
+  assert.match(last(), /help/);
 
   // ping + cooldown
   assert.equal(await engine.handleEvent(event('!ping'), { api }), true);

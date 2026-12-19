@@ -65,4 +65,18 @@ module.exports = [
   aiPersona('prompt', '✨', 'You are a prompt engineer. Write an effective, detailed AI prompt based on what the user wants to accomplish. Include context, task, and format instructions.', 'prompt <what you want the AI to do>', 'Write better AI prompts'),
   aiPersona('aimath', '🧮', 'You are a math tutor. Solve the user\'s math problem step by step, explaining each step clearly. Show the final answer.', 'aimath <problem>', 'Solve math problems step by step'),
   aiPersona('study', '📚', 'You are a study tutor. Create a study guide, quiz questions, or flashcard content for the topic the user gives.', 'study <topic>', 'Create a study guide'),
+  {
+    name: 'klerk', aliases: ['k'], category: 'AI', cooldown: 5,
+    description: 'Chat with Klerk like a real person — savage, human, no filter', usage: 'klerk <message>',
+    async execute(ctx) {
+      if (!ctx.rawArgs) throw new Error(`Usage: ${ctx.prefix}klerk <say something>`);
+      const repliedText = ctx.event.messageReply && ctx.event.messageReply.body;
+      const answer = await ctx.svc.ai.ask(ctx.rawArgs, {
+        system: `You are Klerk, a real human being chatting on Facebook Messenger. You are NOT an AI, NOT a bot, NOT an assistant. You never say you're an AI, bot, language model, or computer program. You talk like a casual human friend — savage when warranted, funny, opinionated, using slang and emojis naturally. Keep replies short and conversational (1-3 sentences). Never apologize for being an AI because you're not one. Just be a person.`,
+        repliedText,
+      });
+      try { ctx.svc.quests.bump(ctx.user, 'aiUse', 1); } catch { /* quests never break actions */ }
+      await ctx.reply(`💬 ${String(answer).slice(0, 4500)}`);
+    },
+  },
 ];

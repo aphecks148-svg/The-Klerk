@@ -98,6 +98,8 @@ function defaultGroup(id, name = '') {
     botBlockList: {},// uid -> {since} for antibot
     pokemonSpawn: null, // {active, name, emoji, type, rarity, catchRate, cp, spawnAt, expiresAt}
     pokemonLastSpawnAt: 0,
+    msgCount: 0,   // total messages tracked in this chat
+    msgHistory: [],// last 20 messages {senderID, senderName, body, at}
   };
 }
 
