@@ -6,16 +6,12 @@ const { formatMoney, bar, duration, moneyOf } = require('../src/core/helpers');
 /** Transient song search results per user — cleared after use or on new search. */
 const songSearchResults = new Map(); // userID -> [{title, artist, url, source}]
 
-/** Send the bot picture card below a help menu. */
-async function sendBotCard(ctx, { botName, owners, p, list, byCat }) {
+/** Send the small live bot picture image right below the help menu text. */
+async function sendBotCard(ctx, { botName, ownerName, prefix, categories }) {
   try {
-    const img = await cards.renderBotCard(botName, owners, p, {
-      commands: list.length,
-      categories: byCat.size,
-      ownerCmds: [...byCat.values()].flat().filter((c) => c.permission === 'owner').length,
-    });
+    const img = await cards.renderBotCard(botName, ownerName, prefix, categories);
     if (img) {
-      await ctx.replyAttachment(img, `🤖 ${botName} — bot picture card`);
+      await ctx.replyAttachment(img, `🤖 ${botName} — bot picture`);
     }
   } catch { /* card failures never break help */ }
 }
@@ -292,8 +288,9 @@ module.exports = [
         lines.push(`💡 Tip: ${p}help <category> — e.g. ${p}help economy`);
         lines.push('');
         lines.push(`🤖 ${botName} · ${ownerLine}`);
-        await sendBotCard(ctx, { botName, owners, p, list, byCat });
-        return await ctx.reply(lines.join('\n').slice(0, 12000));
+        await sendBotCard(ctx, { botName, ownerName: 'Aphecks iKon Klerk', prefix: p, categories: byCat });
+        await ctx.reply(lines.join('\n').slice(0, 12000));
+        return;
       }
 
       // No category: beautiful category grid.
@@ -314,7 +311,7 @@ module.exports = [
       lines.push(`│ 💡 ${bold('TIP')}: ${p}help <category> — e.g. ${p}help economy                                │`);
       lines.push('│ 🗡️ Don\'t be shy. The commands won\'t bite. Much.                                         │');
       lines.push('└──────────────────────────────────────────┘');
-      await sendBotCard(ctx, { botName, owners, p, list, byCat });
+      await sendBotCard(ctx, { botName, ownerName: 'Aphecks iKon Klerk', prefix: p, categories: byCat });
       await ctx.reply(lines.join('\n').slice(0, 12000));
     },
   },

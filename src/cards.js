@@ -3898,10 +3898,10 @@ async function renderGoodbye(name, left, goodbyeText) {
 }
 
 /* ------------------------------------------------------------------ */
-/*  BOT PICTURE CARD — shown below the help menu                      */
+/*  BOT PICTURE CARD — small live image shown below the help menu     */
 /* ------------------------------------------------------------------ */
 
-async function renderBotCard(botName, ownerIds, prefix, stats) {
+async function renderBotCard(botName, ownerName, prefix, categories) {
   const c = lib();
   if (!c) return null;
   const W = 940; const H = 700;
@@ -3926,7 +3926,7 @@ async function renderBotCard(botName, ownerIds, prefix, stats) {
   text(ctx, '🤖  THE KLERK BOT  🤖', 70, 88, 46, '#fdbb2d');
   text(ctx, `Official Facebook Messenger Bot • Prefix: ${prefix}`, 70, 128, 24, '#ffffff', '400');
 
-  // Bot avatar — large circular portrait (fallback letter since we don't have bot FB ID)
+  // Bot avatar — large circular portrait
   const avatarX = 100; const avatarY = 190;
   panel(ctx, 40, 148, 260, 340, 20, 'rgba(255,255,255,0.08)', '#fdbb2d', 2);
   await drawAvatar(ctx, null, avatarX, avatarY + 40, 90, botName[0] || 'B', '#fdbb2d');
@@ -3935,22 +3935,32 @@ async function renderBotCard(botName, ownerIds, prefix, stats) {
 
   // Owner info panel — right side
   panel(ctx, 320, 148, W - 360, 340, 20, 'rgba(255,255,255,0.08)', '#fdbb2d', 2);
-  text(ctx, '👑 OWNER(S)', 356, 190, 24, '#fdbb2d');
-  const ownerNames = (ownerIds || []).map((o, i) => `Owner ${i + 1}: ${o}`).join('\n') || 'Not configured';
-  text(ctx, ownerNames, 356, 226, 20, '#ffffff', '400');
-  text(ctx, `💬 Owner commands:`, 356, 280, 18, '#c77dff', '400');
-  text(ctx, `${prefix}maintenance · ${prefix}eval · ${prefix}exec`, 356, 304, 16, '#cfd8ff', '400');
-  text(ctx, `${prefix}broadcast · ${prefix}addmymoney`, 356, 324, 16, '#cfd8ff', '400');
-  text(ctx, `${prefix}block · ${prefix}unblock · ${prefix}addadmin`, 356, 344, 16, '#cfd8ff', '400');
+  text(ctx, '👑 OWNER', 356, 190, 24, '#fdbb2d');
+  text(ctx, ownerName || 'Aphecks iKon Klerk', 356, 226, 28, '#ffffff', '700');
+  text(ctx, `Owner commands:`, 356, 266, 18, '#c77dff', '400');
+  text(ctx, `${prefix}maintenance · ${prefix}eval · ${prefix}exec`, 356, 290, 16, '#cfd8ff', '400');
+  text(ctx, `${prefix}broadcast · ${prefix}addmymoney`, 356, 310, 16, '#cfd8ff', '400');
+  text(ctx, `${prefix}block · ${prefix}unblock · ${prefix}addadmin`, 356, 330, 16, '#cfd8ff', '400');
 
-  // Stats panel — bottom
-  panel(ctx, 40, 510, W - 80, 130, 20, 'rgba(255,255,255,0.08)', '#fdbb2d', 2);
-  text(ctx, '📊 BOT STATISTICS', 70, 552, 22, '#fdbb2d');
-  text(ctx, `Commands: ${stats.commands || '—'}  •  Categories: ${stats.categories || '—'}`, 70, 584, 22, '#ffffff', '400');
-  text(ctx, `Prefix: ${prefix}  •  Owner Commands: ${stats.ownerCmds || '—'}`, 70, 612, 22, '#ffffff', '400');
+  // Summary bar — bottom
+  const totalCmds = [...categories.values()].reduce((s, cmds) => s + cmds.length, 0);
+  const totalCats = categories.size;
+  panel(ctx, 40, 510, W - 80, 120, 20, 'rgba(255,255,255,0.08)', '#fdbb2d', 2);
+  text(ctx, '📊 BOT SUMMARY', 70, 552, 22, '#fdbb2d', '700');
+  text(ctx, `${totalCmds} commands across ${totalCats} categories`, 70, 584, 22, '#ffffff', '400');
+  text(ctx, `Use ${prefix}help <category> [page] — 30 commands per page`, 70, 608, 18, '#cfd8ff', '400');
 
-  panel(ctx, 40, H - 60, W - 80, 40, 12, 'rgba(0,0,0,0.3)');
-  text(ctx, '💬 Built for fun, chaos, and savage replies. Type !help to explore.', 70, H - 28, 18, '#fdbb2d', '400');
+  // Savage footer
+  const savages = [
+    'Built for fun, chaos, and savage replies — not for the weak.',
+    'Rich in vibes. Poor in everything else.',
+    'If your wallet could talk, it would file a missing-persons report.',
+    'Money talks. Yours just whispers.',
+    'Broke but make it aesthetic.',
+  ];
+  const savage = savages[Math.floor(Math.random() * savages.length)];
+  panel(ctx, 40, H - 60, W - 80, 40, 12, 'rgba(0,0,0,0.3)', '#fdbb2d', 1);
+  text(ctx, `💬 ${savage}`, 70, H - 28, 18, '#ffd166', '400');
 
   return canvas.toBuffer('image/png');
 }
