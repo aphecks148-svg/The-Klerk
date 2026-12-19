@@ -264,6 +264,8 @@ function lottery(user, opts = {}) {
   if (payout) addMoney(user, payout);
   user.stats.lotteries = (user.stats.lotteries || 0) + 1;
   if (payout > LOTTERY.cost) user.stats.gambleWins = (user.stats.gambleWins || 0) + 1;
+  if (payout > (user.stats.lotteryBiggestWin || 0)) user.stats.lotteryBiggestWin = payout;
+  user.stats.lotteryTotalWon = (user.stats.lotteryTotalWon || 0) + payout;
   return { cost: LOTTERY.cost, payout, label, win: payout > 0, money: user.money };
 }
 

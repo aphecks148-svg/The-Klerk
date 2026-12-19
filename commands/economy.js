@@ -341,24 +341,55 @@ module.exports = [
     name: 'lottery', aliases: ['lotto'], category: 'Economy', cooldown: 5,
     description: 'Buy a $500 lottery ticket — random multiplier payout', usage: 'lottery',
     async execute(ctx) {
-      const rng = Math.random;
-      const cost = 500;
-      ctx.svc.economy.spendMoney(ctx.user, cost, 'lottery ticket');
-      const roll = rng();
-      let payout = 0;
-      let text;
-      if (roll < 0.001) { payout = cost * 500; text = `🎉 MEGA WIN! $${formatMoney(payout)}!`; }
-      else if (roll < 0.01) { payout = cost * 50; text = `🎰 Big win! $${formatMoney(payout)}!`; }
-      else if (roll < 0.05) { payout = cost * 5; text = `✨ You won $${formatMoney(payout)}!`; }
-      else if (roll < 0.15) { payout = cost * 2; text = `💰 You won $${formatMoney(payout)}!`; }
-      else { text = `😞 No win this time. Lost $${formatMoney(cost)}.`; }
-      if (payout > 0) ctx.svc.economy.addMoney(ctx.user, payout);
-      const img = await cards.renderLottery(ctx.user, { payout, cost, money: ctx.user.money });
+      const r = ctx.svc.economy.lottery(ctx.user);
+      const won = r.payout > 0;
+      const text = won
+        ? `🎉 ${r.label}! Won +$${formatMoney(r.payout)}!`
+        : `😞 No win this time. Lost $${formatMoney(r.cost)}.`;
+      const img = await cards.renderLottery(ctx.user, { payout: r.payout, cost: r.cost, money: ctx.user.money });
       if (img) {
-        await ctx.replyAttachment(img, text);
+        await ctx.replyAttachment(img, `${text}\n💵 Wallet: $${formatMoney(ctx.user.money)}`);
       } else {
         await ctx.reply(`${text}\n💵 Wallet: $${formatMoney(ctx.user.money)}`);
       }
+    },
+  },
+  {
+    name: 'lotterystats', aliases: ['lottostats'], category: 'Economy', cooldown: 3,
+    description: 'Your lottery stats — tickets bought, wins, biggest payout', usage: 'lotterystats',
+    async execute(ctx) {
+      const u = ctx.user;
+      const s = u.stats || {};
+      const tickets = s.lotteries || 0;
+      const wins = s.gambleWins || 0;
+      const biggest = s.lotteryBiggestWin || 0;
+      const totalWon = s.lotteryTotalWon || 0;
+      const spent = tickets * 500;
+      const net = totalWon - spent;
+      const winRate = tickets ? ((wins / tickets) * 100).toFixed(1) : '0';
+      const lines = [
+        '🎟️ Your Lottery Stats:',
+        `Tickets bought: ${tickets}`,
+        `Wins: ${wins} (${winRate}% win rate)`,
+        `Biggest payout: $${formatMoney(biggest)}`,
+        `Total won: $${formatMoney(totalWon)}`,
+        `Total spent: $${formatMoney(spent)}`,
+        `Net: ${net >= 0 ? '+' : ''}$${formatMoney(net)}`,
+      ];
+      await ctx.reply(lines.join('\n'));
+    },
+  },
+  {
+    name: 'lotterytop', aliases: ['lottop'], category: 'Economy', cooldown: 5,
+    description: 'Top lottery winners by biggest payout', usage: 'lotterytop',
+    async execute(ctx) {
+      const ranked = ctx.store.allUsers()
+        .map((u) => ({ id: u.id, name: u.name, biggest: (u.stats && u.stats.lotteryBiggestWin) || 0, tickets: (u.stats && u.stats.lotteries) || 0 }))
+        .filter((r) => r.biggest > 0)
+        .sort((a, b) => b.biggest - a.biggest).slice(0, 10);
+      if (!ranked.length) { await ctx.reply('No lottery winners yet — buy a ticket with !lottery.'); return; }
+      const lines = ranked.map((r, i) => `${i + 1}. ${r.name} — biggest win $${formatMoney(r.biggest)} (${r.tickets} tickets)`);
+      await ctx.reply(`🏆 Top Lottery Winners:\n${lines.join('\n')}`);
     },
   },
   {
