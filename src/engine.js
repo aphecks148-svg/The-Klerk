@@ -297,21 +297,38 @@ const duels = new Map();         // duelId -> { challenger, target, challengerPe
           slowmodeMap.set(spamKey, now);
         }
 
-        // Check for a pokemon catch attempt
-        const spawn = group.pokemonSpawn;
-        if (spawn && spawn.active && Date.now() < spawn.expiresAt) {
-          const guess = String(event.body).trim();
-          const result = pokemon.tryCatch(group, user, guess, Math.random, Date.now());
-          if (result.error) {
-            await reply(`❓ ${result.error}`);
+        // Auto-spawn pokemon every 15 minutes when enabled (default ON in every GC).
+        let justSpawned = false;
+        if (group.settings.pokemonAutoSpawn !== false && api && event.isGroup) {
+          const spawnIntervalMs = (pokemon.SPAWN_INTERVAL_MIN || 15) * 60 * 1000;
+          const lastSpawn = group.pokemonLastSpawnAt || 0;
+          if (!group.pokemonSpawn || !group.pokemonSpawn.active) {
+            if (now - lastSpawn >= spawnIntervalMs) {
+              const pokeSpawn = svc.pokemon.spawn(group, Math.random, now);
+              const io = helpers.makeIo(api, { threadID, messageID: null, isGroup: true });
+              await io.reply(`🦄 A wild ${pokeSpawn.emoji} ${pokeSpawn.name} (${pokeSpawn.rarity}) has appeared! Type its name to catch it. Expires in ${pokemon.SPAWN_WINDOW_MIN} minutes.`);
+              justSpawned = true;
+            }
+          }
+        }
+
+        // Check for a pokemon catch attempt (skip if we just spawned on this message).
+        if (!justSpawned) {
+          const spawn = group.pokemonSpawn;
+          if (spawn && spawn.active && Date.now() < spawn.expiresAt) {
+            const guess = String(event.body).trim();
+            const result = pokemon.tryCatch(group, user, guess, Math.random, Date.now());
+            if (result.error) {
+              await reply(`❓ ${result.error}`);
+              return true;
+            }
+            if (result.caught) {
+              await reply(`🎯 You caught ${result.emoji} ${result.name} (${result.rarity})! CP ${result.cp}.`);
+            } else {
+              await reply(`😞 ${result.error}`);
+            }
             return true;
           }
-          if (result.caught) {
-            await reply(`🎯 You caught ${result.emoji} ${result.name} (${result.rarity})! CP ${result.cp}.`);
-          } else {
-            await reply(`😞 ${result.error}`);
-          }
-          return true;
         }
 
         // Default reply for any non-command message that passed enforcement.
