@@ -1286,10 +1286,18 @@ module.exports = [
   /* ---------------- approvegc / denygc / pendinggcs ---------------- */
   {
     name: 'approvegc', aliases: ['allowgc'], category: 'Admin', permission: 'owner', cooldown: 3,
-    description: 'Approve a group for bot use (owner only)', usage: 'approvegc <groupID>',
+    description: 'Approve a group for bot use by number or ID (owner only)', usage: 'approvegc <#>|<groupID>',
     async execute(ctx) {
-      const gid = ctx.args[0] || ctx.threadID;
-      if (!gid) throw new Error(`Usage: ${ctx.prefix}approvegc <groupID>`);
+      const input = String(ctx.args[0] || '');
+      if (!input) throw new Error(`Usage: ${ctx.prefix}approvegc <#>|<groupID>`);
+      const pending = ctx.store.pendingGroups();
+      const ids = Object.keys(pending);
+      let gid = input;
+      if (/^\d+$/.test(input)) {
+        const n = Number(input);
+        if (n < 1 || n > ids.length) throw new Error(`No pending group #${n}. Use ${ctx.prefix}pendinggcs to see the list.`);
+        gid = ids[n - 1];
+      }
       const groups = ctx.store.allGroups();
       const g = groups.find((x) => String(x.id) === String(gid));
       if (!g) throw new Error(`Group ${gid} not found in tracked groups.`);
@@ -1299,10 +1307,18 @@ module.exports = [
   },
   {
     name: 'denygc', aliases: ['disallowgc'], category: 'Admin', permission: 'owner', cooldown: 3,
-    description: 'Deny a pending group (owner only)', usage: 'denygc <groupID>',
+    description: 'Deny a pending group by number or ID (owner only)', usage: 'denygc <#>|<groupID>',
     async execute(ctx) {
-      const gid = ctx.args[0] || ctx.threadID;
-      if (!gid) throw new Error(`Usage: ${ctx.prefix}denygc <groupID>`);
+      const input = String(ctx.args[0] || '');
+      if (!input) throw new Error(`Usage: ${ctx.prefix}denygc <#>|<groupID>`);
+      const pending = ctx.store.pendingGroups();
+      const ids = Object.keys(pending);
+      let gid = input;
+      if (/^\d+$/.test(input)) {
+        const n = Number(input);
+        if (n < 1 || n > ids.length) throw new Error(`No pending group #${n}. Use ${ctx.prefix}pendinggcs to see the list.`);
+        gid = ids[n - 1];
+      }
       ctx.store.denyGroup(gid);
       await ctx.reply(`❌ Group ${gid} denied and removed from pending.`);
     },
@@ -1314,11 +1330,11 @@ module.exports = [
       const pending = ctx.store.pendingGroups();
       const ids = Object.keys(pending);
       if (!ids.length) { await ctx.reply('✅ No groups pending approval.'); return; }
-      const lines = ids.map((gid) => {
+      const lines = ids.map((gid, i) => {
         const p = pending[gid];
-        return `• ${p.name || gid} (${gid}) — added by ${p.addedBy || 'unknown'} on ${new Date(p.at).toLocaleString()}`;
+        return `${i + 1}. ${p.name || gid} (${gid}) — added by ${p.addedBy || 'unknown'} on ${new Date(p.at).toLocaleString()}`;
       }).join('\n');
-      await ctx.reply(`⏳ Groups pending approval (${ids.length}):\n${lines.slice(0, 3000)}${lines.length > 3000 ? '\n…' : ''}`);
+      await ctx.reply(`⏳ Groups pending approval (${ids.length}):\n${lines.slice(0, 3000)}${lines.length > 3000 ? '\n…' : ''}\n\n💡 Use ${ctx.prefix}approvegc <#> or ${ctx.prefix}denygc <#> to act on a numbered item.`);
     },
   },
 ];
