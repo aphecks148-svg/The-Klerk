@@ -348,8 +348,17 @@ function setActive(user, index1) {
   return ensurePet(user.pets[i]);
 }
 
-function rename(user, newName) {
-  const pet = requirePet(user);
+function rename(user, newName, index1) {
+  let pet;
+  if (index1 != null) {
+    const i = Math.floor(Number(index1)) - 1;
+    if (!user.pets || i < 0 || i >= user.pets.length) {
+      throw new Error(`No pet #${index1} — you have ${user.pets ? user.pets.length : 0}. See !pets.`);
+    }
+    pet = ensurePet(user.pets[i]);
+  } else {
+    pet = requirePet(user);
+  }
   const name = String(newName || '').trim().slice(0, 24);
   if (name.length < 2) throw new Error('Give your pet a name of at least 2 characters.');
   if (name.toLowerCase() === pet.name.toLowerCase()) throw new Error(`${pet.name} is already called that.`);

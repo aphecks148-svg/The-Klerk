@@ -815,3 +815,156 @@ test('pet duel: petsafe blocks challenge', async () => {
   await engine.handleEvent(ev('!petduel @u2', 'u1', 't1'), { api }).catch(() => {});
   assert.match(last(), /pet safety on/);
 });
+
+test('rename: by number when pets share a name', () => {
+  const { svc } = makeSvc();
+  const u = richUser(svc);
+  u.money = 100000;
+  svc.pets.adopt(u, 'cat', 'Fluffy'); // $3000
+  svc.pets.adopt(u, 'cat', 'Fluffy'); // $3000
+
+  // Rename pet #2 ($1000 rename fee)
+  const r = svc.pets.rename(u, 'Fluffy2', 2);
+  assert.equal(r.name, 'Fluffy2');
+  assert.equal(u.pets[0].name, 'Fluffy');
+  assert.equal(u.pets[1].name, 'Fluffy2');
+  assert.equal(u.money, 100000 - 3000 - 3000 - 1000); // 93000
+});
+
+test('rename: active pet when no number given', () => {
+  const { svc } = makeSvc();
+  const u = richUser(svc);
+  u.money = 100000;
+  svc.pets.adopt(u, 'cat', 'First');
+  svc.pets.adopt(u, 'dog', 'Second');
+  svc.pets.setActive(u, 2); // make dog active
+
+  const r = svc.pets.rename(u, 'Rex');
+  assert.equal(r.name, 'Rex');
+  assert.equal(u.pets[0].name, 'First');
+  assert.equal(u.pets[1].name, 'Rex');
+});
+
+test('rename: rejects invalid number', () => {
+  const { svc } = makeSvc();
+  const u = richUser(svc);
+  svc.pets.adopt(u, 'cat', 'Fluffy');
+  assert.throws(() => svc.pets.rename(u, 'New', 99), /No pet #99/);
+});
+
+test('rename: rejects name too short', () => {
+  const { svc } = makeSvc();
+  const u = richUser(svc);
+  u.money = 100000;
+  svc.pets.adopt(u, 'cat', 'Fluffy');
+  assert.throws(() => svc.pets.rename(u, 'A', 1), /at least 2 characters/);
+});
+
+test('setActive: selects pet by number', () => {
+  const { svc } = makeSvc();
+  const u = richUser(svc);
+  svc.pets.adopt(u, 'cat', 'First');
+  svc.pets.adopt(u, 'dog', 'Second');
+
+  const r = svc.pets.setActive(u, 2);
+  assert.equal(r.name, 'Second');
+  assert.equal(u.activePet, 1);
+});
+
+test('dispatch: petname with number renames specific pet', async () => {
+  const registry = loadCommands(path.join(__dirname, '..', 'commands'));
+  const store = new Store(':memory:');
+  const config = { botName: 'The Klerk', prefix: '!', ownerIds: [] };
+  const services = createServices({ config, rng: () => 0.5 });
+  const engine = createEngine({ config, registry, store, services });
+  const sent = [];
+  const api = {
+    sendMessage(body) {
+      sent.push(typeof body === 'string' ? body : (body && body.body) || '[attachment]');
+      return Promise.resolve({ messageID: 'x' });
+    },
+    setMessageReaction() { return Promise.resolve(true); },
+  };
+  const ev = (body) => ({
+    type: 'message', body, senderID: 'u1', threadID: 't1', messageID: 'm1', senderName: 'Tester', isGroup: true,
+  });
+  const last = () => sent[sent.length - 1] || '';
+
+  // Add pets directly via service (bypasses adopt cooldown)
+  const u = store.getUser('u1', 'Tester');
+  u.money = 100000;
+  services.raw.pets.adopt(u, 'cat', 'Fluffy');
+  services.raw.pets.adopt(u, 'cat', 'Fluffy');
+
+  // Rename pet #2
+  await engine.handleEvent(ev('!petname 2 Fluffy2'), { api });
+  assert.match(last(), /Fluffy2/);
+  assert.match(last(), /pet #2/);
+
+  // Verify pet #1 still named Fluffy
+  assert.equal(u.pets[0].name, 'Fluffy');
+  assert.equal(u.pets[1].name, 'Fluffy2');
+});
+
+test('dispatch: petname without number renames active pet', async () => {
+  const registry = loadCommands(path.join(__dirname, '..', 'commands'));
+  const store = new Store(':memory:');
+  const config = { botName: 'The Klerk', prefix: '!', ownerIds: [] };
+  const services = createServices({ config, rng: () => 0.5 });
+  const engine = createEngine({ config, registry, store, services });
+  const sent = [];
+  const api = {
+    sendMessage(body) {
+      sent.push(typeof body === 'string' ? body : (body && body.body) || '[attachment]');
+      return Promise.resolve({ messageID: 'x' });
+    },
+    setMessageReaction() { return Promise.resolve(true); },
+  };
+  const ev = (body) => ({
+    type: 'message', body, senderID: 'u1', threadID: 't1', messageID: 'm1', senderName: 'Tester', isGroup: true,
+  });
+  const last = () => sent[sent.length - 1] || '';
+
+  const u = store.getUser('u1', 'Tester');
+  u.money = 100000;
+  services.raw.pets.adopt(u, 'cat', 'Fluffy');
+  services.raw.pets.adopt(u, 'dog', 'Rex');
+
+  // Select pet #2 then rename active
+  await engine.handleEvent(ev('!petset 2'), { api });
+  assert.match(last(), /Rex is now your active pet/);
+
+  await engine.handleEvent(ev('!petname Max'), { api });
+  assert.match(last(), /Max/);
+  assert.equal(u.pets[1].name, 'Max');
+});
+
+test('dispatch: petselect by number', async () => {
+  const registry = loadCommands(path.join(__dirname, '..', 'commands'));
+  const store = new Store(':memory:');
+  const config = { botName: 'The Klerk', prefix: '!', ownerIds: [] };
+  const services = createServices({ config, rng: () => 0.5 });
+  const engine = createEngine({ config, registry, store, services });
+  const sent = [];
+  const api = {
+    sendMessage(body) {
+      sent.push(typeof body === 'string' ? body : (body && body.body) || '[attachment]');
+      return Promise.resolve({ messageID: 'x' });
+    },
+    setMessageReaction() { return Promise.resolve(true); },
+  };
+  const ev = (body) => ({
+    type: 'message', body, senderID: 'u1', threadID: 't1', messageID: 'm1', senderName: 'Tester', isGroup: true,
+  });
+  const last = () => sent[sent.length - 1] || '';
+
+  const u = store.getUser('u1', 'Tester');
+  u.money = 10000;
+  services.raw.pets.adopt(u, 'cat', 'First');
+  services.raw.pets.adopt(u, 'dog', 'Second');
+
+  await engine.handleEvent(ev('!petselect 2'), { api });
+  assert.match(last(), /Second is now your active pet/);
+
+  assert.equal(u.activePet, 1);
+});
