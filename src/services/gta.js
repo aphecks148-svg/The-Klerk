@@ -35,8 +35,8 @@ const ARMOR = {
   heavy: { label: 'Heavy Armor', emoji: '🛡️🛡️🛡️', price: 50000, wantedReduction: 0.35, battleDef: 10 },
 };
 
-const DRAG_RACE = { entry: 2000, payout: 7000, carBonus: { hustler: 0.55, muscle: 0.65, sport: 0.72, hyper: 0.85 } };
-const DRIFT_RACE = { entry: 1500, payout: 5000, carBonus: { hustler: 0.50, muscle: 0.60, sport: 0.68, hyper: 0.80 } };
+const DRAG_RACE = { entry: 200, payout: 7000, carBonus: { hustler: 0.55, muscle: 0.65, sport: 0.72, hyper: 0.85 } };
+const DRIFT_RACE = { entry: 150, payout: 5000, carBonus: { hustler: 0.50, muscle: 0.60, sport: 0.68, hyper: 0.80 } };
 
 function isJailed(user, now = Date.now()) {
   return (user.jailUntil || 0) > now;
@@ -44,7 +44,7 @@ function isJailed(user, now = Date.now()) {
 
 function assertFree(user, now = Date.now()) {
   if (isJailed(user, now)) {
-    throw new Error(`You're in jail for ${duration(user.jailUntil - now)} more. !bribe costs $5000 to walk free.`);
+    throw new Error(`You're in jail for ${duration(user.jailUntil - now)} more. !bribe costs $500 to walk free.`);
   }
 }
 
@@ -88,7 +88,7 @@ function doJob(user, jobKey, opts = {}) {
 
 function crimeChance(user) {
   const armorReduction = user.armor && ARMOR[user.armor] ? ARMOR[user.armor].wantedReduction : 0;
-  return Math.min(1, Math.max(0.3, 0.72 - (user.wanted || 0) * 0.04) + weaponBonus(user) + armorReduction);
+  return Math.min(1, Math.max(0.3, 0.72 - (user.wanted || 0) * 0.04) + weaponBonus(user));
 }
 
 function armorDef(user) {
@@ -148,10 +148,10 @@ function race(user, opts = {}) {
   assertFree(user, now);
   if (!user.car) throw new Error("You need a car to race — see !garage / !buycar.");
   economy.spendEnergy(user, 15, opts);
-  economy.spendMoney(user, 1000, 'the race entry fee');
+  economy.spendMoney(user, 100, 'the race entry fee');
   const carBonus = { hustler: 0.45, muscle: 0.55, sport: 0.65, hyper: 0.78 }[user.car] || 0.45;
   const win = rng() < carBonus;
-  const payout = win ? 3500 : 0;
+  const payout = win ? 350 : 0;
   if (win) economy.addMoney(user, payout);
   economy.addSkillXp(user, 'gta', win ? 16 : 8);
   if (win) economy.addXP(user, 12);
@@ -189,13 +189,13 @@ function doRace(user, raceType, opts = {}) {
 function bribe(user, opts = {}) {
   const now = opts.now != null ? opts.now : Date.now();
   if (isJailed(user, now)) {
-    economy.spendMoney(user, 5000, 'the bribe');
+    economy.spendMoney(user, 500, 'the bribe');
     user.jailUntil = 0;
     user.wanted = 0;
-    return { freedFromJail: true, cost: 5000 };
+    return { freedFromJail: true, cost: 500 };
   }
   if ((user.wanted || 0) > 0) {
-    const cost = user.wanted * 3000;
+    const cost = user.wanted * 300;
     economy.spendMoney(user, cost, 'the bribe');
     user.wanted = 0;
     return { freedFromJail: false, cost };

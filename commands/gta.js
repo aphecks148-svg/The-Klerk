@@ -62,7 +62,7 @@ module.exports = [
         `💰 Multiplayer heist started by ${ctx.user.name}!`,
         `💵 Entry fee: $${formatMoney(h.entry)} per player`,
         `👥 Crew: ${h.participants.length}/${h.maxPlayers}`,
-        `⏳ Heist starts in 10 seconds — use ${ctx.prefix}joinheist to join!`,
+        `⏳ Heist starts in ${Math.ceil((h.startAt - Date.now()) / 1000)} seconds — use ${ctx.prefix}joinheist to join!`,
         `🔒 Max ${h.maxPlayers} players. Money is split on success; jail risk on failure.`,
       ];
       await ctx.reply(lines.join('\n'));
@@ -73,15 +73,17 @@ module.exports = [
     description: 'Join the forming multiplayer heist in this chat', usage: 'joinheist',
     async execute(ctx) {
       const r = ctx.engine.joinHeist(ctx.threadID, ctx.user);
+      const h = ctx.engine.getHeist(ctx.threadID);
       const lines = [
         `👥 ${ctx.user.name} joined the heist crew!`,
-        `💵 Entry fee: $${formatMoney(2000)} paid`,
-        `👥 Crew: ${r.participants}/10`,
+        `💵 Entry fee: $${formatMoney(h.entry)} paid`,
+        `👥 Crew: ${r.participants}/${h.maxPlayers}`,
+        `⏳ Waiting for more crew... (${h.maxPlayers - r.participants} more spots)`,
       ];
-      if (r.participants >= 10) {
+      if (r.participants >= h.maxPlayers) {
         lines.push('🔒 Crew is full — heist will start shortly.');
       } else {
-        lines.push(`⏳ Waiting for more crew... (${10 - r.participants} more spots)`);
+        lines.push(`⏳ Waiting for more crew... (${h.maxPlayers - r.participants} more spots)`);
       }
       await ctx.reply(lines.join('\n'));
     },
