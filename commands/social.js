@@ -40,7 +40,8 @@ module.exports = [
     description: 'Marry a tagged/replied user', usage: 'marry @tag',
     async execute(ctx) {
       const targetID = needTarget(ctx, 'marry');
-      const p = ctx.svc.social.marry(ctx.user, { id: targetID, name: ctx.targetName('them') });
+      const target = ctx.store.getUser(targetID, ctx.targetName('them'));
+      const p = ctx.svc.social.marry(ctx.user, target);
       const pics = { [ctx.user.id]: await cards.fetchProfilePic(ctx.user.id), [p.id]: await cards.fetchProfilePic(p.id) };
       const img = await cards.renderMarry(ctx.user, { id: p.id, name: p.name });
       if (img) {
@@ -314,7 +315,8 @@ module.exports = [
     async execute(ctx) {
       const targetID = ctx.targetID();
       if (!targetID) throw new Error(`Tag who you want to marry: ${ctx.prefix}wedding @tag`);
-      const p = ctx.svc.social.marry(ctx.user, { id: targetID, name: ctx.targetName('them') });
+      const target = ctx.store.getUser(targetID, ctx.targetName('them'));
+      const p = ctx.svc.social.marry(ctx.user, target);
       const img = await cards.renderMarry(ctx.user, { id: p.id, name: p.name });
       if (img) {
         await ctx.replyAttachment(img, `💍 ${ctx.user.name} and ${p.name} are now married! Congratulations! 🎉`);

@@ -36,22 +36,34 @@ function marry(user, target, now = Date.now()) {
   if (!target || !target.id) throw new Error('Tag who you want to marry (or reply to their message).');
   if (String(target.id) === String(user.id)) throw new Error("You can't marry yourself — bold, but no.");
   if (user.partner) throw new Error(`You're already married to ${user.partner.name}! !divorce first.`);
+  if (target.partner) throw new Error(`${target.name} is already married to ${target.partner.name}!`);
   user.partner = { id: String(target.id), name: target.name || 'them', since: now };
+  target.partner = { id: String(user.id), name: user.name, since: now };
+  user.stats = user.stats || {};
+  target.stats = target.stats || {};
   user.stats.marriages = (user.stats.marriages || 0) + 1;
+  target.stats.marriages = (target.stats.marriages || 0) + 1;
   return user.partner;
 }
 
 function divorce(user) {
   if (!user.partner) throw new Error("You're not married to anyone.");
+  const exId = String(user.partner.id);
+  const exName = user.partner.name;
   const ex = user.partner;
   user.partner = null;
-  return ex;
+  // Also clear the ex's partner reference if they still point back to this user
+  if (ex && ex.partner && String(ex.partner.id) === String(user.id)) {
+    ex.partner = null;
+  }
+  return { id: exId, name: exName };
 }
 
 function setBestie(user, target, now = Date.now()) {
   if (!target || !target.id) throw new Error('Tag your bestie (or reply to their message).');
   if (String(target.id) === String(user.id)) throw new Error("You're already your own bestie.");
   user.bestie = { id: String(target.id), name: target.name || 'them', since: now };
+  target.bestie = { id: String(user.id), name: user.name, since: now };
   return user.bestie;
 }
 

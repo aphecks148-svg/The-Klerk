@@ -91,13 +91,14 @@ module.exports = [
       try { pics[ctx.user.id] = await cards.fetchProfilePic(ctx.user.id); } catch (_) { /* ignore */ }
       try { pics[target.id] = await cards.fetchProfilePic(target.id); } catch (_) { /* ignore */ }
       const img = await cards.renderDuel(ctx.user, target, r);
+      const outcome = r.draw ? '⏱️ Draw — time ran out, both pets still standing!' : r.win ? `🏆 You won! +$${formatMoney(r.reward)} +15 XP` : `💀 You lost...`;
       if (img) {
-        await ctx.replyAttachment(img, r.win ? `🏆 You won! +$${formatMoney(r.reward)} +15 XP` : `💀 You lost...`);
+        await ctx.replyAttachment(img, outcome);
       } else {
         const lines = [
           `⚔️ Duel: ${ctx.user.name} vs ${target.name}`,
           ...r.log,
-          r.win ? `🏆 You won! +$${formatMoney(r.reward)} +15 XP` : `💀 You lost...`,
+          outcome,
           `❤️ Your HP: ${Math.floor(r.hpLeft)}/${r.maxHp} • ${target.name}'s HP: ${Math.floor(r.targetHpLeft)}/${r.maxHp}`,
           `🏆 Arena rating: ${ctx.user.arenaRating || 1000}`,
         ];

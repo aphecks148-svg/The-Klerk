@@ -134,10 +134,10 @@ function pickSkill(pet, hpPct, rng) {
   if (skills.length === 0) return null;
   // Heal when below half HP and heal is known
   if (hpPct < 0.5 && skills.includes('heal')) return 'heal';
-  // Otherwise use the strongest known attack skill
+  // Otherwise use the strongest known attack skill (power matches PET_SKILLS)
   const attackSkills = ['tackle', 'ember', 'watergun', 'quick'].filter((s) => skills.includes(s));
   if (attackSkills.length > 0) {
-    const powers = { tackle: 15, ember: 18, watergun: 18, quick: 10 };
+    const powers = { tackle: 12, ember: 15, watergun: 15, quick: 10 };
     attackSkills.sort((a, b) => powers[b] - powers[a]);
     return attackSkills[0];
   }
@@ -172,6 +172,7 @@ function duel(user, target, opts = {}) {
   let turns = 0;
   const maxTurns = 10;
   let challengerTurn = true;
+  let draw = false;
 
   while (myHp > 0 && theirHp > 0 && turns < maxTurns) {
     turns += 1;
@@ -193,9 +194,11 @@ function duel(user, target, opts = {}) {
   }
 
   const win = theirHp <= 0;
-  // Light HP cost to the human combatants (winner takes little damage, loser takes more)
-  user.hp = Math.max(0, user.hp - (win ? 5 : 15));
-  target.hp = Math.max(0, target.hp - (win ? 15 : 5));
+  draw = !win && myHp > 0 && theirHp > 0; // time ran out, both still standing
+  // Light HP cost to the human combatants (winner takes little damage, loser takes more; draw splits it)
+  const hpCost = draw ? 10 : (win ? 5 : 15);
+  user.hp = Math.max(0, user.hp - hpCost);
+  target.hp = Math.max(0, target.hp - hpCost);
 
   const reward = win ? Math.round(50 + (target.level || 1) * 10) : 0;
   if (win) {
@@ -205,6 +208,8 @@ function duel(user, target, opts = {}) {
     target.duelsLost = (target.duelsLost || 0) + 1;
     user.arenaRating = Math.min(3000, (user.arenaRating || 1000) + 25);
     target.arenaRating = Math.max(100, (target.arenaRating || 1000) - 25);
+  } else if (draw) {
+    log.push(`⏱️ Time ran out — draw! Both pets still standing.`);
   } else {
     user.duelsLost = (user.duelsLost || 0) + 1;
     target.duelsWon = (target.duelsWon || 0) + 1;
@@ -215,7 +220,7 @@ function duel(user, target, opts = {}) {
   petsSvc.resetDuelHp(myPet);
   petsSvc.resetDuelHp(theirPet);
 
-  return { win, rounds: turns, log, reward, hpLeft: user.hp, targetHpLeft: target.hp, maxHp: economy.maxHp(user), monster: { name: target.name, emoji: '⚔️', level: target.level || 1 } };
+  return { win, draw, rounds: turns, log, reward, hpLeft: user.hp, targetHpLeft: target.hp, maxHp: economy.maxHp(user), monster: { name: target.name, emoji: '⚔️', level: target.level || 1 } };
 }
 
 function arenaRanking(users) {
@@ -454,7 +459,6 @@ function raid(user, opts = {}) {
     user.gems = (user.gems || 0) + gems;
     economy.addMoney(user, money);
     economy.addSkillXp(user, 'rpg', 50);
-    economy.addXP(user, xp);
     loot = items.rollLoot(user, 'mine', opts);
     user.stats.bossesBeat = (user.stats.bossesBeat || 0) + 1;
     user.stats.raidsWon = (user.stats.raidsWon || 0) + 1;
