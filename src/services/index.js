@@ -14,6 +14,8 @@ const quests = require('./quests');
 const pokemon = require('./pokemon');
 const stocks = require('./stocks');
 const businesses = require('./businesses');
+const properties = require('./properties');
+const crypto = require('./crypto');
 const crates = require('./crates');
 
 /**
@@ -46,7 +48,7 @@ function createServices({ config = {}, rng = Math.random, nowFn = Date.now } = {
   }
 
   return {
-raw: { economy, items, pets, farming, gathering, gta, rpg, games, social, ai, tools, quests, pokemon, stocks, businesses, crates },
+raw: { economy, items, pets, farming, gathering, gta, rpg, games, social, ai, tools, quests, pokemon, stocks, businesses, properties, crypto, crates },
     economy: {
       // pure, no env needed
       addMoney: economy.addMoney, spendMoney: economy.spendMoney,
@@ -70,8 +72,10 @@ raw: { economy, items, pets, farming, gathering, gta, rpg, games, social, ai, to
         const late = economy.applyOverdueInterest(u, env());
         const biz = businesses.dailyIncome(u);
         if (biz.total > 0) economy.addMoney(u, biz.total);
+        const prop = properties.dailyRent(u);
+        if (prop.total > 0) economy.addMoney(u, prop.total);
         track(u, 'daily');
-        return sweepBank(u, { ...r, lateFee: late.fee, businessIncome: biz.total, businessNames: biz.names, money: u.money }, env());
+        return sweepBank(u, { ...r, lateFee: late.fee, businessIncome: biz.total, businessNames: biz.names, propertyIncome: prop.total, propertyNames: prop.names, money: u.money }, env());
       },
       work: (u) => {
         const r = economy.work(u, env());
@@ -105,14 +109,15 @@ raw: { economy, items, pets, farming, gathering, gta, rpg, games, social, ai, to
         const weaponValue = u.weapon && gta.WEAPONS[u.weapon] ? gta.WEAPONS[u.weapon].price : 0;
         const stockValue = stocks.portfolio(u, env()).totalValue;
         const bizValue = businesses.ownedList(u).reduce((s, b) => s + b.price, 0);
+        const propValue = properties.ownedList(u).reduce((s, p) => s + p.price, 0);
         const gemsValue = (u.gems || 0) * economy.GEM_SELL_PRICE;
         const parts = {
           money: u.money || 0, bank: u.bank || 0, debt: u.debt || 0,
           inventory: invValue, gems: gemsValue, pets: petValue,
-          car: carValue, weapon: weaponValue, stocks: stockValue, businesses: bizValue,
+          car: carValue, weapon: weaponValue, stocks: stockValue, businesses: bizValue, properties: propValue,
         };
         const total = parts.money + parts.bank - parts.debt + invValue + gemsValue
-          + petValue + carValue + weaponValue + stockValue + bizValue;
+          + petValue + carValue + weaponValue + stockValue + bizValue + propValue;
         return { total, parts };
       },
     },
@@ -127,6 +132,18 @@ raw: { economy, items, pets, farming, gathering, gta, rpg, games, social, ai, to
       buyBusiness: (u, key) => businesses.buyBusiness(u, key),
       ownedList: (u) => businesses.ownedList(u),
       dailyIncome: (u) => businesses.dailyIncome(u),
+    },
+    properties: {
+      propertyList: (u) => properties.propertyList(u),
+      buyProperty: (u, key) => properties.buyProperty(u, key),
+      ownedList: (u) => properties.ownedList(u),
+      dailyRent: (u) => properties.dailyRent(u),
+    },
+    crypto: {
+      todayPrices: () => crypto.todayPrices(nowFn()),
+      buyCrypto: (u, coinId, usd) => { const r = crypto.buyCrypto(u, coinId, usd, env()); track(u, 'cryptobuy'); return r; },
+      sellCrypto: (u, coinId, usdOrAll) => { const r = crypto.sellCrypto(u, coinId, usdOrAll, env()); track(u, 'cryptosell'); if (r.proceeds) track(u, 'earn', r.proceeds); return r; },
+      portfolio: (u) => crypto.cryptoPortfolio(u, env()),
     },
     items: {
       ...items,

@@ -594,4 +594,86 @@ module.exports = [
       await ctx.reply(`📊 Portfolio ($${formatMoney(r.totalValue)}, P/L $${formatMoney(r.profit)}):\n${lines.join('\n')}`);
     },
   },
+  {
+    name: 'business', aliases: ['biz', 'businesses'], category: 'Economy', cooldown: 3,
+    description: 'View all businesses you can buy and which you own', usage: 'business',
+    async execute(ctx) {
+      const r = ctx.svc.businesses.businessList(ctx.user);
+      const lines = r.all.map((b) =>
+        `${b.emoji} ${b.label} — $${formatMoney(b.price)} → $${formatMoney(b.income)}/daily${b.owned ? ' ✅ owned' : ''}`
+      );
+      await ctx.reply(`🏢 Businesses:\n${lines.join('\n')}\nDaily income: $${formatMoney(r.income.total)} (${r.income.count} owned)\nBuy with ${ctx.prefix}buybusiness <name>.`);
+    },
+  },
+  {
+    name: 'buybusiness', aliases: ['bizbuy'], category: 'Economy', cooldown: 3,
+    description: 'Buy a business for passive daily income', usage: 'buybusiness <name>',
+    async execute(ctx) {
+      if (!ctx.args[0]) throw new Error(`Usage: ${ctx.prefix}buybusiness <name>`);
+      const r = ctx.svc.businesses.buyBusiness(ctx.user, ctx.args[0]);
+      await ctx.reply(`🏢 Bought ${r.label}! Passive income: $${formatMoney(r.income)}/day. 💵 Wallet: $${formatMoney(r.money)}`);
+    },
+  },
+  {
+    name: 'property', aliases: ['prop', 'realestate'], category: 'Economy', cooldown: 3,
+    description: 'View all properties you can buy and which you own', usage: 'property',
+    async execute(ctx) {
+      const r = ctx.svc.properties.propertyList(ctx.user);
+      const lines = r.all.map((p) =>
+        `${p.emoji} ${p.label} — $${formatMoney(p.price)} → $${formatMoney(p.income)}/day rent${p.owned ? ' ✅ owned' : ''}`
+      );
+      await ctx.reply(`🏘️ Properties:\n${lines.join('\n')}\nDaily rent: $${formatMoney(r.rent.total)} (${r.rent.count} owned)\nBuy with ${ctx.prefix}buyproperty <name>.`);
+    },
+  },
+  {
+    name: 'buyproperty', aliases: ['propbuy'], category: 'Economy', cooldown: 3,
+    description: 'Buy a property for passive daily rent', usage: 'buyproperty <name>',
+    async execute(ctx) {
+      if (!ctx.args[0]) throw new Error(`Usage: ${ctx.prefix}buyproperty <name>`);
+      const r = ctx.svc.properties.buyProperty(ctx.user, ctx.args[0]);
+      await ctx.reply(`🏘️ Bought ${r.label}! Passive rent: $${formatMoney(r.income)}/day. 💵 Wallet: $${formatMoney(r.money)}`);
+    },
+  },
+  {
+    name: 'crypto', aliases: ['cryptoprices', 'coinmarket'], category: 'Economy', cooldown: 3,
+    description: "View today's crypto prices", usage: 'crypto',
+    async execute(ctx) {
+      const r = ctx.svc.crypto.todayPrices();
+      const lines = r.map((c) =>
+        `${c.emoji} ${c.name} ($${c.coinId}): $${c.price.toFixed(2)} ${c.changePct >= 0 ? '▲' : '▼'}${(c.changePct).toFixed(1)}%`
+      );
+      await ctx.reply(`₿ Crypto Market:\n${lines.join('\n')}\nTrade with ${ctx.prefix}buycrypto <coin> <usd> / ${ctx.prefix}sellcrypto <coin> <usd|all>.`);
+    },
+  },
+  {
+    name: 'buycrypto', aliases: ['cryptobuy'], category: 'Economy', cooldown: 3,
+    description: 'Buy crypto with USD', usage: 'buycrypto <coin> <usd>',
+    async execute(ctx) {
+      if (!ctx.args[0] || !ctx.args[1]) throw new Error(`Usage: ${ctx.prefix}buycrypto <coin> <usd>`);
+      const coinId = String(ctx.args[0]).toUpperCase();
+      const usd = ctx.svc.economy.assertPositiveInt(ctx.args[1], 'USD amount');
+      const r = ctx.svc.crypto.buyCrypto(ctx.user, coinId, usd);
+      await ctx.reply(`₿ Bought ${r.coins.toFixed(6)} ${r.coinId} @ $${r.price.toFixed(2)} for $${formatMoney(r.spent)}. 💵 Wallet: $${formatMoney(r.money)}`);
+    },
+  },
+  {
+    name: 'sellcrypto', aliases: ['cryptosell'], category: 'Economy', cooldown: 3,
+    description: 'Sell crypto for USD', usage: 'sellcrypto <coin> <usd|all>',
+    async execute(ctx) {
+      if (!ctx.args[0] || !ctx.args[1]) throw new Error(`Usage: ${ctx.prefix}sellcrypto <coin> <usd|all>`);
+      const coinId = String(ctx.args[0]).toUpperCase();
+      const r = ctx.svc.crypto.sellCrypto(ctx.user, coinId, ctx.args[1]);
+      await ctx.reply(`📉 Sold ${r.coins.toFixed(6)} ${r.coinId} @ $${r.price.toFixed(2)} for $${formatMoney(r.proceeds)}. 💵 Wallet: $${formatMoney(r.money)}`);
+    },
+  },
+  {
+    name: 'cryptoportfolio', aliases: ['cryptoholdings'], category: 'Economy', cooldown: 3,
+    description: 'View your crypto portfolio', usage: 'cryptoportfolio',
+    async execute(ctx) {
+      const r = ctx.svc.crypto.portfolio(ctx.user);
+      if (!r.rows.length) { await ctx.reply('📉 No crypto holdings. Buy with !buycrypto.'); return; }
+      const lines = r.rows.map((x) => `${x.emoji} ${x.name} (${x.coinId}): ${x.coins.toFixed(6)} × $${x.price.toFixed(2)} = $${formatMoney(x.value)}`);
+      await ctx.reply(`📊 Crypto Portfolio ($${formatMoney(r.totalValue)}):\n${lines.join('\n')}`);
+    },
+  },
 ];
