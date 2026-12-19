@@ -2,6 +2,7 @@
 const economy = require('./economy');
 const items = require('./items');
 const gta = require('./gta');
+const petsSvc = require('./pets');
 
 /**
  * RPG core: turn-based auto-battles against level-scaled monsters, plus one
@@ -127,6 +128,23 @@ function usePotion(user) {
   return { hp: user.hp, maxHp: economy.maxHp(user), healed: healAmount };
 }
 
+/* Pick the best skill for a pet in duel: heal when low HP, else strongest attack. */
+function pickSkill(pet, hpPct, rng) {
+  const skills = pet.skills || [];
+  if (skills.length === 0) return null;
+  // Heal when below half HP and heal is known
+  if (hpPct < 0.5 && skills.includes('heal')) return 'heal';
+  // Otherwise use the strongest known attack skill
+  const attackSkills = ['tackle', 'ember', 'watergun', 'quick'].filter((s) => skills.includes(s));
+  if (attackSkills.length > 0) {
+    const powers = { tackle: 15, ember: 18, watergun: 18, quick: 10 };
+    attackSkills.sort((a, b) => powers[b] - powers[a]);
+    return attackSkills[0];
+  }
+  // Fallback to any known skill
+  return skills[0];
+}
+
 function duel(user, target, opts = {}) {
   const rng = opts.rng || Math.random;
   const now = opts.now != null ? opts.now : Date.now();
@@ -138,25 +156,47 @@ function duel(user, target, opts = {}) {
   if (user.hp <= 0) throw new Error("You're knocked out — !heal first.");
   if (target.hp <= 0) throw new Error(`${target.name} is knocked out and can't duel.`);
   economy.spendEnergy(user, 10, opts);
-  const ps = playerStats(user);
-  const ts = playerStats(target);
-  let php = ps.hp;
-  let thp = ts.hp;
+
+  // Both combatants field their active pet using learned skills
+  const myPet = petsSvc.activePet(user);
+  const theirPet = petsSvc.activePet(target);
+  if (!myPet) throw new Error(`You need an active pet to duel — adopt one with !adopt.`);
+  if (!theirPet) throw new Error(`${target.name} has no active pet to duel.`);
+  if ((myPet.skills || []).length === 0) throw new Error(`${myPet.name} knows no skills — teach some with !petskills learn.`);
+  if ((theirPet.skills || []).length === 0) throw new Error(`${theirPet.name} knows no skills.`);
+
+  // Turn-based pet skill combat (challenger goes first, 5 turns each = 10 max)
+  let myHp = petsSvc.petStats(myPet).maxHp;
+  let theirHp = petsSvc.petStats(theirPet).maxHp;
   const log = [];
-  let rounds = 0;
-  while (php > 0 && thp > 0 && rounds < 30) {
-    rounds += 1;
-    const pdmg = Math.max(1, ps.atk + Math.floor(rng() * 6) - ts.def);
-    thp -= pdmg;
-    if (log.length < 8) log.push(`R${rounds}: you strike ${target.name} for ${pdmg}`);
-    if (thp <= 0) break;
-    const tdmg = Math.max(1, ts.atk + Math.floor(rng() * 5) - ps.def);
-    php -= tdmg;
-    if (log.length < 8) log.push(`R${rounds}: ${target.name} hits you for ${tdmg}`);
+  let turns = 0;
+  const maxTurns = 10;
+  let challengerTurn = true;
+
+  while (myHp > 0 && theirHp > 0 && turns < maxTurns) {
+    turns += 1;
+    const attacker = challengerTurn ? myPet : theirPet;
+    const defender = challengerTurn ? theirPet : myPet;
+
+    const skillKey = pickSkill(attacker, challengerTurn ? myHp / petsSvc.petStats(myPet).maxHp : theirHp / petsSvc.petStats(theirPet).maxHp, rng);
+    const result = petsSvc.duelTurn(attacker, defender, skillKey, rng);
+
+    if (result.defenderHpLeft != null) {
+      if (challengerTurn) theirHp = result.defenderHpLeft; else myHp = result.defenderHpLeft;
+    }
+    if (result.attackerHpLeft != null) {
+      if (challengerTurn) myHp = result.attackerHpLeft; else theirHp = result.attackerHpLeft;
+    }
+
+    log.push(`T${turns}: ${result.attacker} used ${result.skill.emoji} ${result.skill.name}!`);
+    challengerTurn = !challengerTurn;
   }
-  const win = thp <= 0;
-  user.hp = Math.max(0, php);
-  target.hp = Math.max(0, thp);
+
+  const win = theirHp <= 0;
+  // Light HP cost to the human combatants (winner takes little damage, loser takes more)
+  user.hp = Math.max(0, user.hp - (win ? 5 : 15));
+  target.hp = Math.max(0, target.hp - (win ? 15 : 5));
+
   const reward = win ? Math.round(50 + (target.level || 1) * 10) : 0;
   if (win) {
     economy.addMoney(user, reward);
@@ -171,7 +211,11 @@ function duel(user, target, opts = {}) {
     user.arenaRating = Math.max(100, (user.arenaRating || 1000) - 25);
     target.arenaRating = Math.min(3000, (target.arenaRating || 1000) + 25);
   }
-  return { win, rounds, log, reward, hpLeft: user.hp, targetHpLeft: target.hp, monster: { name: target.name, emoji: '⚔️', level: target.level || 1 } };
+
+  petsSvc.resetDuelHp(myPet);
+  petsSvc.resetDuelHp(theirPet);
+
+  return { win, rounds: turns, log, reward, hpLeft: user.hp, targetHpLeft: target.hp, maxHp: economy.maxHp(user), monster: { name: target.name, emoji: '⚔️', level: target.level || 1 } };
 }
 
 function arenaRanking(users) {
@@ -225,7 +269,6 @@ function monsterHunt(user, monsterName, opts = {}) {
     xp = 25 + mLevel * 8;
     economy.addMoney(user, money);
     economy.addSkillXp(user, 'rpg', 12);
-    economy.addXP(user, xp);
     if (rng() < 0.3) {
       loot = items.rollLoot(user, 'hunt', opts);
     }
@@ -281,7 +324,6 @@ function summon(user, opts = {}) {
     if (gems) user.gems = (user.gems || 0) + gems;
     economy.addMoney(user, money);
     economy.addSkillXp(user, 'rpg', 20);
-    economy.addXP(user, xp);
     if (rng() < 0.4) {
       loot = items.rollLoot(user, 'mine', opts);
     }
