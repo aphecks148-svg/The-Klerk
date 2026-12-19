@@ -243,13 +243,19 @@ const duels = new Map();         // duelId -> { challenger, target, challengerPe
 
       // Group approval: bot only works in owner-approved groups.
       // If no groups are approved yet (first run), allow all groups.
+      // Owner and DMs always bypass.
       const parsed = parseCommand(event.body, prefix);
       const allowedGroups = store.data.meta.allowedGroups || [];
       const isApproved = allowedGroups.includes(threadID);
-      if (allowedGroups.length === 0 || isApproved) {
+      const ownerIds = config.ownerIds || [];
+      const isOwner = senderID != null && ownerIds.map(String).includes(String(senderID));
+      const isDM = !event.isGroup;
+      const mgmtCmds = ['approvegc', 'allowgc', 'pendinggcs', 'pendinggroups', 'gcpending', 'denygc', 'disallowgc'];
+
+      if (isOwner || isDM || allowedGroups.length === 0 || isApproved) {
         // allow commands through
-      } else if (parsed && parsed.name === 'approvegc') {
-        // allow owner approval command through
+      } else if (parsed && mgmtCmds.includes(parsed.name)) {
+        // allow owner group-management commands through in unapproved groups
       } else {
         const pending = store.pendingGroups();
         const isPending = !!pending[String(threadID)];
