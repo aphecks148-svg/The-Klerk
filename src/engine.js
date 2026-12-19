@@ -609,7 +609,7 @@ function connectMessenger(config, engine, { onLogin } = {}) {
       autoMarkDelivery: false,
       updatePresence: false,
       selfListen: false,
-      online: false,
+      online: true,
       logLevel: 'silent',
       forceLogin: false,
       autoReconnect: true,
