@@ -33,6 +33,7 @@ function createEngine({ config = {}, registry, store, services, cooldowns } = {}
   const autoaddMap = new Map();    // "${threadID}:${senderID}" -> true (already attempted add)
   const leftUsersMap = new Map();  // threadID -> Set of user IDs who left (don't re-add)
 const heists = new Map();        // threadID -> { participants:[{id,name}], entry, startAt, timer }
+const duels = new Map();         // duelId -> { challenger, target, challengerPet, targetPet, status, turn, maxTurns, startedAt, expiresAt, timer }
 
   const REACTION_EMOJIS = {
     received: ['👀','👋','⚡','🎯','🔥','✨','🚀','💫','👁️','👂'],
@@ -435,6 +436,139 @@ const heists = new Map();        // threadID -> { participants:[{id,name}], entr
           await io.reply(lines.join('\n'));
         } catch {}
       }
+    },
+
+    /* ---------------- Pet duel management ---------------- */
+    createDuel(challengerID, challengerName, targetID, targetName, now = Date.now()) {
+      const existing = [...duels.values()].find((d) =>
+        (d.challenger.id === challengerID || d.target.id === challengerID) &&
+        d.status === 'pending'
+      );
+      if (existing) throw new Error('You already have a pending duel.');
+
+      const existingTarget = [...duels.values()].find((d) =>
+        (d.challenger.id === targetID || d.target.id === targetID) &&
+        d.status === 'pending'
+      );
+      if (existingTarget) throw new Error(`${targetName} already has a pending duel.`);
+
+      const duel = {
+        id: `duel_${Date.now()}_${challengerID}`,
+        challenger: { id: challengerID, name: challengerName },
+        target: { id: targetID, name: targetName },
+        status: 'pending', // pending | active | finished
+        turn: 1,
+        maxTurns: 10, // 5 turns each
+        challengerPet: null,
+        targetPet: null,
+        challengerHp: 0,
+        targetHp: 0,
+        startedAt: null,
+        expiresAt: now + 30000, // 30 seconds to accept
+        timer: null,
+      };
+      duel.timer = setTimeout(() => {
+        this.expireDuel(duel.id);
+      }, 30000);
+      duels.set(duel.id, duel);
+      return duel;
+    },
+
+    acceptDuel(duelId, userID, challengerPet, targetPet, now = Date.now()) {
+      const duel = duels.get(duelId);
+      if (!duel) throw new Error('Duel not found.');
+      if (duel.status !== 'pending') throw new Error('Duel is not pending.');
+      if (String(duel.target.id) !== String(userID)) throw new Error('Only the challenged user can accept.');
+      if (now > duel.expiresAt) {
+        this.expireDuel(duelId);
+        throw new Error('Duel offer has expired.');
+      }
+      duel.status = 'active';
+      duel.challengerPet = challengerPet;
+      duel.targetPet = targetPet;
+      duel.challengerHp = this.svc.raw.pets.petStats(challengerPet).maxHp;
+      duel.targetHp = this.svc.raw.pets.petStats(targetPet).maxHp;
+      duel.startedAt = now;
+      if (duel.timer) { clearTimeout(duel.timer); duel.timer = null; }
+      return duel;
+    },
+
+    denyDuel(duelId, userID) {
+      const duel = duels.get(duelId);
+      if (!duel) throw new Error('Duel not found.');
+      if (String(duel.target.id) !== String(userID)) throw new Error('Only the challenged user can deny.');
+      this.expireDuel(duelId);
+      return duel;
+    },
+
+    getDuel(duelId) {
+      return duels.get(duelId);
+    },
+
+    getPendingDuelForUser(userID) {
+      return [...duels.values()].find((d) =>
+        (String(d.challenger.id) === String(userID) || String(d.target.id) === String(userID)) &&
+        d.status === 'pending'
+      );
+    },
+
+    getActiveDuelForUser(userID) {
+      return [...duels.values()].find((d) =>
+        (String(d.challenger.id) === String(userID) || String(d.target.id) === String(userID)) &&
+        d.status === 'active'
+      );
+    },
+
+    takeDuelTurn(duelId, userID, skillKey, now = Date.now()) {
+      const duel = duels.get(duelId);
+      if (!duel) throw new Error('Duel not found.');
+      if (duel.status !== 'active') throw new Error('Duel is not active.');
+      const isChallenger = String(duel.challenger.id) === String(userID);
+      const isTarget = String(duel.target.id) === String(userID);
+      if (!isChallenger && !isTarget) throw new Error('You are not part of this duel.');
+
+      const currentTurnIsChallenger = duel.turn % 2 === 1;
+      if (isChallenger && !currentTurnIsChallenger) throw new Error('It is not your turn.');
+      if (isTarget && currentTurnIsChallenger) throw new Error('It is not your turn.');
+
+      const attacker = isChallenger ? duel.challengerPet : duel.targetPet;
+      const defender = isChallenger ? duel.targetPet : duel.challengerPet;
+      if (!attacker || !defender) throw new Error('Duel pets not set.');
+
+      const result = this.svc.pets.duelTurn(attacker, defender, skillKey, Math.random);
+      duel.turn += 1;
+
+      // Check if duel is over
+      let finished = false;
+      let winner = null;
+      if (result.defenderHpLeft <= 0) {
+        finished = true;
+        winner = isChallenger ? 'challenger' : 'target';
+      } else if (duel.turn > duel.maxTurns) {
+        finished = true;
+        const chHp = this.svc.pets.duelPetHp(duel.challengerPet);
+        const tgHp = this.svc.pets.duelPetHp(duel.targetPet);
+        winner = chHp > tgHp ? 'challenger' : tgHp > chHp ? 'target' : 'draw';
+      }
+
+      if (finished) {
+        duel.status = 'finished';
+        if (duel.timer) { clearTimeout(duel.timer); duel.timer = null; }
+        this.svc.pets.resetDuelHp(duel.challengerPet);
+        this.svc.pets.resetDuelHp(duel.targetPet);
+        duels.delete(duelId);
+      }
+
+      return { result, duel, finished, winner };
+    },
+
+    expireDuel(duelId) {
+      const duel = duels.get(duelId);
+      if (!duel) return;
+      if (duel.timer) { clearTimeout(duel.timer); duel.timer = null; }
+      if (duel.challengerPet) this.svc.pets.resetDuelHp(duel.challengerPet);
+      if (duel.targetPet) this.svc.pets.resetDuelHp(duel.targetPet);
+      duels.delete(duelId);
     },
   };
   return engine;
