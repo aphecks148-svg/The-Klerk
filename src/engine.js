@@ -669,8 +669,8 @@ function loadAppState(config = {}) {
 }
 
 /**
- * Real Messenger wiring (not used in tests). ws3-fca 3.5.2 shape, verified
- * against iKON: login({appState}, options, cb), events from the emitter
+ * Real Messenger wiring (not used in tests). ws3-fca 2.0.1 shape:
+ * login(cookie, options, cb) — cookie passed directly as first arg.
  * api.listenMqtt() returns, messages of type message/message_reply.
  */
 function connectMessenger(config, engine, { onLogin } = {}) {
@@ -696,7 +696,7 @@ function connectMessenger(config, engine, { onLogin } = {}) {
       autoReconnect: true,
     };
 
-    fcaLogin({ appState }, options, (err, api) => {
+    fcaLogin(appState, options, (err, api) => {
       if (err || !api) {
         reject(new Error(`Login failed: ${(err && err.message) || 'no api returned'} — check your APPSTATE.`));
         return;
