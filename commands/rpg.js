@@ -53,7 +53,7 @@ module.exports = [
     name: 'boss', aliases: ['dailyboss', 'raidboss'], category: 'RPG', cooldown: 10,
     description: 'Fight today\'s boss for gems and big cash (once/day)', usage: 'boss',
     async execute(ctx) {
-      const r = ctx.svc.rpg.boss(ctx.user);
+      const r = ctx.svc.rpg.battle(ctx.user, { boss: true });
       const img = await cards.renderBattle(ctx.user, r);
       if (img) {
         await ctx.replyAttachment(img, r.win ? `🏆 VICTORY in ${r.rounds} rounds! +$${formatMoney(r.money)} +${r.xp} XP${r.gems ? ` +${r.gems}💎` : ''}${r.loot ? ` • loot: ${r.loot.name}` : ''}` : `💀 Defeated in ${r.rounds} rounds... +${r.xp} XP. !heal up and try again.`);
@@ -74,7 +74,7 @@ module.exports = [
     name: 'usepotion', aliases: ['potion', 'drinkpotion'], category: 'RPG', cooldown: 3,
     description: 'Use a healing potion to restore 50% HP', usage: 'usepotion',
     async execute(ctx) {
-      const r = ctx.svc.rpg.usepotion(ctx.user);
+      const r = ctx.svc.rpg.usePotion(ctx.user);
       await ctx.reply(`🧪 You drank a healing potion and restored ${r.healed} HP! ❤️ ${r.hp}/${r.maxHp}`);
     },
   },
@@ -85,10 +85,11 @@ module.exports = [
       const targetID = ctx.targetID();
       if (!targetID) throw new Error(`Tag who you want to duel: ${ctx.prefix}duel @tag`);
       const target = ctx.store.getUser(targetID, ctx.targetName('them'));
+      if (!target) throw new Error('Target user not found.');
       const r = ctx.svc.rpg.duel(ctx.user, target);
       const pics = {};
-      pics[ctx.user.id] = await cards.fetchProfilePic(ctx.user.id);
-      pics[target.id] = await cards.fetchProfilePic(target.id);
+      try { pics[ctx.user.id] = await cards.fetchProfilePic(ctx.user.id); } catch (_) { /* ignore */ }
+      try { pics[target.id] = await cards.fetchProfilePic(target.id); } catch (_) { /* ignore */ }
       const img = await cards.renderDuel(ctx.user, target, r);
       if (img) {
         await ctx.replyAttachment(img, r.win ? `🏆 You won! +$${formatMoney(r.reward)} +15 XP` : `💀 You lost...`);
@@ -114,6 +115,7 @@ module.exports = [
       if (amt < 500) throw new Error('Minimum stake is $500.');
       if ((ctx.user.money || 0) < amt) throw new Error(`You don't have $${formatMoney(amt)} to stake.`);
       const target = ctx.store.getUser(targetID, ctx.targetName('them'));
+      if (!target) throw new Error('Target user not found.');
       if ((target.money || 0) < amt) throw new Error(`${target.name} doesn't have $${formatMoney(amt)} to stake.`);
       // Lock both stakes, run the duel, winner takes the pot.
       ctx.svc.economy.spendMoney(ctx.user, amt, `duel stake vs ${target.name}`);
@@ -142,7 +144,7 @@ module.exports = [
     name: 'arena', aliases: ['arenarank', 'pvprank'], category: 'RPG', cooldown: 5,
     description: 'Arena leaderboard — top duelists by rating', usage: 'arena',
     async execute(ctx) {
-      const ranked = ctx.svc.rpg.arenarank(ctx.store.allUsers());
+      const ranked = ctx.svc.rpg.arenaRanking(ctx.store.allUsers());
       if (!ranked.length) { await ctx.reply('No duelists yet — !duel someone to enter the arena!'); return; }
       const pics = {};
       for (const r of ranked.slice(0, 10)) {
@@ -166,7 +168,7 @@ module.exports = [
         await ctx.reply(`🐉 Monsters to hunt:\n${ctx.svc.rpg.MONSTERS.map((m) => `${m.emoji} ${m.name}`).join(', ')}\nUsage: ${ctx.prefix}monsterhunt <name>`);
         return;
       }
-      const r = ctx.svc.rpg.monsterhunt(ctx.user, ctx.args[0]);
+      const r = ctx.svc.rpg.monsterHunt(ctx.user, ctx.args[0]);
       const lines = [
         r.win ? `🏆 You defeated the ${r.monster.emoji} ${r.monster.name} (Lv.${r.monster.level}) in ${r.rounds} rounds! +$${formatMoney(r.money)} +${r.xp} XP${r.gems ? ` +${r.gems}💎` : ''}${r.loot ? ` • loot: ${r.loot.name}` : ''}`
           : `💀 The ${r.monster.emoji} ${r.monster.name} (Lv.${r.monster.level}) defeated you in ${r.rounds} rounds... +${r.xp} XP. !heal up!`,
@@ -211,7 +213,7 @@ module.exports = [
     description: 'Create a guild', usage: 'guildcreate <name>',
     async execute(ctx) {
       if (!ctx.args[0]) throw new Error(`Usage: ${ctx.prefix}guildcreate <name>`);
-      const g = ctx.svc.rpg.guildcreate(ctx.user, ctx.rawArgs);
+      const g = ctx.svc.rpg.guildCreate(ctx.user, ctx.args[0]);
       await ctx.reply(`🏰 Guild "${g.name}" created! You are the leader. Members can join with ${ctx.prefix}guildjoin ${g.id}.`);
     },
   },
@@ -220,7 +222,7 @@ module.exports = [
     description: 'Join a guild by ID', usage: 'guildjoin <id>',
     async execute(ctx) {
       if (!ctx.args[0]) throw new Error(`Usage: ${ctx.prefix}guildjoin <guild id>`);
-      const g = ctx.svc.rpg.guildjoin(ctx.user, ctx.args[0]);
+      const g = ctx.svc.rpg.guildJoin(ctx.user, ctx.args[0]);
       await ctx.reply(`🏰 You joined guild "${g.name}"!`);
     },
   },
@@ -228,7 +230,7 @@ module.exports = [
     name: 'guildleave', aliases: ['leaveguild'], category: 'RPG', cooldown: 3,
     description: 'Leave your current guild', usage: 'guildleave',
     async execute(ctx) {
-      const left = ctx.svc.rpg.guildleave(ctx.user);
+      const left = ctx.svc.rpg.guildLeave(ctx.user);
       await ctx.reply(`🏰 You left guild "${left.name}".`);
     },
   },
@@ -236,7 +238,7 @@ module.exports = [
     name: 'guildinfo', aliases: ['guild', 'myguild'], category: 'RPG', cooldown: 3,
     description: 'Show your guild info and members', usage: 'guildinfo',
     async execute(ctx) {
-      const info = ctx.svc.rpg.guildinfo(ctx.user);
+      const info = ctx.svc.rpg.guildInfo(ctx.user);
       const byId = new Map(ctx.store.allUsers().map((u) => [String(u.id), u]));
       const members = info.members.map((m) => ({
         id: String(m.id),
@@ -271,7 +273,7 @@ module.exports = [
     name: 'worldboss', aliases: ['wb', 'globalboss'], category: 'RPG', cooldown: 10,
     description: 'Alias for the daily boss fight', usage: 'worldboss',
     async execute(ctx) {
-      const r = ctx.svc.rpg.boss(ctx.user);
+      const r = ctx.svc.rpg.battle(ctx.user, { boss: true });
       const img = await cards.renderBattle(ctx.user, r);
       if (img) {
         await ctx.replyAttachment(img, r.win ? `🏆 VICTORY in ${r.rounds} rounds! +$${formatMoney(r.money)} +${r.xp} XP${r.gems ? ` +${r.gems}💎` : ''}${r.loot ? ` • loot: ${r.loot.name}` : ''}` : `💀 Defeated in ${r.rounds} rounds... +${r.xp} XP. !heal up and try again.`);
