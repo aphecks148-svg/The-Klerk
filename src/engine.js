@@ -688,17 +688,20 @@ function connectMessenger(config, engine, { onLogin } = {}) {
     try { appState = loadAppState(config); } catch (err) { reject(err); return; }
 
     const options = {
-      listenEvents: true,
-      listenTyping: false,
-      autoMarkRead: false,
-      autoMarkDelivery: false,
-      updatePresence: false,
-      selfListen: false,
-      online: true,
-      logLevel: 'silent',
-      forceLogin: false,
-      autoReconnect: true,
-    };
+  listenEvents: true,
+  listenTyping: false,
+  autoMarkRead: false,
+  autoMarkDelivery: false,
+  updatePresence: false,
+  selfListen: false,
+  online: true,
+  logLevel: 'silent',
+  forceLogin: false,
+  autoReconnect: true,
+};
+
+// Add debug logging
+console.error('[engine] starting connectMessenger...');
 
     fcaLogin({ appState }, options, (err, api) => {
       if (err || !api) {
@@ -706,13 +709,20 @@ function connectMessenger(config, engine, { onLogin } = {}) {
         return;
       }
       try { engine.botID = api.getCurrentUserID ? String(api.getCurrentUserID()) : engine.botID; } catch { /* optional */ }
+      console.error('[engine] botID set:', engine.botID);
       if (onLogin) onLogin(api);
-      api.listenMqtt(async (err, event) => {
+      console.error('[engine] calling listenMqtt...');
+      const listenResult = api.listenMqtt(async (err, event) => {
+        console.error('[engine] MQTT callback fired! err:', err ? String(err).slice(0,100) : 'null', 'event type:', event ? event.type : 'null');
+        if (err) { console.error('[mqtt] error:', err); return; }
         if (!event || event.type !== 'message' && event.type !== 'message_reply') {
+          console.error('[engine] filtering non-message event:', event ? event.type : 'null');
           return;
         }
+        console.error('[engine] passing message event to handleEvent, body:', event.body);
         engine.handleEvent(event, { api }).catch((e) => console.error('[engine] unhandled:', e && e.message));
       });
+      console.error('[engine] listenMqtt returned:', typeof listenResult, listenResult instanceof Promise ? 'Promise' : 'other');
       resolve(api);
     });
   });
