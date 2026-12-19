@@ -73,7 +73,7 @@ In Messenger, prefix commands with `!` (default): `!daily`, `!adopt fox`,
 | RPG | `stats`, `battle`, `boss`, `heal`, `usepotion`, `duel`, `arena`, `monsterhunt`, `summon`, `raid`, `guildcreate`, `guildjoin`, `guildleave`, `guildinfo`, `monsterdex`, `worldboss` |
 | Settings | `setlang`, `settz`, `setcurrency`, `setcurrpos`, `setnotif`, `setdatefmt`, `settimefmt`, `setmaxdisplay`, `setdefaultcat`, `showxp`, `setenergynotify`, `setdailyremind`, `settheme`, `setfooter`, `setlevelup`, `setspam`, `setanti`, `setreaction` |
 | Social | `gift`, `hug`, `kiss`, `slap`, `pat`, `poke`, `cuddle`, `highfive`, `dance`, `flirt`, `compliment`, `roast`, `duet`, `marry`, `divorce`, `wedding`, `breakup`, `bestie`, `bestfriend`, `crush`, `unfriend`, `couple`, `relationshipstatus`, `ship`, `rate`, `truth`, `dare`, `confess`, `forgive`, `loveletter`, `nickname`, `anniversary`, `friends`, `friendshiptest`, `socialrank` |
-| System | `ping`, `count`, `help [category]`, `uptime`, `id`, `profile`, `energy`, `skills` |
+| System | `ping`, `count`, `help` (beautiful category boxes), `menu`, `uptime`, `id`, `profile`, `energy`, `skills` |
 
 Amounts accept suffixes: `!deposit 10k`, `!slots 2.5k`.
 

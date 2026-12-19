@@ -68,7 +68,7 @@ module.exports = [
     description: 'Check the bot is alive', usage: 'ping',
     async execute(ctx) {
       const t = Date.now();
-      await ctx.reply(`🏓 Pong! (${Date.now() - t}ms)`);
+      await ctx.reply(`🏓 Pong! Bot is alive — ${Date.now() - t}ms`);
     },
   },
   {
@@ -81,11 +81,18 @@ module.exports = [
         if (!byCat.has(c.category)) byCat.set(c.category, 0);
         byCat.set(c.category, byCat.get(c.category) + 1);
       }
-      const lines = [`📊 ${ctx.config.botName || 'The Klerk'} — ${list.length} commands across ${byCat.size} categories`];
+      const catIcons = {
+        admin: '🛡️', ai: '🤖', economy: '💰', farming: '🌾', games: '🎰',
+        gta: '🚗', gathering: '🏹', pets: '🐾', pokemon: '🦄', quests: '📜',
+        rpg: '⚔️', settings: '⚙️', social: '👯', system: '⚡',
+      };
+      const lines = [`📊 ${ctx.config.botName || 'The Klerk'} — ${list.length} commands across ${byCat.size} categories · prefix: ${ctx.prefix}`];
+      lines.push('');
       for (const [cat, n] of [...byCat.entries()].sort((a, b) => b[1] - a[1])) {
-        lines.push(`  ${cat}: ${n}`);
+        lines.push(`  ${catIcons[cat] || '📂'} ${cat}: ${n}`);
       }
-      lines.push('', `Prefix: ${ctx.prefix}`);
+      lines.push('');
+      lines.push('💡 Use !help <category> to see commands in a category.');
       await ctx.reply(lines.join('\n'));
     },
   },
@@ -195,53 +202,92 @@ module.exports = [
         byCat.get(c.category).push(c);
       }
 
-      // Savage one-liners per category.
+      // Category emojis + savage taglines.
+      const catIcons = {
+        admin: '🛡️', ai: '🤖', economy: '💰', farming: '🌾', games: '🎰',
+        gta: '🚗', gathering: '🏹', pets: '🐾', pokemon: '🦄', quests: '📜',
+        rpg: '⚔️', settings: '⚙️', social: '👯', system: '⚡',
+      };
       const savage = {
-        admin: 'Use !help admin to see the god-mode commands — only for those who think they own the chat.',
-        ai: 'Use !help ai to talk to a brain that costs more than your data plan.',
-        economy: 'Use !help economy to learn how not to be broke — your wallet will thank you.',
-        farming: 'Use !help farming to grow something besides your regrets.',
-        games: 'Use !help games to lose money faster than a casino.',
-        gta: 'Use !help gta to commit crimes from your couch.',
-        gathering: 'Use !help gathering to hunt, fish, mine like you\'re surviving the apocalypse.',
-        pets: 'Use !help pets to adopt something that won\'t leave you.',
-        pokemon: 'Use !help pokemon to catch \'em all and still be single.',
-        quests: 'Use !help quests to do chores for fake money.',
-        rpg: 'Use !help rpg to battle monsters because real life is too easy.',
-        settings: 'Use !help settings to pretend you\'re configuring something important.',
-        social: 'Use !help social to find friends you don\'t have in real life.',
-        system: 'Use !help system for the basics — like how to read this help menu.',
+        admin: 'God-mode commands — only for those who think they own the chat.',
+        ai: 'Talk to a brain that costs more than your data plan.',
+        economy: 'Learn how not to be broke — your wallet will thank you.',
+        farming: 'Grow something besides your regrets.',
+        games: 'Lose money faster than a casino.',
+        gta: 'Commit crimes from your couch.',
+        gathering: 'Hunt, fish, mine like you\'re surviving the apocalypse.',
+        pets: 'Adopt something that won\'t leave you.',
+        pokemon: 'Catch \'em all and still be single.',
+        quests: 'Do chores for fake money.',
+        rpg: 'Battle monsters because real life is too easy.',
+        settings: 'Pretend you\'re configuring something important.',
+        social: 'Find friends you don\'t have in real life.',
+        system: 'The basics — like how to read this help menu.',
       };
 
-      // If a specific category is requested, list its commands (existing behavior).
+      const bold = (s) => {
+        const map = {
+          'a':'𝐚','b':'𝐛','c':'𝐜','d':'𝐝','e':'𝐞','f':'𝐟','g':'𝐠','h':'𝐡',
+          'i':'𝐢','j':'𝐣','k':'𝐤','l':'𝐥','m':'𝐦','n':'𝐧','o':'𝐨','p':'𝐩',
+          'q':'𝐪','r':'𝐫','s':'𝐬','t':'𝐭','u':'𝐮','v':'𝐯','w':'𝐰','x':'𝐱',
+          'y':'𝐲','z':'𝐳','A':'𝐀','B':'𝐁','C':'𝐂','D':'𝐃','E':'𝐄','F':'𝐅',
+          'G':'𝐆','H':'𝐇','I':'𝐈','J':'𝐉','K':'𝐊','L':'𝐋','M':'𝐌','N':'𝐍',
+          'O':'𝐎','P':'𝐏','Q':'𝐐','R':'𝐑','S':'𝐒','T':'𝐓','U':'𝐔','V':'𝐕',
+          'W':'𝐖','X':'𝐗','Y':'𝐘','Z':'𝐙','0':'𝟎','1':'𝟏','2':'𝟐','3':'𝟑',
+          '4':'𝟒','5':'𝟓','6':'𝟔','7':'𝟕','8':'𝟖','9':'𝟗',' ':' ',
+        };
+        return String(s).split('').map((ch) => map[ch] || ch).join('');
+      };
+
+      const p = ctx.prefix;
+      const botName = ctx.config.botName || 'The Klerk';
+
       if (wanted) {
         const matched = [...byCat.entries()].filter(([cat]) => cat.toLowerCase() === wanted);
         if (!matched.length) {
-          return await ctx.reply(`No category "${ctx.args[0]}". Try: ${[...byCat.keys()].join(', ')}`);
+          const cats = [...byCat.keys()].map((c) => `${p}help ${c}`).join(' · ');
+          return await ctx.reply(
+            `❌ No category "${ctx.args[0]}". Available:\n${cats}`
+          );
         }
+        const [catName, cmds] = matched[0];
+        const icon = catIcons[catName] || '📂';
         const maxDisplay = (ctx.user.settings && ctx.user.settings.maxDisplay) || 50;
-        const lines = [`${ctx.config.botName || 'The Klerk'} — ${matched[0][1].length} commands in "${matched[0][0]}" (prefix ${ctx.prefix}):`];
-        const shown = matched[0][1].slice(0, maxDisplay);
+        const shown = cmds.slice(0, maxDisplay);
+        const lines = [];
+        lines.push(`┌─ ${bold(botName)} — ${bold(catName.toUpperCase())} ─${'─'.repeat(Math.max(0, 30 - catName.length))}┐`);
+        lines.push(`│ ${icon} ${cmds.length} commands · prefix: ${p} · savage: ${savage[catName]} │`);
+        lines.push('├─');
         for (const c of shown) {
-          lines.push(`  ${ctx.prefix}${c.name}${c.usage ? ` ${c.usage}` : ''}`);
+          const usage = c.usage ? ` ${c.usage}` : '';
+          const desc = c.description ? `  └ ${c.description}` : '';
+          lines.push(`│ ${p}${c.name}${usage}`);
+          if (desc) lines.push(`│ ${desc}`);
         }
-        if (matched[0][1].length > maxDisplay) lines.push(`   …and ${matched[0][1].length - maxDisplay} more (use ${ctx.prefix}setmaxdisplay to raise the limit).`);
+        if (cmds.length > maxDisplay) lines.push(`│ …and ${cmds.length - maxDisplay} more`);
+        lines.push('└─');
+        lines.push('');
+        lines.push(`💡 Tip: ${p}help <category> — e.g. ${p}help economy`);
         return await ctx.reply(lines.join('\n').slice(0, 12000));
       }
 
-      // No category: show just the category names with hints and savage replies.
-      const lines = [`${ctx.config.botName || 'The Klerk'} — ${list.length} commands across ${byCat.size} categories (prefix ${ctx.prefix})`];
-      lines.push('');
-      lines.push('📂 CATEGORIES:');
+      // No category: beautiful category grid.
+      const lines = [];
+      lines.push(`┌─ ${bold(botName)} ─${'─'.repeat(Math.max(0, 40 - botName.length))}┐`);
+      lines.push(`│ ${list.length} commands · ${byCat.size} categories · prefix: ${p} │`);
+      lines.push('├──────────────────────────────────────────┤');
+      lines.push(`│ ${bold('📂 CATEGORIES')}                                                │`);
+      lines.push('├──────────────────────────────────────────┤');
       for (const [cat] of [...byCat.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
-        const hint = savage[cat] || `Use ${ctx.prefix}help ${cat} to see what this category does.`;
-        lines.push(`  • ${ctx.prefix}help ${cat} — ${byCat.get(cat).length} commands`);
-        lines.push(`    ${hint}`);
+        const icon = catIcons[cat] || '📂';
+        const count = byCat.get(cat).length;
+        const tagline = savage[cat] || '';
+        lines.push(`│ ${icon} ${p}help ${cat.padEnd(14)} │ ${count} cmd${count === 1 ? '' : 's'} · ${tagline} │`);
       }
-      lines.push('');
-      lines.push(`💡 Pick a category: ${ctx.prefix}help <name> — e.g. ${ctx.prefix}help economy`);
-      lines.push(`🗡️ Don't be shy. The commands won't bite. Much.`);
-
+      lines.push('├──────────────────────────────────────────┤');
+      lines.push(`│ 💡 ${bold('TIP')}: ${p}help <category> — e.g. ${p}help economy                                │`);
+      lines.push('│ 🗡️ Don\'t be shy. The commands won\'t bite. Much.                                         │');
+      lines.push('└──────────────────────────────────────────┘');
       await ctx.reply(lines.join('\n').slice(0, 12000));
     },
   },
@@ -249,7 +295,7 @@ module.exports = [
     name: 'uptime', aliases: ['up'], category: 'System', cooldown: 5,
     description: 'How long the bot has been online', usage: 'uptime',
     async execute(ctx) {
-      await ctx.reply(`⏱️ Online for ${duration(Date.now() - ctx.engine.startedAt)} (${ctx.registry.list.length} commands loaded).`);
+      await ctx.reply(`⏱️ ONLINE — Up for ${duration(Date.now() - ctx.engine.startedAt)} · ${ctx.registry.list.length} commands loaded`);
     },
   },
   {
@@ -262,7 +308,7 @@ module.exports = [
       if (img) {
         await ctx.replyAttachment(img, `🪪 ${u.name} (${u.id})\n🧵 Thread: ${ctx.threadID}`);
       } else {
-        await ctx.reply(`🪪 User id: ${target}\n🧵 Thread id: ${ctx.threadID}\n👤 You: ${ctx.senderID}${target !== ctx.senderID ? ` (target: ${ctx.targetName('them')})` : ''}`);
+        await ctx.reply(`🪪 USER ID\n─────────\n👤 Name: ${u.name}\n🆔 User ID: ${target}\n🧵 Thread ID: ${ctx.threadID}${target !== ctx.senderID ? `\n🎯 Target: ${ctx.targetName('them')}` : ''}`);
       }
     },
   },
