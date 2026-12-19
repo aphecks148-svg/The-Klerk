@@ -34,6 +34,8 @@ function createServices({ config = {}, rng = Math.random, nowFn = Date.now } = {
   const env = () => ({ rng, tuning, now: nowFn() });
   const track = (user, metric, amount = 1) => {
     try { quests.bump(user, metric, amount, { now: nowFn() }); } catch { /* quests never break actions */ }
+    try { quests.bumpWeekly(user, metric, amount, { now: nowFn() }); } catch { /* quests never break actions */ }
+    try { quests.bumpMonthly(user, metric, amount, { now: nowFn() }); } catch { /* quests never break actions */ }
   };
 
   /** Sweep `autobankPct` % of a payout into the bank (bankroll setting). */
@@ -289,6 +291,14 @@ raw: { economy, items, pets, farming, gathering, gta, rpg, games, social, ai, to
       claim: (u, ref) => quests.claim(u, ref, env()),
       claimBonus: (u) => quests.claimBonus(u, env()),
       bump: (u, metric, amt) => quests.bump(u, metric, amt, env()),
+      boardStatusWeekly: (u) => quests.boardStatusWeekly(u, env()),
+      claimWeekly: (u, ref) => quests.claimWeekly(u, ref, env()),
+      claimBonusWeekly: (u) => quests.claimBonusWeekly(u, env()),
+      bumpWeekly: (u, metric, amt) => quests.bumpWeekly(u, metric, amt, env()),
+      boardStatusMonthly: (u) => quests.boardStatusMonthly(u, env()),
+      claimMonthly: (u, ref) => quests.claimMonthly(u, ref, env()),
+      claimBonusMonthly: (u) => quests.claimBonusMonthly(u, env()),
+      bumpMonthly: (u, metric, amt) => quests.bumpMonthly(u, metric, amt, env()),
     },
     pokemon: {
       spawn: (group, rng, now) => pokemon.spawnPokemon(group, rng, now),
