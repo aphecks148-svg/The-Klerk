@@ -212,6 +212,32 @@ module.exports = [
     },
   },
   {
+    name: 'pair', aliases: ['match', 'lovepair'], category: 'Social', cooldown: 10,
+    description: 'Pair with someone and check your love meter', usage: 'pair @tag',
+    async execute(ctx) {
+      const targetID = ctx.targetID();
+      if (!targetID) throw new Error(`Tag someone to pair with: ${ctx.prefix}pair @tag`);
+      const target = ctx.store.getUser(targetID, ctx.targetName('them'));
+      const result = ctx.svc.social.pair(ctx.user, target);
+      const pics = { [ctx.user.id]: await cards.fetchProfilePic(ctx.user.id), [target.id]: await cards.fetchProfilePic(target.id) };
+      const img = await cards.renderPair(ctx.user, target, result);
+      const heart = result.score >= 75 ? '💞' : result.score >= 60 ? '✨' : result.score >= 40 ? '🙂' : '⚡';
+      if (img) {
+        await ctx.replyAttachment(img, `${heart} ${ctx.user.name} ❤️ ${target.name} — ${result.label} (${result.score}%)`);
+      } else {
+        await ctx.reply(`${heart} ${ctx.user.name} ❤️ ${target.name} — ${result.label} (${result.score}%)`);
+      }
+    },
+  },
+  {
+    name: 'unpair', aliases: ['unmatch'], category: 'Social', cooldown: 3,
+    description: 'End your current pair bond', usage: 'unpair',
+    async execute(ctx) {
+      const ex = ctx.svc.social.unpair(ctx.user);
+      await ctx.reply(`💔 You and ${ex.name} are no longer paired.`);
+    },
+  },
+  {
     name: 'bestfriend', aliases: ['bestfriends', 'bf'], category: 'Social', cooldown: 3,
     description: 'Set your bestie', usage: 'bestfriend @tag',
     async execute(ctx) {

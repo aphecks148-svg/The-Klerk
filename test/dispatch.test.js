@@ -97,4 +97,16 @@ test('end-to-end dispatch with a mock Messenger api', async () => {
   // profile renders text even without canvas installed
   await engine.handleEvent(event('!profile'), { api });
   assert.match(last(), /Lv\.\d/);
+
+  // pair: tag someone to create a love bond
+  await engine.handleEvent(event('!pair @u2', 'u1', {
+    mentions: { u2: 'Partner2' }, senderName: 'Tester1',
+  }), { api });
+  assert.match(last(), /❤️/);
+  assert.match(last(), /Tester1/);
+  assert.match(last(), /Partner2/);
+
+  // unpair removes the bond
+  await engine.handleEvent(event('!unpair'), { api });
+  assert.match(last(), /no longer paired/);
 });

@@ -2158,6 +2158,85 @@ async function renderShip(user, target, result) {
   return canvas.toBuffer('image/png');
 }
 
+/* ---------- PAIR — beautiful matchmaking with love meter ---------- */
+
+async function renderPair(user, target, result) {
+  const c = lib();
+  if (!c) return null;
+  const W = 920; const H = 720;
+  const canvas = c.createCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+
+  // Romantic pink-purple gradient background
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, '#1a0a2e');
+  bg.addColorStop(0.35, '#2e1a47');
+  bg.addColorStop(0.7, '#4a1a6b');
+  bg.addColorStop(1, '#1a0a2e');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Sparkle accents
+  ctx.fillStyle = 'rgba(255,255,255,0.15)';
+  for (let i = 0; i < 25; i++) {
+    const sx = (i * 137) % W;
+    const sy = (i * 73) % H;
+    ctx.beginPath(); ctx.arc(sx, sy, 1.5, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Header panel
+  panel(ctx, 32, 32, W - 64, 120, 24, 'rgba(255,255,255,0.07)', '#ff6b9d', 2);
+  text(ctx, '✨  PAIR MATCH  ✨', 72, 90, 46, '#ffd166');
+  text(ctx, String(user.name || 'Player').slice(0, 22) + '  💕  ' + String(target.name || 'Player').slice(0, 22), 72, 130, 30, '#ffffff');
+
+  // Two avatars side by side
+  const pics = {};
+  pics[user.id] = await fetchProfilePic(user.id);
+  pics[target.id] = await fetchProfilePic(target.id);
+  const midX = W / 2;
+
+  await drawAvatar(ctx, pics[user.id], 170, 300, 85, user.name[0], '#ff6b9d');
+  await drawAvatar(ctx, pics[target.id], 750, 300, 85, target.name[0], '#8ecae6');
+
+  text(ctx, user.name, 100, 415, 30, '#ffffff', '700');
+  text(ctx, target.name, 750 - measureText(ctx, target.name, 30) - 40, 415, 30, '#ffffff', '700');
+
+  // Big heart in the middle
+  text(ctx, '💖', midX - 45, 385, 100, '#ff6b9d');
+
+  // Love meter bar
+  const score = result.score;
+  const barW = W - 240;
+  const barX = 120;
+  const barY = 520;
+  ctx.fillStyle = 'rgba(255,255,255,0.18)';
+  roundRect(ctx, barX, barY, barW, 44, 22); ctx.fill();
+  const fill = Math.max(40, Math.min(barW, barW * score / 100));
+  ctx.fillStyle = score >= 90 ? '#06d6a0' : score >= 75 ? '#ffd166' : score >= 60 ? '#8ecae6' : '#ff6b9d';
+  const g = ctx.createLinearGradient(barX, barY, barX + fill, barY);
+  g.addColorStop(0, ctx.fillStyle);
+  g.addColorStop(1, '#ffffff');
+  ctx.fillStyle = g;
+  roundRect(ctx, barX, barY, fill, 44, 22); ctx.fill();
+
+  text(ctx, `LOVE METER: ${score}%`, barX, barY - 18, 24, '#ffd166', '700');
+  text(ctx, result.label, midX - measureText(ctx, result.label, 26) / 2, barY + 78, 26, '#ffffff', '700');
+
+  // Decorative divider with symbols
+  text(ctx, '🌸  ♡  ♢  ♤  ♧  🌸', midX - measureText(ctx, '🌸  ♡  ♢  ♤  ♧  🌸', 20) / 2, barY + 125, 20, 'rgba(255,255,255,0.5)', '400');
+
+  // Footer
+  panel(ctx, 32, H - 64, W - 64, 44, 12, 'rgba(0,0,0,0.3)');
+  const msg = score >= 90 ? 'Destined to be together. 💍'
+    : score >= 75 ? 'A beautiful match. 💞'
+    : score >= 60 ? 'Great potential. ✨'
+    : score >= 40 ? 'Getting along well. 🙂'
+    : 'Opposites attract — give it a chance. ⚡';
+  text(ctx, `💬 ${msg}`, 72, H - 26, 20, '#ffd166', '400');
+
+  return canvas.toBuffer('image/png');
+}
+
 /* ---------- FRIENDS — cyan/purple social circle ---------- */
 
 async function renderFriends(user) {
@@ -2739,6 +2818,7 @@ module.exports = {
   savageFooter,
   renderCouple,
   renderShip,
+  renderPair,
   renderFriends,
   renderRelationshipStatus,
   renderAnniversary,

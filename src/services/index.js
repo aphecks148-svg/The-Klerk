@@ -257,6 +257,8 @@ raw: { economy, items, pets, farming, gathering, gta, rpg, games, social, ai, to
       setCrush: (u, target) => social.setCrush(u, target, nowFn()),
       removeBestie: social.removeBestie,
       compatibility: social.compatibility,
+      pair: (u, target) => social.pair(u, target, nowFn()),
+      unpair: social.unpair,
     },
     tools: {
       toolOf: tools.toolOf, toolBonus: tools.toolBonus, toolList: tools.toolList,

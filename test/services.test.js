@@ -201,6 +201,55 @@ test('social: marry, gift and divorce move state through the shared wallet', () 
   assert.equal(a.partner, null);
 });
 
+test('social: pair creates a love bond between two users', () => {
+  const { svc } = makeSvc(() => 0.5);
+  const a = defaultUser('a', 'Alice');
+  const b = defaultUser('b', 'Bob');
+
+  const bond = svc.social.pair(a, b);
+  assert.ok(bond.score > 0);
+  assert.ok(bond.score <= 98);
+  assert.ok(bond.label);
+  assert.equal(a.pair.name, 'Bob');
+  assert.equal(b.pair.name, 'Alice');
+  assert.equal(a.pair.score, b.pair.score);
+});
+
+test('social: pair rejects self-pairing', () => {
+  const { svc } = makeSvc();
+  const a = defaultUser('a', 'Alice');
+  assert.throws(() => svc.social.pair(a, a), /yourself/);
+});
+
+test('social: pair rejects already-paired user', () => {
+  const { svc } = makeSvc(() => 0.5);
+  const a = defaultUser('a', 'Alice');
+  const b = defaultUser('b', 'Bob');
+  const c = defaultUser('c', 'Carol');
+  svc.social.pair(a, b);
+  assert.throws(() => svc.social.pair(a, c), /already paired/);
+  assert.throws(() => svc.social.pair(c, b), /already paired/);
+});
+
+test('social: unpair removes the bond', () => {
+  const { svc } = makeSvc(() => 0.5);
+  const a = defaultUser('a', 'Alice');
+  const b = defaultUser('b', 'Bob');
+  svc.social.pair(a, b);
+  assert.ok(a.pair);
+  assert.ok(b.pair);
+
+  const ex = svc.social.unpair(a);
+  assert.equal(ex.name, 'Bob');
+  assert.equal(a.pair, null);
+});
+
+test('social: unpair rejects when not paired', () => {
+  const { svc } = makeSvc();
+  const a = defaultUser('a', 'Alice');
+  assert.throws(() => svc.social.unpair(a), /not paired/);
+});
+
 test('coins: add, spend, buy and sell through the service', () => {
   const { svc } = makeSvc();
   const u = defaultUser('u', 'U');

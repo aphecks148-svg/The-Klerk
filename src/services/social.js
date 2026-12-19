@@ -87,4 +87,59 @@ function compatibility(user, target) {
   return { score, label };
 }
 
-module.exports = { INTERACTIONS, interact, gift, marry, divorce, setBestie, setCrush, removeBestie, compatibility };
+/* ---------- PAIR — matchmaking with love meter ---------- */
+
+function pair(user, target, now = Date.now()) {
+  if (!target || !target.id) throw new Error('Tag someone to pair with.');
+  if (String(target.id) === String(user.id)) throw new Error("You can't pair with yourself.");
+  if (user.pair) throw new Error(`You're already paired with ${user.pair.name}! Use !unpair first.`);
+  if (target.pair) throw new Error(`${target.name} is already paired with ${target.pair.name}.`);
+
+  // Love score: base + compatibility bonuses + a dash of fate
+  let score = 40;
+  if (user.partner && user.partner.id === target.id) score += 30;
+  if (user.bestie && user.bestie.id === target.id) score += 20;
+  if (user.crush && user.crush.id === target.id) score += 15;
+  score += Math.floor(Math.random() * 21) - 10; // -10 to +10 fate
+  score = Math.max(5, Math.min(98, score));
+
+  let label;
+  if (score >= 90) label = 'Soulmates 💍';
+  else if (score >= 75) label = 'Perfect match 💞';
+  else if (score >= 60) label = 'Great chemistry ✨';
+  else if (score >= 40) label = 'Getting along 🙂';
+  else if (score >= 25) label = 'Just friends 👫';
+  else label = 'Opposites attract ⚡';
+
+  const userBond = {
+    id: String(target.id),
+    name: target.name || 'Someone',
+    since: now,
+    score,
+    label,
+  };
+  const targetBond = {
+    id: String(user.id),
+    name: user.name || 'Someone',
+    since: now,
+    score,
+    label,
+  };
+
+  user.pair = userBond;
+  target.pair = targetBond;
+
+  user.stats.pairs = (user.stats.pairs || 0) + 1;
+  target.stats.pairs = (target.stats.pairs || 0) + 1;
+
+  return userBond;
+}
+
+function unpair(user) {
+  if (!user.pair) throw new Error("You're not paired with anyone.");
+  const ex = user.pair;
+  user.pair = null;
+  return ex;
+}
+
+module.exports = { INTERACTIONS, interact, gift, marry, divorce, setBestie, setCrush, removeBestie, compatibility, pair, unpair };
