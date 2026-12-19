@@ -669,9 +669,9 @@ function loadAppState(config = {}) {
 }
 
 /**
- * Real Messenger wiring (not used in tests). ws3-fca 2.0.1 shape:
- * login(cookie, options, cb) — cookie passed directly as first arg.
- * api.listenMqtt() returns, messages of type message/message_reply.
+ * Real Messenger wiring (not used in tests). ws3-fca 3.5.2 shape, verified
+ * against iKON: login({appState}, options, cb), listenMqtt(callback)
+ * where callback receives (err, event) for every message/message_reply.
  */
 function connectMessenger(config, engine, { onLogin } = {}) {
   return new Promise((resolve, reject) => {
@@ -696,22 +696,18 @@ function connectMessenger(config, engine, { onLogin } = {}) {
       autoReconnect: true,
     };
 
-    fcaLogin(appState, options, (err, api) => {
+    fcaLogin({ appState }, options, (err, api) => {
       if (err || !api) {
         reject(new Error(`Login failed: ${(err && err.message) || 'no api returned'} — check your APPSTATE.`));
         return;
       }
       try { engine.botID = api.getCurrentUserID ? String(api.getCurrentUserID()) : engine.botID; } catch { /* optional */ }
       if (onLogin) onLogin(api);
-      const emitter = api.listenMqtt();
-      const onEvent = (event) => {
+      api.listenMqtt(async (err, event) => {
+        if (err) { console.error('[mqtt] error:', err); return; }
+        if (!event || event.type !== 'message' && event.type !== 'message_reply') return;
         engine.handleEvent(event, { api }).catch((e) => console.error('[engine] unhandled:', e && e.message));
-      };
-      if (emitter && typeof emitter.on === 'function') {
-        emitter.on('message', onEvent);
-        emitter.on('message_reply', onEvent);
-        emitter.on('error', (e) => console.error('[mqtt] error:', e && e.message));
-      }
+      });
       resolve(api);
     });
   });
