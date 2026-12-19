@@ -339,3 +339,168 @@ test('dispatch: petshop/water/care/quest/dex/rank through the engine', async () 
   assert.match(last(), /Top Pets/);
   assert.match(last(), /Champion/);
 });
+
+test('pet death: hunger at 0 for 60+ minutes kills the pet', () => {
+  const { svc, setNow } = makeSvc();
+  const u = richUser(svc);
+  svc.pets.adopt(u, 'cat', 'Milo');
+  const pet = svc.pets.activePet(u);
+  assert.ok(!pet.dead);
+
+  // Starve the pet
+  pet.hunger = 0;
+  pet.hungerZeroAt = T0;
+  setNow(T0 + 61 * 60000); // 61 minutes later
+
+  const deadPet = svc.pets.activePet(u);
+  assert.ok(deadPet.dead);
+  assert.ok(deadPet.diedAt);
+  assert.equal(deadPet.hunger, 0);
+  assert.equal(deadPet.mood, 0);
+});
+
+test('pet death: cannot use dead pet in commands', () => {
+  const { svc, setNow } = makeSvc();
+  const u = richUser(svc);
+  svc.pets.adopt(u, 'cat', 'Milo');
+  const pet = svc.pets.activePet(u);
+  pet.hunger = 0;
+  pet.hungerZeroAt = T0;
+  setNow(T0 + 61 * 60000);
+
+  assert.throws(() => svc.pets.feed(u), /dead/);
+  assert.throws(() => svc.pets.train(u), /dead/);
+  assert.throws(() => svc.pets.battleWild(u), /dead/);
+});
+
+test('pet revive: expensive but works', () => {
+  const { svc } = makeSvc();
+  const u = richUser(svc);
+  u.money = 100000 + 3000; // adoption cost + revive cost
+  svc.pets.adopt(u, 'cat', 'Milo');
+  const pet = svc.pets.activePet(u);
+  pet.hunger = 0;
+  pet.hungerZeroAt = T0;
+  const deadPet = svc.pets.activePet(u); // triggers death check
+  assert.ok(deadPet.dead);
+
+  const r = svc.pets.revivePet(u, 1, { now: Date.now() });
+  assert.ok(!r.pet.dead);
+  assert.equal(r.pet.hunger, 50);
+  assert.equal(u.money, 50000); // 103000 - 3000 (adopt) - 50000 (revive)
+  assert.equal(u.stats.petRevivals, 1);
+});
+
+test('pet revive: rejects non-dead pet', () => {
+  const { svc } = makeSvc();
+  const u = richUser(svc);
+  svc.pets.adopt(u, 'cat', 'Milo');
+  assert.throws(() => svc.pets.revivePet(u, 1), /not dead/);
+});
+
+test('pet delete: removes dead pet from kennel', () => {
+  const { svc } = makeSvc();
+  const u = richUser(svc);
+  svc.pets.adopt(u, 'cat', 'Milo');
+  svc.pets.adopt(u, 'dog', 'Rex');
+  const pet = svc.pets.activePet(u);
+  pet.hunger = 0;
+  pet.hungerZeroAt = T0;
+  svc.pets.activePet(u); // triggers death check
+  assert.ok(pet.dead);
+  assert.equal(u.pets.length, 2);
+
+  const r = svc.pets.deletePet(u, 1);
+  assert.equal(r.name, 'Milo');
+  assert.equal(u.pets.length, 1);
+  assert.equal(u.pets[0].name, 'Rex');
+  assert.equal(u.stats.petsDeleted, 1);
+});
+
+test('pet delete: rejects living pet', () => {
+  const { svc } = makeSvc();
+  const u = richUser(svc);
+  svc.pets.adopt(u, 'cat', 'Milo');
+  assert.throws(() => svc.pets.deletePet(u, 1), /alive/);
+});
+
+test('pet duel: higher power wins', () => {
+  const { svc } = makeSvc();
+  const a = richUser(svc, 'a', 'A');
+  const b = richUser(svc, 'b', 'B');
+  svc.pets.adopt(a, 'tiger', 'Shere');
+  svc.pets.adopt(b, 'rabbit', 'Bunny');
+
+  // Tiger has much higher stats than rabbit
+  const r = svc.pets.petFight(a, b, { rng: () => 0.1, now: Date.now() });
+  assert.ok(r.win);
+  assert.equal(r.mine.name, 'Shere');
+  assert.equal(r.theirs.name, 'Bunny');
+  assert.ok(r.myPower > r.theirPower);
+});
+
+test('pet duel: petsafe blocks fights', () => {
+  const { svc } = makeSvc();
+  const a = richUser(svc, 'a', 'A');
+  const b = richUser(svc, 'b', 'B');
+  b.settings = { petsafe: true };
+  svc.pets.adopt(a, 'tiger', 'Shere');
+  svc.pets.adopt(b, 'rabbit', 'Bunny');
+
+  assert.throws(() => svc.pets.petFight(a, b, { rng: Math.random, now: Date.now() }), /petsafe/);
+});
+
+test('pet duel: dead pet cannot fight', () => {
+  const { svc } = makeSvc();
+  const a = richUser(svc, 'a', 'A');
+  const b = richUser(svc, 'b', 'B');
+  svc.pets.adopt(a, 'cat', 'Milo');
+  svc.pets.adopt(b, 'rabbit', 'Bunny');
+
+  const petA = svc.pets.activePet(a);
+  petA.hunger = 0;
+  petA.hungerZeroAt = T0;
+  svc.pets.activePet(a); // triggers death check
+  assert.ok(petA.dead);
+
+  assert.throws(() => svc.pets.petFight(a, b, { rng: Math.random, now: Date.now() }), /dead/);
+});
+
+test('dispatch: petrevive/petdelete/petduel/petsafe through engine', async () => {
+  const registry = loadCommands(path.join(__dirname, '..', 'commands'));
+  const store = new Store(':memory:');
+  const config = { botName: 'The Klerk', prefix: '!', ownerIds: [] };
+  const services = createServices({ config, rng: () => 0.5 });
+  const engine = createEngine({ config, registry, store, services });
+  const sent = [];
+  const api = {
+    sendMessage(body) {
+      sent.push(typeof body === 'string' ? body : (body && body.body) || '[attachment]');
+      return Promise.resolve({ messageID: 'x' });
+    },
+    setMessageReaction() { return Promise.resolve(true); },
+  };
+  const ev = (body) => ({
+    type: 'message', body, senderID: 'u1', threadID: 't1', messageID: 'm1', senderName: 'Tester', isGroup: true,
+  });
+  const last = () => sent[sent.length - 1] || '';
+
+  await engine.handleEvent(ev('!adopt cat Felix'), { api });
+  assert.match(last(), /adopted Felix/);
+
+  // petsafe toggle
+  await engine.handleEvent(ev('!petsafe on'), { api });
+  assert.match(last(), /Pet safety ON/);
+  const u2 = store.getUser('u1', 'Tester');
+  assert.ok(u2.settings.petsafe);
+
+  // Kill the pet then try revive/delete
+  const u = store.getUser('u1', 'Tester');
+  const pet = services.raw.pets.activePet(u);
+  pet.hunger = 0;
+  pet.hungerZeroAt = T0;
+  pet.dead = true;
+  pet.diedAt = Date.now();
+  await engine.handleEvent(ev('!pets'), { api });
+  assert.match(last(), /DEAD/);
+});

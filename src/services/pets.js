@@ -131,12 +131,13 @@ function makePet(species, name, opts = {}, extra = {}) {
     tricks: [], costume: null,
     bonusAtk: 0, bonusHp: 0, rebirths: 0, fusions: 0,
     sick: false, shiny: false,
+    dead: false, diedAt: null, hungerZeroAt: null,
     contestDates: {}, lastBredAt: 0, quest: null,
     ...extra,
   };
 }
 
-/** Fill every field old saves are missing + regen pet energy (1/min). */
+/** Fill every field old saves are missing + regen pet energy (1/min). Pets starve to death if left at 0 hunger for 60+ minutes. */
 function ensurePet(pet, now = Date.now()) {
   if (!pet) return pet;
   const d = makePet(pet.species || 'cat', pet.name, { now });
@@ -149,6 +150,21 @@ function ensurePet(pet, now = Date.now()) {
   if (elapsedMin > 0) {
     pet.energy = clamp((pet.energy || 0) + elapsedMin * 1);
     pet.energyUpdatedAt = now;
+  }
+  // Starvation death: if hunger has been 0 for 60+ minutes, the pet dies.
+  if (!pet.dead && (pet.hunger || 0) <= 0) {
+    if (!pet.hungerZeroAt) pet.hungerZeroAt = now;
+    else if (now - pet.hungerZeroAt >= 60 * 60000) {
+      pet.dead = true;
+      pet.diedAt = now;
+      pet.sick = false;
+      pet.hunger = 0;
+      pet.thirst = 0;
+      pet.mood = 0;
+      pet.energy = 0;
+    }
+  } else if ((pet.hunger || 0) > 0) {
+    pet.hungerZeroAt = null;
   }
   return pet;
 }
@@ -185,7 +201,7 @@ function applyDelta(pet, { hunger = 0, thirst = 0, mood = 0, energy = 0 } = {}) 
   if (thirst) pet.thirst = clamp((pet.thirst || 0) + thirst);
   if (mood) pet.mood = clamp((pet.mood || 0) + mood);
   if (energy) pet.energy = clamp((pet.energy || 0) + energy);
-  if (pet.hunger <= 0 || pet.thirst <= 0) pet.sick = true;
+  if ((pet.hunger || 0) <= 0 || (pet.thirst || 0) <= 0) pet.sick = true;
   return pet;
 }
 
@@ -212,6 +228,7 @@ function activePet(user) {
 function requirePet(user) {
   const pet = activePet(user);
   if (!pet) throw new Error("You have no pet yet — adopt one with !adopt <species> (see !pets).");
+  if (pet.dead) throw new Error(`${pet.name} is dead (⚰️). Revive with !petrevive or remove with !petdelete.`);
   return pet;
 }
 
@@ -777,6 +794,94 @@ function release(user, confirm) {
   return { pet, fee };
 }
 
+/* ---------------- death: revive / delete ---------------- */
+const REVIVE_COST = 50000; // cash to bring a dead pet back to life
+
+function revivePet(user, index1, opts = {}) {
+  const now = nowOf(opts);
+  const i = Math.floor(Number(index1)) - 1;
+  if (!user.pets || i < 0 || i >= user.pets.length) {
+    throw new Error(`No pet #${index1} — see !petlist.`);
+  }
+  const pet = ensurePet(user.pets[i], now);
+  if (!pet.dead) throw new Error(`${pet.name} is not dead — no revival needed.`);
+  economy.spendMoney(user, REVIVE_COST, `reviving ${pet.name}`);
+  pet.dead = false;
+  pet.diedAt = null;
+  pet.hungerZeroAt = null;
+  pet.hunger = 50;
+  pet.thirst = 50;
+  pet.mood = 50;
+  pet.energy = 50;
+  pet.sick = false;
+  pet.energyUpdatedAt = now;
+  user.stats.petRevivals = (user.stats.petRevivals || 0) + 1;
+  return { pet };
+}
+
+function deletePet(user, index1) {
+  const i = Math.floor(Number(index1)) - 1;
+  if (!user.pets || i < 0 || i >= user.pets.length) {
+    throw new Error(`No pet #${index1} — see !petlist.`);
+  }
+  const pet = ensurePet(user.pets[i]);
+  if (!pet.dead) throw new Error(`${pet.name} is alive — use !petrelease to release living pets.`);
+  const name = pet.name;
+  removePetAt(user, i);
+  user.stats.petsDeleted = (user.stats.petsDeleted || 0) + 1;
+  return { name };
+}
+
+/* ---------------- PvP pet fight (reply-based, not safe mode) ---------------- */
+function petPower(pet) {
+  const st = petStats(pet);
+  return st.atk + st.def + (pet.level || 1) * 2 + Math.floor((pet.bond || 0) * 0.5) + (pet.bonusAtk || 0) + Math.floor((pet.bonusHp || 0) / 10);
+}
+
+function petFight(user, targetUser, opts = {}) {
+  const rng = rngOf(opts);
+  if (!targetUser || String(targetUser.id) === String(user.id)) throw new Error("Fight a tagged/replied user's pet (not your own).");
+  const mine = requirePet(user);
+  const theirs = activePet(targetUser);
+  if (!theirs) throw new Error(`${targetUser.name} has no active pet to fight.`);
+  if (theirs.dead) throw new Error(`${targetUser.name}'s pet ${theirs.name} is dead — can't fight a dead pet.`);
+  // Safety: can't fight someone with petsafe on
+  if ((targetUser.settings || {}).petsafe) {
+    throw new Error(`${targetUser.name} has pet safety on (!petsafe off to allow fights).`);
+  }
+
+  economy.spendEnergy(user, 10, opts);
+  spendPetEnergy(mine, 15, opts);
+  spendPetEnergy(theirs, 15, opts);
+
+  const myPower = petPower(mine);
+  const theirPower = petPower(theirs);
+  // Base win chance from power ratio, plus small random upset chance
+  const baseChance = myPower / (myPower + theirPower);
+  const win = rng() < Math.min(0.9, Math.max(0.1, baseChance + (rng() - 0.5) * 0.2));
+
+  mine.battles = (mine.battles || 0) + 1;
+  theirs.battles = (theirs.battles || 0) + 1;
+  const winner = win ? mine : theirs;
+  const loser = win ? theirs : mine;
+  winner.wins = (winner.wins || 0) + 1;
+  const xpGain = 25;
+  addPetXp(winner, xpGain);
+  winner.bond = (winner.bond || 0) + 2;
+  applyDelta(winner, { hunger: -8, thirst: -10, mood: 8 });
+  applyDelta(loser, { hunger: -15, thirst: -12, mood: -12 });
+  user.stats.petFights = (user.stats.petFights || 0) + (win ? 1 : 0);
+  targetUser.stats.petFights = (targetUser.stats.petFights || 0) + (win ? 0 : 1);
+
+  return {
+    win, rounds: 1,
+    mine, theirs,
+    opponent: theirs, opponentOwner: targetUser.name,
+    myPower, theirPower,
+    xpGain,
+  };
+}
+
 function dexList(user) {
   const dex = ensureDex(user);
   return {
@@ -912,7 +1017,7 @@ function claimPetQuest(user, opts = {}) {
 
 module.exports = {
   SPECIES, EVOLUTIONS, MAX_PETS, PET_FOOD_PRICE, WATER_PRICE, HOTEL_PRICE, VET_PRICE,
-  RENAME_PRICE, BREED_FEE, TRAITS, TRICKS, PET_ITEMS, RESCUE_POOL, PET_QUEST_POOL,
+  RENAME_PRICE, BREED_FEE, REVIVE_COST, TRAITS, TRICKS, PET_ITEMS, RESCUE_POOL, PET_QUEST_POOL,
   makePet, ensurePet, ensureDex, recordDex,
   petStats, addPetXp, activePet, adopt, setActive, rename,
   feed, giveWater, play, train, battleWild, walk, trick, toy,
@@ -920,7 +1025,8 @@ module.exports = {
   buyPetItem, petInventory, equip,
   giftPet, tradePets, breed, arena,
   contest, huntWithPet, adventure, legend,
-  rescue, release, dexList, petRank,
+  rescue, release, revivePet, deletePet, dexList, petRank,
   evolve, rebirth, fusion,
+  petPower, petFight,
   ensurePetQuest, bumpPetQuest, petQuestStatus, claimPetQuest,
 };

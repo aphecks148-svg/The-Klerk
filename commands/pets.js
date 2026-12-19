@@ -21,7 +21,7 @@ function petLine(ctx) {
 module.exports = [
   {
     name: 'pets', aliases: ['mypets', 'kennel', 'petlist'], category: 'Pets', cooldown: 3,
-    description: 'List your pets (and species you can adopt)', usage: 'pets',
+    description: 'List all your pets including dead ones', usage: 'pets',
     async execute(ctx) {
       const u = ctx.user;
       const lines = [];
@@ -31,7 +31,9 @@ module.exports = [
         lines.push(`🐾 Your pets (${u.pets.length}/${petsSvc.MAX_PETS}):`);
         u.pets.forEach((p, i) => {
           const s = sp(p);
-          lines.push(`${i + 1}. ${s.emoji} ${p.name} — ${s.label} Lv.${p.level} • hunger ${p.hunger || 0} • thirst ${p.thirst ?? 100} • bond ${p.bond || 0}${p.sick ? ' 🤒SICK' : ''}${ctx.svc.pets.activePet(u) === p ? ' ⭐active' : ''}`);
+          const active = ctx.svc.pets.activePet(u) === p ? ' ⭐active' : '';
+          const deadTag = p.dead ? ' ⚰️DEAD' : '';
+          lines.push(`${i + 1}. ${s.emoji} ${p.name} — ${s.label} Lv.${p.level} • hunger ${p.hunger || 0} • thirst ${p.thirst ?? 100} • bond ${p.bond || 0}${p.sick ? ' 🤒SICK' : ''}${deadTag}${active}`);
         });
       }
       lines.push('', 'Adoptable:', Object.entries(petsSvc.SPECIES)
@@ -130,7 +132,7 @@ module.exports = [
     },
   },
   {
-    name: 'petset', aliases: ['setpet'], category: 'Pets', cooldown: 2,
+    name: 'petset', aliases: ['setpet', 'petselect'], category: 'Pets', cooldown: 2,
     description: 'Make a pet your active one', usage: 'petset <number>',
     async execute(ctx) {
       const pet = ctx.svc.pets.setActive(ctx.user, ctx.args[0]);
@@ -332,6 +334,24 @@ module.exports = [
     },
   },
   {
+    name: 'petrevive', aliases: ['revivepet'], category: 'Pets', cooldown: 3,
+    description: `Revive a dead pet ($${petsSvc.REVIVE_COST})`, usage: 'petrevive <number>',
+    async execute(ctx) {
+      if (!ctx.args[0]) throw new Error(`Usage: ${ctx.prefix}petrevive <number from !petlist> — costs $${formatMoney(petsSvc.REVIVE_COST)}`);
+      const r = ctx.svc.pets.revivePet(ctx.user, ctx.args[0]);
+      await ctx.reply(`❤️‍🩹 ${r.pet.name} has been revived! Hunger ${r.pet.hunger}/100, thirst ${r.pet.thirst}/100. It needs care — !feed, !water, !play.`);
+    },
+  },
+  {
+    name: 'petdelete', aliases: ['petputdown'], category: 'Pets', cooldown: 3,
+    description: 'Permanently remove a dead pet from your kennel', usage: 'petdelete <number>',
+    async execute(ctx) {
+      if (!ctx.args[0]) throw new Error(`Usage: ${ctx.prefix}petdelete <number from !petlist>`);
+      const r = ctx.svc.pets.deletePet(ctx.user, ctx.args[0]);
+      await ctx.reply(`💀 ${r.name} has been removed from your kennel. You now have ${ctx.user.pets.length} pet(s).`);
+    },
+  },
+  {
     name: 'petdex', aliases: ['dex', 'petcollection', 'petrarity'], category: 'Pets', cooldown: 5,
     description: 'Your pet species collection (discovered via adopt/rescue/breed/evolve)', usage: 'petdex',
     async execute(ctx) {
@@ -456,6 +476,43 @@ module.exports = [
         await ctx.reply(r.win
           ? `🏆 Arena win! ${r.mine.name} beat ${r.theirs.name} (${target.name}) in ${r.rounds} rounds! +${r.xpGain} pet XP.`
           : `💀 Arena loss: ${r.theirs.name} (${target.name}) beat ${r.mine.name} in ${r.rounds} rounds. +${r.xpGain} pet XP for the effort.`);
+      }
+    },
+  },
+  {
+    name: 'petduel', aliases: ['petfightpvp'], category: 'Pets', cooldown: 15,
+    description: 'Duel your active pet against a replied user\'s pet (higher power wins; target must have !petsafe off)', usage: 'petduel (reply to someone)',
+    async execute(ctx) {
+      const id = ctx.targetID();
+      if (!id) throw new Error(`Reply to someone's message to fight their pet: ${ctx.prefix}petfight`);
+      const target = ctx.store.getUser(id, ctx.targetName('them'));
+      const r = ctx.svc.pets.petFight(ctx.user, target);
+      const won = r.win;
+      await ctx.reply(
+        `⚔️ PET FIGHT: ${r.mine.name} vs ${r.theirs.name} (${r.opponentOwner})\n` +
+        `💪 Power: ${r.myPower} vs ${r.theirPower}\n` +
+        (won
+          ? `🏆 ${r.mine.name} wins! +${r.xpGain} pet XP.\n🍖 Hunger ${r.mine.hunger}/100 • 💧 Thirst ${r.mine.thirst}/100`
+          : `💀 ${r.mine.name} loses to ${r.theirs.name}. +${r.xpGain} pet XP for the effort.\n🍖 Hunger ${r.mine.hunger}/100 • 💧 Thirst ${r.mine.thirst}/100`)
+      );
+    },
+  },
+  {
+    name: 'petsafe', aliases: ['petsafety'], category: 'Pets', cooldown: 3,
+    description: 'Toggle pet safety on/off — when on, no one can challenge your pet to a fight', usage: 'petsafe <on|off>',
+    async execute(ctx) {
+      const u = ctx.user;
+      if (!u.settings) u.settings = {};
+      const val = String(ctx.args[0] || '').toLowerCase();
+      if (val === 'on' || val === '1' || val === 'true') {
+        u.settings.petsafe = true;
+        await ctx.reply('🛡️ Pet safety ON — no one can challenge your pet to a fight. Use !petsafe off to allow fights.');
+      } else if (val === 'off' || val === '0' || val === 'false') {
+        u.settings.petsafe = false;
+        await ctx.reply('⚔️ Pet safety OFF — other players can challenge your pet to a fight with !petfight.');
+      } else {
+        const current = u.settings.petsafe ? 'ON' : 'OFF';
+        await ctx.reply(`🛡️ Pet safety is currently ${current}. Usage: ${ctx.prefix}petsafe <on|off>`);
       }
     },
   },
