@@ -256,7 +256,7 @@ module.exports = [
       const p = ctx.prefix;
       const botName = ctx.config.botName || 'The Klerk';
       const owners = (ctx.config.ownerIds || []).map(String);
-      const ownerLine = owners.length ? `👑 Owner: ${owners.join(', ')}` : '👑 Owner: not configured';
+      const ownerLine = owners.length ? `👑 Owner: Aphecks iKon Klerk (${owners.join(', ')})` : '👑 Owner: Aphecks iKon Klerk (not configured)';
 
       if (wanted) {
         const matched = [...byCat.entries()].filter(([cat]) => cat.toLowerCase() === wanted);
@@ -268,11 +268,15 @@ module.exports = [
         }
         const [catName, cmds] = matched[0];
         const icon = catIcons[catName] || '📂';
-        const maxDisplay = (ctx.user.settings && ctx.user.settings.maxDisplay) || 50;
-        const shown = cmds.slice(0, maxDisplay);
+        const PAGE_SIZE = 30;
+        const page = Math.max(1, Number(ctx.args[1] || 1));
+        const totalPages = Math.ceil(cmds.length / PAGE_SIZE) || 1;
+        const safePage = Math.min(page, totalPages);
+        const start = (safePage - 1) * PAGE_SIZE;
+        const shown = cmds.slice(start, start + PAGE_SIZE);
         const lines = [];
         lines.push(`┌─ ${bold(botName)} — ${bold(catName.toUpperCase())} ─${'─'.repeat(Math.max(0, 30 - catName.length))}┐`);
-        lines.push(`│ ${icon} ${cmds.length} commands · prefix: ${p} · savage: ${savage[catName]} │`);
+        lines.push(`│ ${icon} ${cmds.length} commands · Page ${safePage}/${totalPages} · prefix: ${p} · savage: ${savage[catName]} │`);
         lines.push('├─');
         for (const c of shown) {
           const usage = c.usage ? ` ${c.usage}` : '';
@@ -280,9 +284,11 @@ module.exports = [
           lines.push(`│ ${p}${c.name}${usage}`);
           if (desc) lines.push(`│ ${desc}`);
         }
-        if (cmds.length > maxDisplay) lines.push(`│ …and ${cmds.length - maxDisplay} more`);
         lines.push('└─');
         lines.push('');
+        if (totalPages > 1) {
+          lines.push(`📄 Page ${safePage}/${totalPages} — use ${p}help ${catName} <page> (30 per page)`);
+        }
         lines.push(`💡 Tip: ${p}help <category> — e.g. ${p}help economy`);
         lines.push('');
         lines.push(`🤖 ${botName} · ${ownerLine}`);
