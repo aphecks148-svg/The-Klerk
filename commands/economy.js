@@ -43,8 +43,8 @@ module.exports = [
     async execute(ctx) {
       const r = ctx.svc.economy.daily(ctx.user);
       const img = await cards.renderDaily(ctx.user, r);
-      const late = r.lateFee ? ` ⚠️ Late fee on debt: $${formatMoney(r.lateFee)}` : '';
-      const swept = r.swept ? ` 🏦 Swept $${formatMoney(r.swept)} to bank` : '';
+      const late = r.debtInterest ? ` ⚠️ Late fee on debt: $${formatMoney(r.debtInterest)}` : '';
+      const swept = r.seized ? ` 🏦 Swept $${formatMoney(r.seized)} to bank` : '';
       if (img) {
         await ctx.replyAttachment(img, `🎁 Daily claimed! +$${formatMoney(r.reward)} (streak day ${r.streak})${r.interest ? ` + $${formatMoney(r.interest)} bank interest` : ''}${late}${swept}.`);
       } else {
@@ -58,11 +58,10 @@ module.exports = [
     async execute(ctx) {
       const r = ctx.svc.economy.work(ctx.user);
       const img = await cards.renderWork(ctx.user, r);
-      const late = r.lateFee ? ` ⚠️ Late fee on debt: $${formatMoney(r.lateFee)}` : '';
       if (img) {
-        await ctx.replyAttachment(img, `💼 You worked as a ${r.job} and earned $${formatMoney(r.pay)}.\n💵 Wallet: $${formatMoney(r.money)}${r.levelsGained ? ' • ⭐ LEVEL UP!' : ''}${late}`);
+        await ctx.replyAttachment(img, `💼 You worked as a ${r.job} and earned $${formatMoney(r.pay)}.\n💵 Wallet: $${formatMoney(r.money)}${r.levelsGained ? ' • ⭐ LEVEL UP!' : ''}`);
       } else {
-        await ctx.reply(`💼 You worked as a ${r.job} and earned $${formatMoney(r.pay)}.\n💵 Wallet: $${formatMoney(r.money)}${r.levelsGained ? ' • ⭐ LEVEL UP!' : ''}${late}`);
+        await ctx.reply(`💼 You worked as a ${r.job} and earned $${formatMoney(r.pay)}.\n💵 Wallet: $${formatMoney(r.money)}${r.levelsGained ? ' • ⭐ LEVEL UP!' : ''}`);
       }
     },
   },
@@ -92,6 +91,7 @@ module.exports = [
       if (!targetID) throw new Error(`Tag someone (or reply to their message): ${ctx.prefix}pay @tag 500`);
       const amt = amountFrom(ctx, 'pay @tag <amount>');
       const target = ctx.store.getUser(targetID, ctx.targetName('them'));
+      if (!target) throw new Error(`Target user not found.`);
       ctx.svc.economy.transfer(ctx.user, target, amt);
       const img = await cards.renderPay(ctx.user, target, amt);
       if (img) {
@@ -110,7 +110,13 @@ module.exports = [
         .sort((a, b) => b.total - a.total).slice(0, 10);
       if (!ranked.length) { await ctx.reply('Nobody has a wallet yet — !daily to start.'); return; }
       const pics = {};
-      for (const r of ranked) { pics[r.id] = await cards.fetchProfilePic(r.id); }
+      for (const r of ranked) {
+        try {
+          pics[r.id] = await cards.fetchProfilePic(r.id);
+        } catch (_) {
+          pics[r.id] = '';
+        }
+      }
       const img = await cards.renderTop(ranked, ctx.user.name, pics);
       if (img) {
         await ctx.replyAttachment(img, `🏆 Richest players — #1 ${ranked[0].name} ($${formatMoney(ranked[0].total)})`);
@@ -131,7 +137,13 @@ module.exports = [
         .sort((a, b) => b.sold - a.sold).slice(0, 10);
       if (!ranked.length) { await ctx.reply('No traders yet — sell something with !sell or !sellall.'); return; }
       const pics = {};
-      for (const r of ranked) { pics[r.id] = await cards.fetchProfilePic(r.id); }
+      for (const r of ranked) {
+        try {
+          pics[r.id] = await cards.fetchProfilePic(r.id);
+        } catch (_) {
+          pics[r.id] = '';
+        }
+      }
       const img = await cards.renderTop(ranked.map((r) => ({ ...r, total: r.sold })), ctx.user.name, pics);
       if (img) {
         await ctx.replyAttachment(img, `💰 Top Traders — #1 ${ranked[0].name} ($${formatMoney(ranked[0].sold)} sold)`);
@@ -145,9 +157,11 @@ module.exports = [
     name: 'sell', aliases: ['sellitem'], category: 'Economy', cooldown: 3,
     description: 'Sell loot/crops from your inventory', usage: 'sell <item> [qty|all]',
     async execute(ctx) {
-      const item = String(ctx.args[0] || '').toLowerCase().replace(/\s+/g, '_');
+      const item = String(ctx.args[0] || '').trim().toLowerCase();
       if (!item) throw new Error(`Usage: ${ctx.prefix}sell <item> [qty] — see ${ctx.prefix}inventory`);
-      const r = ctx.svc.items.sellItem(ctx.user, item, ctx.args[1] || 1);
+      const qty = ctx.args[1] ? Number(ctx.args[1]) : 1;
+      if (isNaN(qty) || qty < 1) throw new Error(`Invalid quantity: ${ctx.args[1] || 1}`);
+      const r = ctx.svc.items.sellItem(ctx.user, item, qty);
       await ctx.reply(`🛒 Sold ${r.qty} x ${ctx.svc.items.nameOf(r.item)} for $${formatMoney(r.total)} ($${formatMoney(r.unitPrice)} ea).\n💵 Wallet: $${formatMoney(r.money)}`);
     },
   },
@@ -226,14 +240,13 @@ module.exports = [
     async execute(ctx) {
       const r = ctx.svc.economy.beg(ctx.user);
       const img = await cards.renderBeg(ctx.user, r);
-      const late = r.lateFee ? ` ⚠️ Late fee on debt: $${formatMoney(r.lateFee)}` : '';
       if (img) {
-        await ctx.replyAttachment(img, r.success ? `🙏 Someone took pity and gave you $${formatMoney(r.amount)}.${late}` : `🙁 Nobody gave you anything today. Try again later.${late}`);
+        await ctx.replyAttachment(img, r.success ? `🙏 Someone took pity and gave you $${formatMoney(r.amount)}.` : `🙁 Nobody gave you anything today. Try again later.`);
       } else {
         if (r.success) {
-          await ctx.reply(`🙏 Someone took pity and gave you $${formatMoney(r.amount)}. 💵 Wallet: $${formatMoney(r.money)}${late}`);
+          await ctx.reply(`🙏 Someone took pity and gave you $${formatMoney(r.amount)}. 💵 Wallet: $${formatMoney(r.money)}`);
         } else {
-          await ctx.reply(`🙁 Nobody gave you anything today. Try again later. ⚡ Energy spent.${late}`);
+          await ctx.reply(`🙁 Nobody gave you anything today. Try again later. ⚡ Energy spent.`);
         }
       }
     },
@@ -247,7 +260,8 @@ module.exports = [
       const bank = u.bank || 0;
       const PRICES = ctx.svc.items.PRICES || {};
       let inventoryValue = 0;
-      for (const [itemKey, qty] of Object.entries(u.inventory || {})) {
+      const inventory = u.inventory || {};
+      for (const [itemKey, qty] of Object.entries(inventory)) {
         if (PRICES[itemKey]) inventoryValue += PRICES[itemKey] * qty;
       }
       const petValue = (u.pets || []).reduce((sum, p) => sum + 500 * (p.level || 1), 0);
@@ -271,7 +285,8 @@ module.exports = [
     name: 'jobs', aliases: ['joblist'], category: 'Economy', cooldown: 3,
     description: 'List available street jobs and pay ranges', usage: 'jobs',
     async execute(ctx) {
-      const lines = ctx.svc.economy.JOBS.map((j) => `${j.name} — $${formatMoney(j.min)}–$${formatMoney(j.max)}`);
+      const jobs = ctx.svc.economy.JOBS || [];
+      const lines = jobs.map((j) => `${j.name} — $${formatMoney(j.min)}–$${formatMoney(j.max)}`);
       await ctx.reply(`💼 Available jobs:\n${lines.join('\n')}\nWork one with ${ctx.prefix}work.`);
     },
   },
@@ -279,7 +294,7 @@ module.exports = [
     name: 'interest', aliases: ['bankinterest'], category: 'Economy', cooldown: 3,
     description: 'Bank interest rate and what you would earn on !daily', usage: 'interest',
     async execute(ctx) {
-      const rate = ctx.config.tuning.bankInterestRate;
+      const rate = ctx.config.tuning.bankInterestRate || 0.01;
       const interest = Math.floor((ctx.user.bank || 0) * rate);
       await ctx.reply(
         `📈 Bank interest: ${(rate * 100).toFixed(2)}% per !daily claim\n` +
@@ -308,32 +323,18 @@ module.exports = [
     name: 'treasure', aliases: ['dig'], category: 'Economy', cooldown: 5,
     description: 'Dig for treasure — energy cost, random loot', usage: 'treasure',
     async execute(ctx) {
-      const rng = Math.random;
-      const cost = 25;
-      ctx.svc.economy.spendEnergy(ctx.user, cost, { now: Date.now() });
-      const roll = rng();
-      let found = false;
-      let amount = 0;
-      let message;
-      if (roll < 0.10) {
-        amount = 5000;
-        ctx.svc.economy.addMoney(ctx.user, amount);
-        message = `💎 You found a treasure chest! +$${formatMoney(amount)}`;
-        found = true;
-      } else if (roll < 0.30) {
-        amount = 1000;
-        ctx.svc.economy.addMoney(ctx.user, amount);
-        message = `🪙 You found some coins: +$${formatMoney(amount)}`;
-        found = true;
-      } else if (roll < 0.60) {
-        message = `🪨 Just a rock. Nothing valuable.`;
-      }
-      ctx.svc.economy.addXP(ctx.user, 5);
-      const img = await cards.renderTreasure(ctx.user, { found, amount, money: ctx.user.money, message });
+      const r = ctx.svc.economy.treasure(ctx.user);
+      ctx.svc.economy.spendMoney(ctx.user, 50, 'treasure dig');
+      let message = '';
+      if (r.kind === 'chest' && r.amount > 0) message = `🏆 You found $${formatMoney(r.amount)}!`;
+      else if (r.kind === 'coins' && r.amount > 0) message = `🪙 You found some coins: +$${formatMoney(r.amount)}`;
+      else if (r.kind === 'rock') message = `🪨 Just a rock. Nothing valuable.`;
+      else if (r.kind === 'empty') message = '💨 Nothing found this time.';
+      const img = await cards.renderTreasure(ctx.user, { found: r.kind !== 'empty', amount: r.amount, money: ctx.user.money, message });
       if (img) {
-        await ctx.replyAttachment(img, message + ` ⚡ Energy: ${Math.floor(ctx.user.energy || 0)}/100`);
+        await ctx.replyAttachment(img, message + ` ⚡ Energy: ${r.energyLeft}/100`);
       } else {
-        await ctx.reply(`${message}\n⚡ Energy: ${Math.floor(ctx.user.energy || 0)}/100 • 💵 Wallet: $${formatMoney(ctx.user.money)}`);
+        await ctx.reply(`${message}\n⚡ Energy: ${r.energyLeft}/100 • 💵 Wallet: $${formatMoney(ctx.user.money)}`);
       }
     },
   },
@@ -341,23 +342,12 @@ module.exports = [
     name: 'lottery', aliases: ['lotto'], category: 'Economy', cooldown: 5,
     description: 'Buy a $500 lottery ticket — random multiplier payout', usage: 'lottery',
     async execute(ctx) {
-      const rng = Math.random;
-      const cost = 500;
-      ctx.svc.economy.spendMoney(ctx.user, cost, 'lottery ticket');
-      const roll = rng();
-      let payout = 0;
-      let text;
-      if (roll < 0.001) { payout = cost * 500; text = `🎉 MEGA WIN! $${formatMoney(payout)}!`; }
-      else if (roll < 0.01) { payout = cost * 50; text = `🎰 Big win! $${formatMoney(payout)}!`; }
-      else if (roll < 0.05) { payout = cost * 5; text = `✨ You won $${formatMoney(payout)}!`; }
-      else if (roll < 0.15) { payout = cost * 2; text = `💰 You won $${formatMoney(payout)}!`; }
-      else { text = `😞 No win this time. Lost $${formatMoney(cost)}.`; }
-      if (payout > 0) ctx.svc.economy.addMoney(ctx.user, payout);
-      const img = await cards.renderLottery(ctx.user, { payout, cost, money: ctx.user.money });
+      const r = ctx.svc.economy.lottery(ctx.user);
+      const img = await cards.renderLottery(ctx.user, { payout: r.payout, cost: r.cost, money: ctx.user.money });
       if (img) {
-        await ctx.replyAttachment(img, text);
+        await ctx.replyAttachment(img, r.win ? `🎉 ${r.label}! $${formatMoney(r.payout)}!` : `🎰 No win this time. Lost $${formatMoney(r.cost)}.`);
       } else {
-        await ctx.reply(`${text}\n💵 Wallet: $${formatMoney(ctx.user.money)}`);
+        await ctx.reply(`${r.win ? `🎉 ${r.label}! $${formatMoney(r.payout)}!` : `🎰 No win this time. Lost $${formatMoney(r.cost)}.`}\n💵 Wallet: $${formatMoney(ctx.user.money)}`);
       }
     },
   },
@@ -365,23 +355,12 @@ module.exports = [
     name: 'scratch', aliases: ['scratchcard'], category: 'Economy', cooldown: 3,
     description: 'Scratch card — $200, instant win or lose', usage: 'scratch',
     async execute(ctx) {
-      const rng = Math.random;
-      const cost = 200;
-      ctx.svc.economy.spendMoney(ctx.user, cost, 'scratch card');
-      const roll = rng();
-      let payout = 0;
-      let text;
-      if (roll < 0.02) { payout = cost * 100; text = `💎 JACKPOT SCRATCH! $${formatMoney(payout)}!`; }
-      else if (roll < 0.10) { payout = cost * 10; text = `🎉 Scratch win! $${formatMoney(payout)}!`; }
-      else if (roll < 0.25) { payout = cost * 3; text = `✨ You scratched $${formatMoney(payout)}!`; }
-      else if (roll < 0.45) { payout = cost; text = `💰 You broke even: $${formatMoney(payout)} back.`; }
-      else { text = `😞 Scratch card lost. -$${formatMoney(cost)}.`; }
-      if (payout > 0) ctx.svc.economy.addMoney(ctx.user, payout);
-      const img = await cards.renderScratch(ctx.user, { payout, cost, money: ctx.user.money });
+      const r = ctx.svc.economy.scratch(ctx.user);
+      const img = await cards.renderScratch(ctx.user, { payout: r.payout, cost: r.cost, money: ctx.user.money });
       if (img) {
-        await ctx.replyAttachment(img, text);
+        await ctx.replyAttachment(img, r.win ? `💎 ${r.label}! $${formatMoney(r.payout)}!` : `🎉 ${r.label}! $${formatMoney(r.payout)}!`);
       } else {
-        await ctx.reply(`${text}\n💵 Wallet: $${formatMoney(ctx.user.money)}`);
+        await ctx.reply(`${r.win ? `💎 ${r.label}! $${formatMoney(r.payout)}!` : `🎉 ${r.label}! $${formatMoney(r.payout)}!`}\n💵 Wallet: $${formatMoney(ctx.user.money)}`);
       }
     },
   },
@@ -403,11 +382,10 @@ module.exports = [
       if (!ctx.args[0]) throw new Error(`Usage: ${ctx.prefix}loanpay <amount>`);
       const amt = ctx.svc.economy.assertPositiveInt(ctx.args[0], 'Repayment amount');
       const r = ctx.svc.economy.loanpay(ctx.user, amt);
-      const late = r.lateFee ? ` ⚠️ Late fee added: $${formatMoney(r.lateFee)}` : '';
       if (r.remaining <= 0) {
-        await ctx.reply(`✅ Loan paid off in full! You paid $${formatMoney(r.paid)}. 💵 Wallet: $${formatMoney(r.money)}${late}`);
+        await ctx.reply(`✅ Loan paid off in full! You paid $${formatMoney(r.paid)}. 💵 Wallet: $${formatMoney(r.money)}`);
       } else {
-        await ctx.reply(`💸 Paid $${formatMoney(r.paid)} toward your loan. Remaining debt: $${formatMoney(r.remaining)}.\n💵 Wallet: $${formatMoney(r.money)}${late}`);
+        await ctx.reply(`💸 Paid $${formatMoney(r.paid)} toward your loan. Remaining debt: $${formatMoney(r.remaining)}.\n💵 Wallet: $${formatMoney(r.money)}`);
       }
     },
   },
@@ -415,8 +393,13 @@ module.exports = [
     name: 'digtreasure', aliases: ['treasure2'], category: 'Economy', cooldown: 5,
     description: 'Dig for buried treasure (costs $50 + energy)', usage: 'treasure',
     async execute(ctx) {
+      ctx.svc.economy.spendMoney(ctx.user, 50, 'treasure dig');
       const r = ctx.svc.economy.treasure(ctx.user);
-      const text = r.amount > 0 ? `🏆 You found $${formatMoney(r.amount)}!` : (r.item ? `🪨 You dug up a ${ctx.svc.items.nameOf(r.item)}.` : '💨 Nothing found this time.');
+      let text = '';
+      if (r.kind === 'chest' && r.amount > 0) text = `🏆 You found $${formatMoney(r.amount)}!`;
+      else if (r.kind === 'coins' && r.amount > 0) text = `🪙 You found some coins: +$${formatMoney(r.amount)}`;
+      else if (r.kind === 'rock') text = `🪨 Just a rock. Nothing valuable.`;
+      else if (r.kind === 'empty') text = '💨 Nothing found this time.';
       await ctx.reply(`${text}\n💵 Wallet: $${formatMoney(r.money)}`);
     },
   },
@@ -424,9 +407,12 @@ module.exports = [
     name: 'pickpocket', aliases: ['steal'], category: 'Economy', cooldown: 8,
     description: 'Try to pickpocket a random stranger (risky)', usage: 'pickpocket',
     async execute(ctx) {
-      const r = ctx.svc.economy.pickpocket(ctx.user);
-      if (r.success) await ctx.reply(`🤫 You lifted $${formatMoney(r.amount)}. 💵 Wallet: $${formatMoney(r.money)}`);
-      else await ctx.reply(`🚨 Caught! Fined $${formatMoney(r.fine)} and jailed ${r.jailMinutes}m. 💵 Wallet: $${formatMoney(r.money)}`);
+      const targetID = ctx.targetID();
+      if (!targetID) throw new Error(`Tag someone (or reply to their message): ${ctx.prefix}pickpocket @tag`);
+      const victim = ctx.store.getUser(targetID, ctx.targetName('them'));
+      const r = ctx.svc.economy.pickpocket(ctx.user, victim);
+      if (r.success) await ctx.reply(`🤫 You lifted $${formatMoney(r.stolen)} from ${r.victimName}. 💵 Wallet: $${formatMoney(r.money)}`);
+      else await ctx.reply(`🚨 Caught! Fined $${formatMoney(r.fine)} and jailed ${Math.round(r.jailedMs/60000)}m. 💵 Wallet: $${formatMoney(r.money)}`);
     },
   },
   {
@@ -436,7 +422,7 @@ module.exports = [
       if (!ctx.args[0]) throw new Error(`Usage: ${ctx.prefix}sellgems <amount>`);
       const amt = ctx.svc.economy.assertPositiveInt(ctx.args[0], 'Gem amount');
       const r = ctx.svc.economy.sellGems(ctx.user, amt);
-      await ctx.reply(`💎 Sold ${r.sold} gems. +$${formatMoney(r.gained)}. 💵 Wallet: $${formatMoney(r.money)} • Gems: ${r.gems}`);
+      await ctx.reply(`💎 Sold ${r.gems} gems. +$${formatMoney(r.total)}. 💵 Wallet: $${formatMoney(r.money)} • Gems: ${r.gemsLeft}`);
     },
   },
   {
@@ -446,7 +432,7 @@ module.exports = [
       if (!ctx.args[0]) throw new Error(`Usage: ${ctx.prefix}buygems <amount>`);
       const amt = ctx.svc.economy.assertPositiveInt(ctx.args[0], 'Gem amount');
       const r = ctx.svc.economy.buyGems(ctx.user, amt);
-      await ctx.reply(`💎 Bought ${r.bought} gems. 💵 Wallet: $${formatMoney(r.money)} • Gems: ${r.gems}`);
+      await ctx.reply(`💎 Bought ${r.gems} gems. 💵 Wallet: $${formatMoney(r.money)} • Gems: ${r.gemsTotal}`);
     },
   },
   {
