@@ -14,10 +14,10 @@ system feeds the same wallet, inventory, XP and energy:
 - 👯 **Social** — hug/kiss/slap/pat/poke, marry/divorce, bestie, couples
 - 🌾 **Farming** — buy seeds, grow in real time, harvest, sell (more plots as you level)
 - 🏹 **Hunting · 🎣 Fishing · ⛏️ Mining** — energy-based gathering with weighted loot tables incl. rares, skill-up luck, and tool tiers
-- 📜 **Daily quests** — 3 seeded missions a day that track real gameplay, claim rewards, plus an all-done bonus chest
+- 📜 **Daily quests** — 3 seeded missions a day that track real gameplay, claim rewards, plus an all-done bonus chest. Weekly and monthly boards also available with larger rewards.
 - 🔧 **Tool upgrades** — rod/bow/pickaxe/hoe (4 tiers each): bonus-loot chance, the main cash sink balancing daily/work/crime income
 
-269 commands across 14 domains. Full design rationale: [ARCHITECTURE.md](ARCHITECTURE.md).
+393 commands across 15 domains. Full design rationale: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Quick start (local)
 
@@ -60,7 +60,7 @@ In Messenger, prefix commands with `!` (default): `!daily`, `!adopt fox`,
 
 | Domain | Commands |
 |---|---|
-| Admin | `setprefix`, `maintenance` (owner), `disable`, `enable`, `ban`, `unban`, `bannedlist`, `kick`, `gcinfo`, `owners` (owner), `broadcast`, `reload`, `clearuser`, `givemoney`, `giveitem`, `setlevel`, `setuserxp`, `setuserbank`, `forcebackup`, `userinfo`, `storeinfo`, `resetcooldowns` |
+| Admin | `setprefix`, `maintenance` (owner), `disable`, `enable`, `ban`, `unban`, `bannedlist`, `kick`, `gcinfo`, `owners` (owner), `broadcast`, `reload`, `clearuser`, `givemoney`, `giveitem`, `setlevel`, `setuserxp`, `setuserbank`, `forcebackup`, `userinfo`, `storeinfo`, `resetcooldowns`, `addmymoney`, `msgcount`, `membercount`, `msgsummary` |
 | AI | `ask`, `summarize` |
 | Economy | `balance`, `bank`, `beg`, `buy`, `daily`, `deposit`, `interest`, `inventory`, `jackpot`, `jobs`, `loan`, `loanpay`, `lottery`, `monthly`, `networth`, `pay`, `scratch`, `sell`, `sellall`, `tools`, `top`, `treasure`, `upgrade`, `weekly`, `withdraw`, `work` |
 | Farming | `farm`, `farmstats`, `plant`, `harvest`, `crops`, `seeds`, `buyseed`, `sellcrop`, `watercrop`, `fertilize`, `livestock`, `buyanimal`, `feedanimals`, `milk`, `eggs`, `collectproducts`, `weather`, `beehive`, `honey`, `farmrank`, `buyland` |
@@ -69,11 +69,11 @@ In Messenger, prefix commands with `!` (default): `!daily`, `!adopt fox`,
 | GTA | `job`, `crime`, `heist`, `race`, `dragrace`, `drift`, `drive`, `bribe`, `buycar`, `carsell`, `buyweapon`, `weaponshop`, `garage`, `armor`, `health`, `wanted`, `jail`, `police`, `racing`, `racestats`, `vehicleinfo`, `vehiclecollection`, `criminalrecord`, `missions` |
 | Pets | `pets`, `adopt`, `pet`, `feed`, `water`, `play`, `train`, `petbattle`, `petset`, `petcare`, `petname`, `petshop`, `petbuy`, `petgift`, `petbreed`, `petheal`, `petwalk`, `pettrick`, `pettoy`, `pettrade`, `petinventory`, `petquest`, `petrank`, `petrescue`, `petrelease`, `petdex`, `petfusion`, `petevolve`, `petrebirth`, `petcostume`, `petequip`, `pethunt`, `petadventure`, `petlegend`, `petarena`, `petcompetition`, `petshow`, `pethotel` (+ aliases: petfeed, pettrain, petstats, petdoctor…) |
 | Pokemon | `pokemon`, `pokestats`, `pokestop`, `pokespawn`, `pokerelease`, `poketop`, `pokedex` |
-| Quests | `quests`, `claim`, `claimbonus` |
+| Quests | `quests`, `claim`, `claimbonus`, `wquests`, `wquestclaim`, `wquestbonus`, `mquests`, `mquestclaim`, `mquestbonus` |
 | RPG | `stats`, `battle`, `boss`, `heal`, `usepotion`, `duel`, `arena`, `monsterhunt`, `summon`, `raid`, `guildcreate`, `guildjoin`, `guildleave`, `guildinfo`, `monsterdex`, `worldboss` |
 | Settings | `setlang`, `settz`, `setcurrency`, `setcurrpos`, `setnotif`, `setdatefmt`, `settimefmt`, `setmaxdisplay`, `setdefaultcat`, `showxp`, `setenergynotify`, `setdailyremind`, `settheme`, `setfooter`, `setlevelup`, `setspam`, `setanti`, `setreaction` |
 | Social | `gift`, `hug`, `kiss`, `slap`, `pat`, `poke`, `cuddle`, `highfive`, `dance`, `flirt`, `compliment`, `roast`, `duet`, `marry`, `divorce`, `wedding`, `breakup`, `bestie`, `bestfriend`, `crush`, `unfriend`, `couple`, `relationshipstatus`, `ship`, `rate`, `truth`, `dare`, `confess`, `forgive`, `loveletter`, `nickname`, `anniversary`, `friends`, `friendshiptest`, `socialrank` |
-| System | `ping`, `help [category]`, `uptime`, `id`, `profile`, `energy`, `skills` |
+| System | `ping`, `count`, `help [category]`, `uptime`, `id`, `profile`, `energy`, `skills` |
 
 Amounts accept suffixes: `!deposit 10k`, `!slots 2.5k`.
 
