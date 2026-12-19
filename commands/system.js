@@ -72,6 +72,24 @@ module.exports = [
     },
   },
   {
+    name: 'count', aliases: ['cmdcount', 'commandcount'], category: 'System', cooldown: 3,
+    description: 'Count loaded commands by category', usage: 'count',
+    async execute(ctx) {
+      const { list } = ctx.registry;
+      const byCat = new Map();
+      for (const c of list) {
+        if (!byCat.has(c.category)) byCat.set(c.category, 0);
+        byCat.set(c.category, byCat.get(c.category) + 1);
+      }
+      const lines = [`📊 ${ctx.config.botName || 'The Klerk'} — ${list.length} commands across ${byCat.size} categories`];
+      for (const [cat, n] of [...byCat.entries()].sort((a, b) => b[1] - a[1])) {
+        lines.push(`  ${cat}: ${n}`);
+      }
+      lines.push('', `Prefix: ${ctx.prefix}`);
+      await ctx.reply(lines.join('\n'));
+    },
+  },
+  {
     name: 'sing', aliases: ['song', 'audio'], category: 'System', cooldown: 10,
     description: 'Search and play a song by title and artist (Groq-powered)', usage: 'sing <title> [artist] | pick <n> | list',
     async execute(ctx) {
