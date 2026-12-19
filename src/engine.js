@@ -183,6 +183,7 @@ const duels = new Map();         // duelId -> { challenger, target, challengerPe
         await reply('⛔ You are blocked from using this bot.');
         return true;
       }
+      if (!senderID) return false;
 
       const threadID = event.threadID != null ? String(event.threadID) : senderID;
       const group = store.getGroup(threadID);
