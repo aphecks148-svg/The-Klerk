@@ -256,7 +256,7 @@ module.exports = [
       const p = ctx.prefix;
       const botName = ctx.config.botName || 'The Klerk';
       const owners = (ctx.config.ownerIds || []).map(String);
-      const ownerLine = owners.length ? `👑 Owner: Aphecks iKon Klerk (${owners.join(', ')})` : '👑 Owner: Aphecks iKon Klerk (not configured)';
+      const ownerLine = '👑 Owner: Aphecks iKon Klerk';
 
       if (wanted) {
         const matched = [...byCat.entries()].filter(([cat]) => cat.toLowerCase() === wanted);
