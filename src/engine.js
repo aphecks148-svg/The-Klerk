@@ -44,6 +44,25 @@ const duels = new Map();         // duelId -> { challenger, target, challengerPe
 
   function pickEmoji(pool) { return pool[Math.floor(Math.random() * pool.length)]; }
 
+  const SAVAGE_ERRORS = [
+    `💥 That blew up in your face.`,
+    `🗑️ Trash attempt. Try again.`,
+    `🙄 Seriously? That didn't work.`,
+    `💩 Epic fail.`,
+    `🤡 Nice one, genius.`,
+    `🔥 And that's how you crash and burn.`,
+    `😬 Yikes. Not your finest moment.`,
+    `📉 That aged like milk.`,
+    `🚨 Operation: disaster.`,
+    `💀 Rip. That hurt to watch.`,
+    `🤦 Even a potato could've done better.`,
+    `🎭 Clown moment brought to you by you.`,
+    `⚡ Something broke and honestly? Same.`,
+    `🌶️ Too hot to handle — you got burned.`,
+    `🎯 You missed. Badly.`,
+  ];
+  function savageError() { return pickEmoji(SAVAGE_ERRORS); }
+
   function isRecent(event) {
     const ts = event && event.timestamp;
     if (!ts) return true;
@@ -332,7 +351,15 @@ const duels = new Map();         // duelId -> { challenger, target, challengerPe
         }
 
         // Default reply for any non-command message that passed enforcement.
-        await reply(`👋 Hi! I'm ${config.botName || 'The Klerk'} — send ${prefix}help to see what I can do.`);
+        const savageHi = [
+          `👋 I see you typing, but I only respond to commands. Try ${prefix}help.`,
+          `🤨 Cool story bro. Try ${prefix}help instead.`,
+          `📵 That's not a command. Use ${prefix}help if you need direction.`,
+          `🙃 Adorable. But not a command. ${prefix}help is your friend.`,
+          `🦴 Fetch? No. Commands? Yes. Start with ${prefix}help.`,
+          `🎯 You're aiming at nothing. Try ${prefix}help.`,
+        ];
+        await reply(pickEmoji(savageHi));
         return true;
       }
 
@@ -397,7 +424,7 @@ const duels = new Map();         // duelId -> { challenger, target, challengerPe
         }
       } catch (err) {
         console.error(`[engine] ${prefix}${cmd.name} failed for ${senderID}:`, err);
-        await reply(`⚠️ ${err && err.message ? err.message : 'Something went wrong.'}`);
+        await reply(`${savageError()} ${err && err.message ? err.message : 'What even was that.'}`);
         if (group.settings.autoreact !== false && config.autoReact !== false && isRecent(event)) {
           await io.react(pickEmoji(REACTION_EMOJIS.failure));
         }
