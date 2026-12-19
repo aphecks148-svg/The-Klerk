@@ -313,7 +313,10 @@ const duels = new Map();         // duelId -> { challenger, target, challengerPe
           }
           return true;
         }
-        return false;
+
+        // Default reply for any non-command message that passed enforcement.
+        await reply(`👋 Hi! I'm ${config.botName || 'The Klerk'} — send ${prefix}help to see what I can do.`);
+        return true;
       }
 
       const cmd = engine.registry.byName.get(parsed.name);
