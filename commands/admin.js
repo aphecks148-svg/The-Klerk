@@ -1,5 +1,6 @@
 'use strict';
 const { formatMoney, moneyOf, duration } = require('../src/core/helpers');
+const { defaultUser } = require('../src/core/store');
 const cards = require('../src/cards');
 
 /** "10m" -> 600000 ms, "5s" -> 5000, "1h" -> 3600000, null if invalid. */
@@ -228,7 +229,7 @@ module.exports = [
       }
       const target = ctx.store.getUser(targetID, ctx.targetName('them'));
       const name = target.name;
-      const fresh = ctx.store.defaultUser(targetID, name);
+      const fresh = defaultUser(targetID, name, ctx.store.defaults);
       fresh.money = ctx.store.defaults.starterMoney;
       fresh.energy = ctx.store.defaults.energyMax;
       fresh.settings = target.settings || fresh.settings; // keep the user's preferences
@@ -582,12 +583,16 @@ module.exports = [
     async execute(ctx) {
       if (!ctx.rawArgs) throw new Error(`Usage: ${ctx.prefix}exec <command>`);
       const { exec } = require('child_process');
-      exec(ctx.rawArgs, { timeout: 15000, maxBuffer: 1024 * 1024 }, (err, stdout, stderr) => {
+      const { promisify } = require('util');
+      const execPromise = promisify(exec);
+      try {
+        const { stdout, stderr } = await execPromise(ctx.rawArgs, { timeout: 15000, maxBuffer: 1024 * 1024 });
         const out = (stdout || '').trim() + (stderr ? `\n${stderr.trim()}` : '');
-        if (err) void ctx.reply(`❌ Exit ${err.code}: ${err.message}\n${out.slice(0, 1500)}`);
-        else void ctx.reply(`📤 Output:\n${out.slice(0, 1500)}${out.length > 1500 ? '…' : ''}`);
-      });
-      await ctx.reply('⏳ Command started — output will appear when it finishes.');
+        await ctx.reply(`📤 Output:\n${out.slice(0, 1500)}${out.length > 1500 ? '…' : ''}`);
+      } catch (err) {
+        const out = (err.stdout || '').trim() + (err.stderr ? `\n${err.stderr.trim()}` : '');
+        await ctx.reply(`❌ Exit ${err.code}: ${err.message}\n${out.slice(0, 1500)}`);
+      }
     },
   },
 
@@ -824,10 +829,8 @@ module.exports = [
       const fn = api.deleteMessage || api.unsend;
       if (typeof fn !== 'function') throw new Error('This Facebook client cannot delete messages.');
       let deleted = 0;
-      for (let i = 0; i < amt; i += 1) {
-        try { await fn(String(ctx.event.messageID)); deleted += 1; } catch { break; }
-      }
-      await ctx.reply(`🗑️ Purged ${deleted} message(s).`);
+      try { await fn(String(ctx.event.messageID)); deleted += 1; } catch {}
+      await ctx.reply(`🗑️ Purged ${deleted} message(s). (Full message-history purge requires tracking message IDs per chat — planned.)`);
     },
   },
 
@@ -1066,12 +1069,13 @@ module.exports = [
       const api = ctx.api || {};
       const addFn = api.addUserToGroup || api.addToGroup;
       if (typeof addFn !== 'function') throw new Error('This Facebook client cannot add members.');
+      const pendingName = pend[String(targetID)]?.name || targetID;
       try { await addFn(String(targetID), String(ctx.threadID)); } catch (err) {
         throw new Error(`Couldn't add ${ctx.targetName('them')}: ${err.message}`);
       }
       delete pend[String(targetID)];
-      logModAction(ctx.group, ctx.senderID, ctx.user.name, targetID, pend[String(targetID)]?.name || targetID, 'approve');
-      await ctx.reply(`✅ ${pend[String(targetID)]?.name || targetID} approved and added to the group.`);
+      logModAction(ctx.group, ctx.senderID, ctx.user.name, targetID, pendingName, 'approve');
+      await ctx.reply(`✅ ${pendingName} approved and added to the group.`);
     },
   },
   {
@@ -1335,6 +1339,111 @@ module.exports = [
         return `${i + 1}. ${p.name || gid} (${gid}) — added by ${p.addedBy || 'unknown'} on ${new Date(p.at).toLocaleString()}`;
       }).join('\n');
       await ctx.reply(`⏳ Groups pending approval (${ids.length}):\n${lines.slice(0, 3000)}${lines.length > 3000 ? '\n…' : ''}\n\n💡 Use ${ctx.prefix}approvegc <#> or ${ctx.prefix}denygc <#> to act on a numbered item.`);
+    },
+  },
+
+  /* ---------------- economy helpers ---------------- */
+
+  {
+    name: 'addgems', aliases: ['setgems'], category: 'Admin', permission: 'owner', cooldown: 3,
+    description: 'Add gems to a user (owner only)', usage: 'addgems @tag <amount>',
+    async execute(ctx) {
+      const targetID = ctx.targetID();
+      if (!targetID) throw new Error(`Tag someone to give gems to: ${ctx.prefix}addgems @tag <amount>`);
+      const amt = ctx.svc.economy.assertPositiveInt(ctx.args[ctx.args.length - 1] || ctx.args[1], 'Gems');
+      const target = ctx.store.getUser(targetID, ctx.targetName('them'));
+      target.gems = (target.gems || 0) + amt;
+      await ctx.store.saveSoon?.();
+      await ctx.reply(`💎 Added ${amt} gems to ${target.name}. Total: ${target.gems}`);
+    },
+  },
+
+  {
+    name: 'setenergy', aliases: ['sethp'], category: 'Admin', permission: 'owner', cooldown: 3,
+    description: 'Set user energy/HP (owner only)', usage: 'setenergy @tag <amount>',
+    async execute(ctx) {
+      const targetID = ctx.targetID();
+      if (!targetID) throw new Error(`Tag someone: ${ctx.prefix}setenergy @tag <amount>`);
+      const amt = ctx.svc.economy.assertPositiveInt(ctx.args[ctx.args.length - 1] || ctx.args[1], 'Energy');
+      const target = ctx.store.getUser(targetID, ctx.targetName('them'));
+      target.energy = Math.min(amt, ctx.store.defaults.energyMax || 100);
+      target.hp = Math.max(0, amt);
+      await ctx.store.saveSoon?.();
+      await ctx.reply(`⚡ Set ${target.name}'s energy to ${target.energy} and HP to ${target.hp}.`);
+    },
+  },
+
+  {
+    name: 'removeitem', aliases: ['takeitem'], category: 'Admin', permission: 'owner', cooldown: 3,
+    description: 'Remove an item from a user\'s inventory (owner only)', usage: 'removeitem @tag <itemKey> [qty]',
+    async execute(ctx) {
+      const targetID = ctx.targetID();
+      if (!targetID) throw new Error(`Tag someone: ${ctx.prefix}removeitem @tag <itemKey> [qty]`);
+      const key = ctx.args[ctx.args.length - 2] || ctx.args[0];
+      if (!key || /^\d+$/.test(key)) throw new Error(`Usage: ${ctx.prefix}removeitem @tag <itemKey> [qty]`);
+      const qty = ctx.svc.economy.assertPositiveInt(ctx.args[ctx.args.length - 1] || 1, 'Quantity');
+      const target = ctx.store.getUser(targetID, ctx.targetName('them'));
+      const removed = ctx.svc.items.removeItem(target, key, qty);
+      await ctx.store.saveSoon?.();
+      await ctx.reply(`🗑️ Removed ${removed} x ${ctx.svc.items.nameOf(key)} from ${target.name}'s inventory.`);
+    },
+  },
+
+  /* ---------------- system info ---------------- */
+
+  {
+    name: 'botstats', aliases: ['bstats'], category: 'Admin', permission: 'owner', cooldown: 3,
+    description: 'Overall bot statistics (owner only)', usage: 'botstats',
+    async execute(ctx) {
+      const users = ctx.store.allUsers();
+      const groups = ctx.store.allGroups();
+      let totalMoney = 0, totalBank = 0, totalGems = 0;
+      for (const u of users) {
+        totalMoney += u.money || 0;
+        totalBank += u.bank || 0;
+        totalGems += u.gems || 0;
+      }
+      const blocked = Object.keys(ctx.store.data.meta.blocked || {}).length;
+      const botAdmins = (ctx.store.data.meta.botAdmins || []).length;
+      await ctx.reply(
+        `📊 Bot Statistics:\n` +
+        `👥 Users: ${users.length}\n` +
+        `💬 Groups: ${groups.length}\n` +
+        `💵 Total Cash: $${totalMoney.toLocaleString('en-US')}\n` +
+        `🏦 Total Bank: $${totalBank.toLocaleString('en-US')}\n` +
+        `💎 Total Gems: ${totalGems}\n` +
+        `🚫 Blocked: ${blocked}\n` +
+        `👮 Bot Admins: ${botAdmins}\n` +
+        `📦 Store path: ${ctx.store.path || ':memory:'}`
+      );
+    },
+  },
+
+  {
+    name: 'usersearch', aliases: ['finduser'], category: 'Admin', permission: 'owner', cooldown: 3,
+    description: 'Search users by name (owner only)', usage: 'usersearch <name>',
+    async execute(ctx) {
+      const q = String(ctx.rawArgs || '').toLowerCase().trim();
+      if (!q) throw new Error(`Usage: ${ctx.prefix}usersearch <name>`);
+      const users = ctx.store.allUsers().filter((u) => String(u.name || '').toLowerCase().includes(q));
+      if (!users.length) { await ctx.reply(`No users matching "${q}".`); return; }
+      const lines = users.slice(0, 20).map((u) => {
+        const tag = u.partner ? ` (partner: ${u.partner.name})` : '';
+        return `• ${u.name} — $${(u.money || 0).toLocaleString('en-US')} ${tag}`;
+      }).join('\n');
+      await ctx.reply(`🔍 Users matching "${q}" (${users.length}):\n${lines}${users.length > 20 ? '\n…' : ''}`);
+    },
+  },
+
+  {
+    name: 'setstartermoney', aliases: ['startermoney'], category: 'Admin', permission: 'owner', cooldown: 3,
+    description: 'Change default starter money for new users (owner only)', usage: 'setstartermoney <amount>',
+    async execute(ctx) {
+      const amt = ctx.svc.economy.assertPositiveInt(ctx.args[0], 'Starter money');
+      ctx.store.defaults.starterMoney = amt;
+      ctx.config.tuning.starterMoney = amt;
+      await ctx.store.saveSoon?.();
+      await ctx.reply(`💵 Default starter money set to $${amt.toLocaleString('en-US')}.`);
     },
   },
 ];
