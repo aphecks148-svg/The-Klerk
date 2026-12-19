@@ -183,6 +183,56 @@ module.exports = [
     },
   },
   {
+    name: 'msgcount', aliases: ['countmsgs', 'messages'], category: 'Admin', permission: 'groupAdmin', cooldown: 3,
+    description: 'Count total messages tracked in this chat', usage: 'msgcount',
+    async execute(ctx) {
+      const g = ctx.group;
+      await ctx.reply(`📊 Total messages tracked in this chat: ${g.msgCount || 0}`);
+    },
+  },
+  {
+    name: 'membercount', aliases: ['countmembers', 'memcount'], category: 'Admin', permission: 'groupAdmin', cooldown: 5,
+    description: 'Count members in this group (via Facebook)', usage: 'membercount',
+    async execute(ctx) {
+      const api = ctx.api || {};
+      if (typeof api.getThreadInfo !== 'function') throw new Error('This Facebook client cannot fetch thread info.');
+      try {
+        const info = await api.getThreadInfo(String(ctx.threadID));
+        const count = info.participantIDs ? info.participantIDs.length : (info.participants ? info.participants.length : 'unknown');
+        await ctx.reply(`👥 This group has ${count} member(s).`);
+      } catch (err) {
+        throw new Error(`Couldn't fetch member count: ${err.message}`);
+      }
+    },
+  },
+  {
+    name: 'msgsummary', aliases: ['msgrecap', 'msgsum'], category: 'Admin', permission: 'groupAdmin', cooldown: 5,
+    description: 'Summarize the last 20 messages in this chat', usage: 'msgsummary',
+    async execute(ctx) {
+      const g = ctx.group;
+      const history = (g.msgHistory || []).slice(-20);
+      if (!history.length) { await ctx.reply('No recent messages to summarize.'); return; }
+      const byUser = new Map();
+      const first = history[0];
+      const last = history[history.length - 1];
+      for (const m of history) {
+        const n = byUser.get(m.senderID) || { name: m.senderName, count: 0 };
+        n.count += 1;
+        byUser.set(m.senderID, n);
+      }
+      const top = [...byUser.entries()].sort((a, b) => b[1].count - a[1].count)[0];
+      const lines = [
+        `📝 Summary of last ${history.length} message(s):`,
+        `⏱ ${new Date(first.at).toLocaleTimeString()} → ${new Date(last.at).toLocaleTimeString()}`,
+        `👥 ${byUser.size} unique sender(s)`,
+        `🏆 Most active: ${top[1].name} (${top[1].count})`,
+        '',
+        ...history.map((m) => `• ${m.senderName}: ${m.body.slice(0, 60)}${m.body.length > 60 ? '…' : ''}`),
+      ];
+      await ctx.reply(lines.join('\n'));
+    },
+  },
+  {
     name: 'owners', aliases: ['admins'], category: 'Admin', permission: 'owner', cooldown: 5,
     description: 'Bot owner ids (owner only)', usage: 'owners',
     async execute(ctx) {

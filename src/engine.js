@@ -168,6 +168,18 @@ const duels = new Map();         // duelId -> { challenger, target, challengerPe
       const io = helpers.makeIo(api, event);
       const reply = io.reply;
 
+      // Track message count and history for this chat (admin commands use it).
+      group.msgCount = (group.msgCount || 0) + 1;
+      if (!group.msgHistory) group.msgHistory = [];
+      group.msgHistory.push({
+        senderID,
+        senderName: event.senderName || 'User',
+        body: event.body,
+        at: Date.now(),
+      });
+      if (group.msgHistory.length > 20) group.msgHistory = group.msgHistory.slice(-20);
+      store.saveSoon();
+
       // Antibot: block known bots when enabled.
       if (group.settings.antibot && group.botBlockList && group.botBlockList[senderID]) {
         await reply('🤖 Bots are not allowed in this group.');
