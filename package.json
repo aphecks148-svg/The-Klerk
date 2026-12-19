@@ -27,7 +27,7 @@
     "@napi-rs/canvas": "^1.2.1",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
-    "mongoose": "^8.24.5",
-    "ws3-fca": "^3.5.2"
+    "mongoose": "^9.13.6",
+    "ws3-fca": "^2.0.1"
   }
 }
