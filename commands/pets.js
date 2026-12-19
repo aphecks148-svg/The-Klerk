@@ -133,8 +133,9 @@ module.exports = [
   },
   {
     name: 'petset', aliases: ['setpet', 'petselect'], category: 'Pets', cooldown: 2,
-    description: 'Make a pet your active one', usage: 'petset <number>',
+    description: 'Make a pet your active one by number', usage: 'petset <number>',
     async execute(ctx) {
+      if (!ctx.args[0]) throw new Error(`Usage: ${ctx.prefix}petset <number from !pets>`);
       const pet = ctx.svc.pets.setActive(ctx.user, ctx.args[0]);
       await ctx.reply(`⭐ ${pet.name} is now your active pet.`);
     },
@@ -160,11 +161,20 @@ module.exports = [
   },
   {
     name: 'petname', aliases: ['renamepet'], category: 'Pets', cooldown: 3,
-    description: `Rename your active pet ($${RENAME_PRICE})`, usage: 'petname <new name>',
+    description: `Rename a pet by number or your active pet ($${RENAME_PRICE})`, usage: 'petname [number] <new name>',
     async execute(ctx) {
-      if (!ctx.rawArgs) throw new Error(`Usage: ${ctx.prefix}petname <new name> ($${RENAME_PRICE})`);
-      const pet = ctx.svc.pets.rename(ctx.user, ctx.rawArgs);
-      await ctx.reply(`🏷️ Your pet is now called ${pet.name}!`);
+      if (!ctx.args[0]) throw new Error(`Usage: ${ctx.prefix}petname [number] <new name> ($${RENAME_PRICE})`);
+      // Support: !petname 2 Fluffy  OR  !petname Fluffy (renames active pet)
+      let index1, newName;
+      if (ctx.args.length >= 2 && /^\d+$/.test(ctx.args[0])) {
+        index1 = ctx.args[0];
+        newName = ctx.args.slice(1).join(' ');
+      } else {
+        newName = ctx.args.join(' ');
+      }
+      const pet = ctx.svc.pets.rename(ctx.user, newName, index1);
+      const where = index1 ? ` pet #${index1}` : '';
+      await ctx.reply(`🏷️${where} Your pet is now called ${pet.name}!`);
     },
   },
   {

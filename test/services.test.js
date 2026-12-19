@@ -201,6 +201,153 @@ test('social: marry, gift and divorce move state through the shared wallet', () 
   assert.equal(a.partner, null);
 });
 
+test('social: pair creates a love bond between two users', () => {
+  const { svc } = makeSvc(() => 0.5);
+  const a = defaultUser('a', 'Alice');
+  const b = defaultUser('b', 'Bob');
+
+  const bond = svc.social.pair(a, b);
+  assert.ok(bond.score > 0);
+  assert.ok(bond.score <= 98);
+  assert.ok(bond.label);
+  assert.equal(a.pair.name, 'Bob');
+  assert.equal(b.pair.name, 'Alice');
+  assert.equal(a.pair.score, b.pair.score);
+});
+
+test('social: pair rejects self-pairing', () => {
+  const { svc } = makeSvc();
+  const a = defaultUser('a', 'Alice');
+  assert.throws(() => svc.social.pair(a, a), /yourself/);
+});
+
+test('social: pair rejects already-paired user', () => {
+  const { svc } = makeSvc(() => 0.5);
+  const a = defaultUser('a', 'Alice');
+  const b = defaultUser('b', 'Bob');
+  const c = defaultUser('c', 'Carol');
+  svc.social.pair(a, b);
+  assert.throws(() => svc.social.pair(a, c), /already paired/);
+  assert.throws(() => svc.social.pair(c, b), /already paired/);
+});
+
+test('social: unpair removes the bond', () => {
+  const { svc } = makeSvc(() => 0.5);
+  const a = defaultUser('a', 'Alice');
+  const b = defaultUser('b', 'Bob');
+  svc.social.pair(a, b);
+  assert.ok(a.pair);
+  assert.ok(b.pair);
+
+  const ex = svc.social.unpair(a);
+  assert.equal(ex.name, 'Bob');
+  assert.equal(a.pair, null);
+});
+
+test('social: unpair rejects when not paired', () => {
+  const { svc } = makeSvc();
+  const a = defaultUser('a', 'Alice');
+  assert.throws(() => svc.social.unpair(a), /not paired/);
+});
+
+test('social: propose creates a pending proposal', () => {
+  const { svc } = makeSvc(() => 0.5);
+  const a = defaultUser('a', 'Alice');
+  const b = defaultUser('b', 'Bob');
+
+  const result = svc.social.propose(a, b);
+  assert.equal(result.from, 'a');
+  assert.equal(result.fromName, 'Alice');
+  assert.equal(result.to, 'b');
+  assert.equal(result.toName, 'Bob');
+  assert.equal(b.pendingProposal.from, 'a');
+  assert.equal(b.pendingProposal.fromName, 'Alice');
+  assert.equal(a.stats.proposalsSent, 1);
+});
+
+test('social: propose rejects self', () => {
+  const { svc } = makeSvc();
+  const a = defaultUser('a', 'Alice');
+  assert.throws(() => svc.social.propose(a, a), /yourself/);
+});
+
+test('social: propose rejects if already married', () => {
+  const { svc } = makeSvc(() => 0.5);
+  const a = defaultUser('a', 'Alice');
+  const b = defaultUser('b', 'Bob');
+  const c = defaultUser('c', 'Carol');
+  svc.social.marry(a, b);
+  assert.throws(() => svc.social.propose(a, c), /already married/);
+  assert.throws(() => svc.social.propose(c, a), /already married/);
+});
+
+test('social: propose rejects duplicate pending proposal', () => {
+  const { svc } = makeSvc(() => 0.5);
+  const a = defaultUser('a', 'Alice');
+  const b = defaultUser('b', 'Bob');
+  svc.social.propose(a, b);
+  assert.throws(() => svc.social.propose(a, b), /already have a pending proposal/);
+});
+
+test('social: acceptPropose marries both users', () => {
+  const { svc } = makeSvc(() => 0.5);
+  const a = defaultUser('a', 'Alice');
+  const b = defaultUser('b', 'Bob');
+  svc.social.propose(a, b);
+
+  const r = svc.social.acceptPropose(b, a);
+  assert.equal(a.partner.name, 'Bob');
+  assert.equal(b.partner.name, 'Alice');
+  assert.equal(a.partner.id, 'b');
+  assert.equal(b.partner.id, 'a');
+  assert.equal(b.pendingProposal, null);
+  assert.equal(a.stats.marriages, 1);
+  assert.equal(b.stats.marriages, 1);
+});
+
+test('social: acceptPropose rejects when no pending proposal', () => {
+  const { svc } = makeSvc();
+  const a = defaultUser('a', 'Alice');
+  const b = defaultUser('b', 'Bob');
+  assert.throws(() => svc.social.acceptPropose(a, b), /no pending proposal/);
+});
+
+test('social: acceptPropose rejects wrong proposer', () => {
+  const { svc } = makeSvc(() => 0.5);
+  const a = defaultUser('a', 'Alice');
+  const b = defaultUser('b', 'Bob');
+  const c = defaultUser('c', 'Carol');
+  svc.social.propose(a, b);
+  assert.throws(() => svc.social.acceptPropose(b, c), /isn't from/);
+});
+
+test('social: declinePropose removes pending proposal', () => {
+  const { svc } = makeSvc(() => 0.5);
+  const a = defaultUser('a', 'Alice');
+  const b = defaultUser('b', 'Bob');
+  svc.social.propose(a, b);
+
+  const fromName = svc.social.declinePropose(b, 'a');
+  assert.equal(fromName, 'Alice');
+  assert.equal(b.pendingProposal, null);
+});
+
+test('social: declinePropose rejects when no pending proposal', () => {
+  const { svc } = makeSvc();
+  const a = defaultUser('a', 'Alice');
+  const b = defaultUser('b', 'Bob');
+  assert.throws(() => svc.social.declinePropose(b, 'a'), /no pending proposal/);
+});
+
+test('social: declinePropose rejects wrong proposer', () => {
+  const { svc } = makeSvc(() => 0.5);
+  const a = defaultUser('a', 'Alice');
+  const b = defaultUser('b', 'Bob');
+  const c = defaultUser('c', 'Carol');
+  svc.social.propose(a, b);
+  assert.throws(() => svc.social.declinePropose(b, 'c'), /no proposal from/);
+});
+
 test('coins: add, spend, buy and sell through the service', () => {
   const { svc } = makeSvc();
   const u = defaultUser('u', 'U');

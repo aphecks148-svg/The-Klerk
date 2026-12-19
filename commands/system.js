@@ -332,4 +332,47 @@ module.exports = [
       }
     },
   },
+  {
+    name: 'pinterest', aliases: ['pins', 'pinimg'], category: 'System', cooldown: 10,
+    description: 'Search Pinterest for images', usage: 'pinterest <query>',
+    async execute(ctx) {
+      if (!ctx.args[0]) throw new Error(`Usage: ${ctx.prefix}pin <search query>`);
+      const query = encodeURIComponent(ctx.args.join(' '));
+      const url = `https://www.pinterest.com/search/pins/?q=${query}`;
+
+      let html;
+      try {
+        const res = await fetch(url, {
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+            'Accept-Language': 'en-US,en;q=0.5',
+          },
+        });
+        if (!res.ok) throw new Error(`Pinterest returned HTTP ${res.status}`);
+        html = await res.text();
+      } catch (err) {
+        throw new Error(`Pinterest search failed: ${err.message}`);
+      }
+
+      // Extract image URLs from Pinterest HTML
+      const images = [];
+      const imgRegex = /https:\/\/i\.pinimg\.com\/[^\s"\\]+/g;
+      let match;
+      while ((match = imgRegex.exec(html)) !== null && images.length < 10) {
+        images.push(match[0]);
+      }
+
+      if (images.length === 0) {
+        throw new Error('No images found. Try a different search term.');
+      }
+
+      const lines = [`📌 Pinterest results for "${ctx.args.join(' ')}" (${images.length} found):`];
+      images.forEach((img, i) => {
+        lines.push(`${i + 1}. ${img}`);
+      });
+      lines.push('', '💡 Tap any link to open the image.');
+      await ctx.reply(lines.join('\n'));
+    },
+  },
 ];

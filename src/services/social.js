@@ -87,4 +87,102 @@ function compatibility(user, target) {
   return { score, label };
 }
 
-module.exports = { INTERACTIONS, interact, gift, marry, divorce, setBestie, setCrush, removeBestie, compatibility };
+/* ---------- PAIR — matchmaking with love meter ---------- */
+
+function pair(user, target, now = Date.now()) {
+  if (!target || !target.id) throw new Error('Tag someone to pair with.');
+  if (String(target.id) === String(user.id)) throw new Error("You can't pair with yourself.");
+  if (user.pair) throw new Error(`You're already paired with ${user.pair.name}! Use !unpair first.`);
+  if (target.pair) throw new Error(`${target.name} is already paired with ${target.pair.name}.`);
+
+  // Love score: base + compatibility bonuses + a dash of fate
+  let score = 40;
+  if (user.partner && user.partner.id === target.id) score += 30;
+  if (user.bestie && user.bestie.id === target.id) score += 20;
+  if (user.crush && user.crush.id === target.id) score += 15;
+  score += Math.floor(Math.random() * 21) - 10; // -10 to +10 fate
+  score = Math.max(5, Math.min(98, score));
+
+  let label;
+  if (score >= 90) label = 'Soulmates 💍';
+  else if (score >= 75) label = 'Perfect match 💞';
+  else if (score >= 60) label = 'Great chemistry ✨';
+  else if (score >= 40) label = 'Getting along 🙂';
+  else if (score >= 25) label = 'Just friends 👫';
+  else label = 'Opposites attract ⚡';
+
+  const userBond = {
+    id: String(target.id),
+    name: target.name || 'Someone',
+    since: now,
+    score,
+    label,
+  };
+  const targetBond = {
+    id: String(user.id),
+    name: user.name || 'Someone',
+    since: now,
+    score,
+    label,
+  };
+
+  user.pair = userBond;
+  target.pair = targetBond;
+
+  user.stats.pairs = (user.stats.pairs || 0) + 1;
+  target.stats.pairs = (target.stats.pairs || 0) + 1;
+
+  return userBond;
+}
+
+function unpair(user) {
+  if (!user.pair) throw new Error("You're not paired with anyone.");
+  const ex = user.pair;
+  user.pair = null;
+  return ex;
+}
+
+/* ---------- PROPOSE — engagement flow ---------- */
+
+function propose(user, target, now = Date.now()) {
+  if (!target || !target.id) throw new Error('Tag someone to propose to.');
+  if (String(target.id) === String(user.id)) throw new Error("You can't propose to yourself.");
+  if (user.partner) throw new Error(`You're already married to ${user.partner.name}!`);
+  if (target.partner) throw new Error(`${target.name} is already married!`);
+  if (target.pendingProposal && String(target.pendingProposal.from) === String(user.id)) {
+    throw new Error(`You already have a pending proposal to ${target.name}.`);
+  }
+  target.pendingProposal = { from: String(user.id), fromName: user.name, since: now };
+  user.stats.proposalsSent = (user.stats.proposalsSent || 0) + 1;
+  return { from: user.id, fromName: user.name, to: target.id, toName: target.name };
+}
+
+function acceptPropose(targetUser, proposerUser, now = Date.now()) {
+  if (!targetUser.pendingProposal) throw new Error("You have no pending proposal to accept.");
+  if (String(targetUser.pendingProposal.from) !== String(proposerUser.id)) {
+    throw new Error("This proposal isn't from that person.");
+  }
+  if (targetUser.partner) throw new Error(`You're already married to ${targetUser.partner.name}!`);
+  if (proposerUser.partner) throw new Error(`${proposerUser.name} is already married!`);
+
+  const since = now;
+  targetUser.partner = { id: String(proposerUser.id), name: proposerUser.name, since };
+  proposerUser.partner = { id: String(targetUser.id), name: targetUser.name, since };
+  targetUser.pendingProposal = null;
+  targetUser.stats.marriages = (targetUser.stats.marriages || 0) + 1;
+  proposerUser.stats.marriages = (proposerUser.stats.marriages || 0) + 1;
+
+  return { user: targetUser, partner: proposerUser };
+}
+
+function declinePropose(targetUser, proposerId) {
+  if (!targetUser.pendingProposal) throw new Error("You have no pending proposal to decline.");
+  if (String(targetUser.pendingProposal.from) !== String(proposerId)) {
+    throw new Error("There's no proposal from that person.");
+  }
+  const fromName = targetUser.pendingProposal.fromName;
+  targetUser.pendingProposal = null;
+  return fromName;
+}
+
+module.exports = { INTERACTIONS, interact, gift, marry, divorce, setBestie, setCrush, removeBestie, compatibility, pair, unpair, propose, acceptPropose, declinePropose };

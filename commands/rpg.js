@@ -117,10 +117,25 @@ module.exports = [
       const target = ctx.store.getUser(targetID, ctx.targetName('them'));
       if (!target) throw new Error('Target user not found.');
       if ((target.money || 0) < amt) throw new Error(`${target.name} doesn't have $${formatMoney(amt)} to stake.`);
+      // Both combatants need an active pet with learned skills before any money moves.
+      const myPet = ctx.svc.pets.activePet(ctx.user);
+      const theirPet = ctx.svc.pets.activePet(target);
+      if (!myPet) throw new Error(`You need an active pet to duel — adopt one with !adopt.`);
+      if (!theirPet) throw new Error(`${target.name} has no active pet to duel.`);
+      if ((myPet.skills || []).length === 0) throw new Error(`${myPet.name} knows no skills — teach some with !petskills learn.`);
+      if ((theirPet.skills || []).length === 0) throw new Error(`${theirPet.name} knows no skills.`);
       // Lock both stakes, run the duel, winner takes the pot.
       ctx.svc.economy.spendMoney(ctx.user, amt, `duel stake vs ${target.name}`);
       ctx.svc.economy.spendMoney(target, amt, `duel stake vs ${ctx.user.name}`);
-      const r = ctx.svc.rpg.duel(ctx.user, target);
+      let r;
+      try {
+        r = ctx.svc.rpg.duel(ctx.user, target);
+      } catch (err) {
+        // Refund both stakes if the duel cannot run.
+        ctx.svc.economy.addMoney(ctx.user, amt);
+        ctx.svc.economy.addMoney(target, amt);
+        throw err;
+      }
       const pot = amt * 2;
       if (r.win) {
         ctx.svc.economy.addMoney(ctx.user, pot);
