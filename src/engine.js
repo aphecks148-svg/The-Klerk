@@ -32,6 +32,7 @@ function createEngine({ config = {}, registry, store, services, cooldowns } = {}
   const welcomedMap = new Map();   // threadID -> Set of welcomed senderIDs
   const autoaddMap = new Map();    // "${threadID}:${senderID}" -> true (already attempted add)
   const leftUsersMap = new Map();  // threadID -> Set of user IDs who left (don't re-add)
+const heists = new Map();        // threadID -> { participants:[{id,name}], entry, startAt, timer }
 
   const REACTION_EMOJIS = {
     received: ['👀','👋','⚡','🎯','🔥','✨','🚀','💫','👁️','👂'],
@@ -68,8 +69,11 @@ function createEngine({ config = {}, registry, store, services, cooldowns } = {}
     config, registry, store, svc, services: svc, cooldowns: cd,
     botID: config.botID || null,
     startedAt: Date.now(),
+    api: null,
+    heists,
 
     async handleEvent(event, { api } = {}) {
+      if (api) engine.api = api;
       // ── Handle group join / leave log events (welcome / goodbye cards) ──
       if (event && event.type === 'log' && event.log && event.threadID) {
         const threadID = String(event.threadID);
@@ -368,6 +372,69 @@ function createEngine({ config = {}, registry, store, services, cooldowns } = {}
         if (typeof store.saveSoon === 'function') store.saveSoon();
       }
       return true;
+    },
+
+    /* ---------------- Multiplayer heist lobby management ---------------- */
+    startHeist(threadID, user, now = Date.now()) {
+      const existing = heists.get(threadID);
+      if (existing) throw new Error('A heist is already forming in this chat. Use !joinheist to join it.');
+      const h = this.svc.gta.createHeist(user, { now, rng: Math.random });
+      h.timer = setTimeout(() => {
+        this.resolveHeist(threadID);
+      }, this.svc.raw.gta.HEIST_START_DELAY_MS || 10000);
+      heists.set(threadID, h);
+      return h;
+    },
+
+    joinHeist(threadID, user, now = Date.now()) {
+      const heist = heists.get(threadID);
+      if (!heist) throw new Error('No heist is forming in this chat. Start one with !startheist.');
+      const r = this.svc.gta.joinMultiHeist(user, heist, { now, rng: Math.random });
+      heists.set(threadID, heist);
+      return r;
+    },
+
+    getHeist(threadID) {
+      return heists.get(threadID);
+    },
+
+    async resolveHeist(threadID) {
+      const heist = heists.get(threadID);
+      if (!heist) return;
+      if (heist.timer) { clearTimeout(heist.timer); heist.timer = null; }
+      heists.delete(threadID);
+
+      const getUser = (id, name) => this.store.getUser(id, name);
+      const r = this.svc.gta.resolveMultiHeist(heist, getUser, { rng: Math.random, now: Date.now() });
+
+      const lines = r.success
+        ? [`💰 HEIST SUCCESS! The crew pulled off the job.`]
+        : [`🚔 HEIST FAILED! The cops showed up.`];
+
+      lines.push(`👥 Crew: ${r.participants} player(s)`);
+      if (r.success) {
+        lines.push(`💵 Total pot: $${helpers.formatMoney(r.totalPot)}`);
+        lines.push(`💰 Each member gets: $${helpers.formatMoney(r.cut)}`);
+      } else {
+        lines.push(`🚔 ${r.jailedCount} member(s) caught and jailed.`);
+      }
+
+      for (const res of r.results) {
+        if (res.jailed) {
+          lines.push(`  ⛓️ ${res.name} — jailed for ${helpers.duration(res.jailMs)}`);
+        } else if (r.success) {
+          lines.push(`  💰 ${res.name} — +$${helpers.formatMoney(r.cut)}`);
+        } else {
+          lines.push(`  😞 ${res.name} — escaped, wanted level up.`);
+        }
+      }
+
+      if (engine.api) {
+        try {
+          const io = helpers.makeIo(engine.api, { threadID, messageID: null, isGroup: true });
+          await io.reply(lines.join('\n'));
+        } catch {}
+      }
     },
   };
   return engine;

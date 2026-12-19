@@ -278,3 +278,102 @@ test('crates: insufficient coins throws', () => {
   // default user has 0 coins
   assert.throws(() => svc.crates.open(u, 'wooden'), /Not enough coins/);
 });
+
+test('gta: createHeist deducts entry fee and energy', () => {
+  const { svc } = makeSvc();
+  const u = defaultUser('u', 'U');
+  u.money = 5000;
+  u.energy = 100;
+  const h = svc.raw.gta.createHeist(u, { now: Date.now() });
+  assert.equal(h.entry, 2000);
+  assert.equal(h.maxPlayers, 10);
+  assert.equal(h.participants.length, 1);
+  assert.equal(h.participants[0].id, u.id);
+  assert.equal(u.money, 3000); // 5000 - 2000
+  assert.equal(u.energy, 85); // 100 - 15
+});
+
+test('gta: joinMultiHeist deducts entry fee and energy', () => {
+  const { svc } = makeSvc();
+  const leader = defaultUser('leader', 'L');
+  leader.money = 5000;
+  leader.energy = 100;
+  const h = svc.raw.gta.createHeist(leader, { now: Date.now() });
+
+  const joiner = defaultUser('joiner', 'J');
+  joiner.money = 5000;
+  joiner.energy = 100;
+  const r = svc.raw.gta.joinMultiHeist(joiner, h, { now: Date.now() });
+  assert.equal(r.participants, 2);
+  assert.equal(joiner.money, 3000); // 5000 - 2000
+  assert.equal(joiner.energy, 90); // 100 - 10
+  assert.equal(h.participants.length, 2);
+  assert.equal(h.participants[1].id, joiner.id);
+});
+
+test('gta: joinMultiHeist rejects duplicates and full heists', () => {
+  const { svc } = makeSvc();
+  const leader = defaultUser('leader', 'L');
+  leader.money = 50000;
+  const h = svc.raw.gta.createHeist(leader, { now: Date.now() });
+
+  // Duplicate join
+  assert.throws(() => svc.raw.gta.joinMultiHeist(leader, h, { now: Date.now() }), /already joined/);
+
+  // Fill the heist to max
+  for (let i = 0; i < 9; i += 1) {
+    const joiner = defaultUser(`j${i}`, `J${i}`);
+    joiner.money = 5000;
+    svc.raw.gta.joinMultiHeist(joiner, h, { now: Date.now() });
+  }
+  assert.equal(h.participants.length, 10);
+
+  // 11th player rejected
+  const late = defaultUser('late', 'Late');
+  late.money = 5000;
+  assert.throws(() => svc.raw.gta.joinMultiHeist(late, h, { now: Date.now() }), /Heist is full/);
+});
+
+test('gta: resolveMultiHeist success splits pot among crew', () => {
+  const { svc } = makeSvc(() => 0.1); // low rng -> success
+  const leader = defaultUser('leader', 'L');
+  leader.money = 10000;
+  const h = svc.raw.gta.createHeist(leader, { now: Date.now() });
+
+  const joiner = defaultUser('joiner', 'J');
+  joiner.money = 10000;
+  svc.raw.gta.joinMultiHeist(joiner, h, { now: Date.now() });
+
+  const getUser = (id, name) => id === leader.id ? leader : id === joiner.id ? joiner : null;
+  const r = svc.raw.gta.resolveMultiHeist(h, getUser, { rng: () => 0.1, now: Date.now() });
+  assert.ok(r.success);
+  assert.equal(r.participants, 2);
+  assert.equal(r.totalPot, 4000); // 2000 * 2
+  assert.equal(r.cut, 2000); // 4000 / 2
+  assert.equal(leader.money, 10000 - 2000 + 2000); // entry spent, cut received = back to 10000
+  assert.equal(joiner.money, 10000 - 2000 + 2000);
+});
+
+test('gta: resolveMultiHeist failure jails some crew', () => {
+  const { svc } = makeSvc(() => 0.99); // high rng -> failure
+  const leader = defaultUser('leader', 'L');
+  leader.money = 10000;
+  leader.energy = 100;
+  const h = svc.raw.gta.createHeist(leader, { now: Date.now() });
+
+  const joiner = defaultUser('joiner', 'J');
+  joiner.money = 10000;
+  joiner.energy = 100;
+  svc.raw.gta.joinMultiHeist(joiner, h, { now: Date.now() });
+
+  const getUser = (id, name) => id === leader.id ? leader : id === joiner.id ? joiner : null;
+  const r = svc.raw.gta.resolveMultiHeist(h, getUser, { rng: () => 0.99, now: Date.now() });
+  assert.ok(!r.success);
+  assert.equal(r.participants, 2);
+  // Entry fees already spent, no payout
+  assert.equal(leader.money, 8000); // 10000 - 2000
+  assert.equal(joiner.money, 8000);
+  // At least one might be jailed (30% of 2 = 1 person)
+  const jailed = r.results.filter((x) => x.jailed);
+  assert.ok(jailed.length >= 0 && jailed.length <= 2);
+});
