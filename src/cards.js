@@ -152,7 +152,7 @@ async function drawAvatar(ctx, buf, x, y, r, fallbackLetter, fallbackColor = '#8
 /*  PROFILE CARD — dark purple/gold                                   */
 /* ------------------------------------------------------------------ */
 
-function renderProfile(user) {
+async function renderProfile(user) {
   const c = lib();
   if (!c) return null;
   const W = 900; const H = 460;
@@ -168,10 +168,29 @@ function renderProfile(user) {
   text(ctx, String(user.name || 'Player').slice(0, 26), 48, 122, 52, '#ffd166');
   text(ctx, `LEVEL ${user.level || 1}`, 48, 162, 28, '#8ecae6');
 
+  // Avatar
+  const pic = await fetchProfilePic(user.id, 100);
+  if (pic) {
+    const img = await c.loadImage(pic);
+    ctx.save();
+    roundRect(ctx, 48, 184, 120, 120, 60);
+    ctx.clip();
+    ctx.drawImage(img, 48, 184, 120, 120);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = '#8ecae6';
+    ctx.beginPath(); ctx.arc(108, 244, 60, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 40px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(user.name || 'U')[0], 108, 248);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  }
+
   const cur = (user.xp || 0) - economy.xpThreshold(user.level || 1);
   const next = Math.max(1, economy.xpThreshold((user.level || 1) + 1) - economy.xpThreshold(user.level || 1));
-  bar(ctx, 48, 184, 420, 24, cur / next, '#8ecae6');
-  text(ctx, `${cur.toLocaleString('en-US')} / ${next.toLocaleString('en-US')} XP`, 48, 230, 22, '#cfd8ff', '400');
+  bar(ctx, 190, 220, 420, 24, cur / next, '#8ecae6');
+  text(ctx, `${cur.toLocaleString('en-US')} / ${next.toLocaleString('en-US')} XP`, 190, 260, 22, '#cfd8ff', '400');
 
   const rows = [
     ['💵 Cash', `$${(user.money || 0).toLocaleString('en-US')}`],
@@ -181,16 +200,16 @@ function renderProfile(user) {
     ['⚡ Energy', `${Math.floor(user.energy || 0)} / 100`],
   ];
   rows.forEach(([label, value], i) => {
-    const y = 270 + i * 40;
-    text(ctx, label, 48, y, 26, '#cfd8ff', '400');
-    text(ctx, value, 430, y, 26, '#ffffff');
+    const y = 290 + i * 40;
+    text(ctx, label, 190, y, 26, '#cfd8ff', '400');
+    text(ctx, value, 560, y, 26, '#ffffff');
   });
 
   const skills = ['hunt', 'fish', 'mine', 'farm', 'gta', 'rpg'];
-  text(ctx, 'SKILLS', 520, 92, 26, '#8ecae6');
+  text(ctx, 'SKILLS', 650, 92, 26, '#8ecae6');
   skills.forEach((s, i) => {
     const y = 132 + i * 40;
-    text(ctx, `${s.toUpperCase()} Lv.${skillLevel((user.skills || {})[s] || 0)}`, 520, y, 24, '#f5f5f5', '400');
+    text(ctx, `${s.toUpperCase()} Lv.${skillLevel((user.skills || {})[s] || 0)}`, 650, y, 24, '#f5f5f5', '400');
   });
 
   return canvas.toBuffer('image/png');
@@ -243,7 +262,7 @@ function renderPet(user) {
 
 /* ---------- BALANCE — green/gold ---------- */
 
-function renderBalance(user) {
+async function renderBalance(user) {
   const c = lib();
   if (!c) return null;
   const W = 920; const H = 640;
@@ -259,11 +278,30 @@ function renderBalance(user) {
   const total = money + bank;
   const t = wealthTier(total);
 
-  panel(ctx, 32, 32, W - 64, 128, 24, 'rgba(255,255,255,0.08)', t.color);
-  text(ctx, `${t.emoji}  WALLET STATUS  ${t.emoji}`, 72, 86, 44, t.color);
-  text(ctx, String(user.name || 'Player').slice(0, 24), 72, 130, 30, '#ffffff');
+  // Avatar
+  const pic = await fetchProfilePic(user.id, 80);
+  if (pic) {
+    const img = await c.loadImage(pic);
+    ctx.save();
+    roundRect(ctx, 32, 170, 100, 100, 50);
+    ctx.clip();
+    ctx.drawImage(img, 32, 170, 100, 100);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = 'rgba(255,255,255,0.2)';
+    ctx.beginPath(); ctx.arc(82, 220, 50, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 32px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(user.name || 'U')[0], 82, 225);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  }
 
-  const gx = 72; const gw = W - 144;
+  panel(ctx, 150, 32, W - 182, 128, 24, 'rgba(255,255,255,0.08)', t.color);
+  text(ctx, `${t.emoji}  WALLET STATUS  ${t.emoji}`, 190, 86, 44, t.color);
+  text(ctx, String(user.name || 'Player').slice(0, 24), 190, 130, 30, '#ffffff');
+
+  const gx = 150; const gw = W - 300;
   panel(ctx, gx, 182, gw, 150, 20);
   const colW = gw / 3;
   const items = [
@@ -306,7 +344,7 @@ function renderBalance(user) {
 
 /* ---------- NETWORTH — purple ---------- */
 
-function renderNetworth(user) {
+async function renderNetworth(user) {
   const c = lib();
   if (!c) return null;
   const W = 920; const H = 640;
@@ -329,9 +367,28 @@ function renderNetworth(user) {
   const total = money + bank + inventoryValue + petValue + carValue + weaponValue;
   const t = wealthTier(total);
 
-  panel(ctx, 32, 32, W - 64, 128, 24, 'rgba(255,255,255,0.08)', t.color);
-  text(ctx, `${t.emoji}  NET WORTH REPORT  ${t.emoji}`, 72, 86, 44, t.color);
-  text(ctx, String(user.name || 'Player').slice(0, 24), 72, 130, 30, '#ffffff');
+  // Avatar
+  const pic = await fetchProfilePic(user.id, 80);
+  if (pic) {
+    const img = await c.loadImage(pic);
+    ctx.save();
+    roundRect(ctx, 32, 170, 100, 100, 50);
+    ctx.clip();
+    ctx.drawImage(img, 32, 170, 100, 100);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = 'rgba(255,255,255,0.2)';
+    ctx.beginPath(); ctx.arc(82, 220, 50, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 32px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(user.name || 'U')[0], 82, 225);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  }
+
+  panel(ctx, 150, 32, W - 182, 128, 24, 'rgba(255,255,255,0.08)', t.color);
+  text(ctx, `${t.emoji}  NET WORTH REPORT  ${t.emoji}`, 190, 86, 44, t.color);
+  text(ctx, String(user.name || 'Player').slice(0, 24), 190, 130, 30, '#ffffff');
 
   const totalW = measureText(ctx, `$${total.toLocaleString('en-US')}`, 64);
   text(ctx, `$${total.toLocaleString('en-US')}`, (W - totalW) / 2, 220, 64, '#ffffff');
@@ -375,7 +432,7 @@ function renderNetworth(user) {
 
 /* ---------- BANK — deep blue ---------- */
 
-function renderBank(user) {
+async function renderBank(user) {
   const c = lib();
   if (!c) return null;
   const W = 920; const H = 560;
@@ -389,11 +446,30 @@ function renderBank(user) {
   const bank = user.bank || 0;
   const interest = Math.floor(bank * (require('../config').tuning.bankInterestRate || 0.02));
 
-  panel(ctx, 32, 32, W - 64, 110, 24, 'rgba(255,255,255,0.08)', '#8ecae6');
-  text(ctx, '🏦  BANK STATEMENT  🏦', 72, 88, 44, '#ffffff');
-  text(ctx, String(user.name || 'Player').slice(0, 24), 72, 126, 28, '#e8f4fd');
+  // Avatar
+  const pic = await fetchProfilePic(user.id, 80);
+  if (pic) {
+    const img = await c.loadImage(pic);
+    ctx.save();
+    roundRect(ctx, 32, 150, 100, 100, 50);
+    ctx.clip();
+    ctx.drawImage(img, 32, 150, 100, 100);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = 'rgba(255,255,255,0.2)';
+    ctx.beginPath(); ctx.arc(82, 200, 50, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 32px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(user.name || 'U')[0], 82, 205);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  }
 
-  const gx = 72; const gw = W - 144;
+  panel(ctx, 150, 32, W - 182, 110, 24, 'rgba(255,255,255,0.08)', '#8ecae6');
+  text(ctx, '🏦  BANK STATEMENT  🏦', 190, 88, 44, '#ffffff');
+  text(ctx, String(user.name || 'Player').slice(0, 24), 190, 126, 28, '#e8f4fd');
+
+  const gx = 150; const gw = W - 300;
   panel(ctx, gx, 162, gw, 150, 20);
   text(ctx, `💵 Wallet`, gx + 20, 200, 24, '#cfd8ff', '400');
   text(ctx, `$${money.toLocaleString('en-US')}`, gx + 20, 232, 34, '#ffd166');
@@ -422,11 +498,30 @@ async function renderDaily(user, result) {
   const ctx = canvas.getContext('2d');
   background(ctx, W, H, '#8ecae6');
 
-  panel(ctx, 32, 32, W - 64, 128, 24, 'rgba(255,255,255,0.08)', '#8ecae6');
-  text(ctx, '🎁  DAILY CLAIMED  🎁', 72, 86, 44, '#ffffff');
-  text(ctx, String(user.name || 'Player').slice(0, 24), 72, 130, 30, '#ffffff');
+  // Avatar
+  const pic = await fetchProfilePic(user.id, 80);
+  if (pic) {
+    const img = await c.loadImage(pic);
+    ctx.save();
+    roundRect(ctx, 32, 170, 100, 100, 50);
+    ctx.clip();
+    ctx.drawImage(img, 32, 170, 100, 100);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = 'rgba(255,255,255,0.2)';
+    ctx.beginPath(); ctx.arc(82, 220, 50, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 32px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(user.name || 'U')[0], 82, 225);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  }
 
-  const gx = 72; const gw = W - 144;
+  panel(ctx, 150, 32, W - 182, 128, 24, 'rgba(255,255,255,0.08)', '#8ecae6');
+  text(ctx, '🎁  DAILY CLAIMED  🎁', 190, 86, 44, '#ffffff');
+  text(ctx, String(user.name || 'Player').slice(0, 24), 190, 130, 30, '#ffffff');
+
+  const gx = 150; const gw = W - 300;
   panel(ctx, gx, 182, gw, 140, 20);
   text(ctx, `+$${result.reward.toLocaleString('en-US')}`, gx + 20, 226, 44, '#06d6a0');
   text(ctx, `Streak day ${result.streak}`, gx + 20, 272, 20, '#cfd8ff', '400');
@@ -454,11 +549,30 @@ async function renderWeekly(user, result) {
   const ctx = canvas.getContext('2d');
   background(ctx, W, H, '#c77dff');
 
-  panel(ctx, 32, 32, W - 64, 110, 24, 'rgba(255,255,255,0.08)', '#c77dff');
-  text(ctx, '📅  WEEKLY PAYDAY  📅', 72, 88, 44, '#ffffff');
-  text(ctx, String(user.name || 'Player').slice(0, 24), 72, 126, 28, '#e8f4fd');
+  // Avatar
+  const pic = await fetchProfilePic(user.id, 80);
+  if (pic) {
+    const img = await c.loadImage(pic);
+    ctx.save();
+    roundRect(ctx, 32, 150, 100, 100, 50);
+    ctx.clip();
+    ctx.drawImage(img, 32, 150, 100, 100);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = 'rgba(255,255,255,0.2)';
+    ctx.beginPath(); ctx.arc(82, 200, 50, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 32px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(user.name || 'U')[0], 82, 205);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  }
 
-  const gx = 72; const gw = W - 144;
+  panel(ctx, 150, 32, W - 182, 110, 24, 'rgba(255,255,255,0.08)', '#c77dff');
+  text(ctx, '📅  WEEKLY PAYDAY  📅', 190, 88, 44, '#ffffff');
+  text(ctx, String(user.name || 'Player').slice(0, 24), 190, 126, 28, '#e8f4fd');
+
+  const gx = 150; const gw = W - 300;
   panel(ctx, gx, 162, gw, 140, 20);
   text(ctx, `+$${result.reward.toLocaleString('en-US')}`, gx + 20, 200, 38, '#ffd166');
   text(ctx, 'Your bigger weekly reward — claim again next week.', gx + 20, 242, 20, '#cfd8ff', '400');
@@ -483,11 +597,30 @@ async function renderMonthly(user, result) {
   const ctx = canvas.getContext('2d');
   background(ctx, W, H, '#1a1a2e');
 
-  panel(ctx, 32, 32, W - 64, 110, 24, 'rgba(255,255,255,0.08)', '#ffd166');
-  text(ctx, '🗓️  MONTHLY PAYDAY  🗓️', 72, 88, 44, '#ffd166');
-  text(ctx, String(user.name || 'Player').slice(0, 24), 72, 126, 28, '#ffffff');
+  // Avatar
+  const pic = await fetchProfilePic(user.id, 80);
+  if (pic) {
+    const img = await c.loadImage(pic);
+    ctx.save();
+    roundRect(ctx, 32, 150, 100, 100, 50);
+    ctx.clip();
+    ctx.drawImage(img, 32, 150, 100, 100);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = 'rgba(255,255,255,0.2)';
+    ctx.beginPath(); ctx.arc(82, 200, 50, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 32px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(user.name || 'U')[0], 82, 205);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  }
 
-  const gx = 72; const gw = W - 144;
+  panel(ctx, 150, 32, W - 182, 110, 24, 'rgba(255,255,255,0.08)', '#ffd166');
+  text(ctx, '🗓️  MONTHLY PAYDAY  🗓️', 190, 88, 44, '#ffd166');
+  text(ctx, String(user.name || 'Player').slice(0, 24), 190, 126, 28, '#ffffff');
+
+  const gx = 150; const gw = W - 300;
   panel(ctx, gx, 162, gw, 140, 20);
   text(ctx, `+$${result.reward.toLocaleString('en-US')}`, gx + 20, 200, 38, '#ffffff');
   text(ctx, 'Your largest monthly reward — claim again next month.', gx + 20, 242, 20, '#cfd8ff', '400');
@@ -512,11 +645,30 @@ async function renderWork(user, result) {
   const ctx = canvas.getContext('2d');
   background(ctx, W, H, '#f78c6b');
 
-  panel(ctx, 32, 32, W - 64, 128, 24, 'rgba(255,255,255,0.08)', '#f78c6b');
-  text(ctx, '💼  WORK COMPLETE  💼', 72, 86, 44, '#ffffff');
-  text(ctx, String(user.name || 'Player').slice(0, 24), 72, 130, 30, '#ffffff');
+  // Avatar
+  const pic = await fetchProfilePic(user.id, 80);
+  if (pic) {
+    const img = await c.loadImage(pic);
+    ctx.save();
+    roundRect(ctx, 32, 170, 100, 100, 50);
+    ctx.clip();
+    ctx.drawImage(img, 32, 170, 100, 100);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = 'rgba(255,255,255,0.2)';
+    ctx.beginPath(); ctx.arc(82, 220, 50, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 32px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(user.name || 'U')[0], 82, 225);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  }
 
-  const gx = 72; const gw = W - 144;
+  panel(ctx, 150, 32, W - 182, 128, 24, 'rgba(255,255,255,0.08)', '#f78c6b');
+  text(ctx, '💼  WORK COMPLETE  💼', 190, 86, 44, '#ffffff');
+  text(ctx, String(user.name || 'Player').slice(0, 24), 190, 130, 30, '#ffffff');
+
+  const gx = 150; const gw = W - 300;
   panel(ctx, gx, 182, gw, 140, 20);
   text(ctx, `Job: ${result.job}`, gx + 20, 226, 26, '#ffffff');
   text(ctx, `Earned: +$${result.pay.toLocaleString('en-US')}`, gx + 20, 262, 32, '#ffd166');
@@ -857,7 +1009,7 @@ function renderPetDex(user) {
 
 /* ---------- ENERGY — orange/yellow power ---------- */
 
-function renderEnergy(user) {
+async function renderEnergy(user) {
   const c = lib();
   if (!c) return null;
   const W = 920; const H = 520;
@@ -867,15 +1019,34 @@ function renderEnergy(user) {
   economy.regen(user, {});
   background(ctx, W, H, '#f78c6b');
 
+  // Avatar
+  const pic = await fetchProfilePic(user.id, 80);
+  if (pic) {
+    const img = await c.loadImage(pic);
+    ctx.save();
+    roundRect(ctx, 32, 150, 100, 100, 50);
+    ctx.clip();
+    ctx.drawImage(img, 32, 150, 100, 100);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = 'rgba(255,255,255,0.2)';
+    ctx.beginPath(); ctx.arc(82, 200, 50, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 32px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(user.name || 'U')[0], 82, 205);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  }
+
   const maxHp = economy.maxHp(user);
   const hpBar = Math.max(0, Math.min(1, (user.hp || 0) / maxHp));
   const enBar = Math.max(0, Math.min(1, (user.energy || 0) / 100));
 
-  panel(ctx, 32, 32, W - 64, 110, 24, 'rgba(255,255,255,0.08)', '#f78c6b');
-  text(ctx, '⚡  ENERGY & HP  ⚡', 72, 88, 44, '#ffffff');
-  text(ctx, String(user.name || 'Player').slice(0, 24), 72, 126, 28, '#ffffff');
+  panel(ctx, 150, 32, W - 182, 110, 24, 'rgba(255,255,255,0.08)', '#f78c6b');
+  text(ctx, '⚡  ENERGY & HP  ⚡', 190, 88, 44, '#ffffff');
+  text(ctx, String(user.name || 'Player').slice(0, 24), 190, 126, 28, '#ffffff');
 
-  const gx = 72; const gw = W - 144;
+  const gx = 150; const gw = W - 300;
   panel(ctx, gx, 162, gw / 2 - 10, 120, 16);
   text(ctx, `⚡ Energy`, gx + 20, 190, 24, '#ffffff', '400');
   text(ctx, `${Math.floor(user.energy || 0)} / 100`, gx + 20, 222, 36, '#ffd166');
@@ -896,7 +1067,7 @@ function renderEnergy(user) {
 
 /* ---------- SKILLS — cyan/purple skill tree ---------- */
 
-function renderSkills(user) {
+async function renderSkills(user) {
   const c = lib();
   if (!c) return null;
   const W = 920; const H = 640;
@@ -904,9 +1075,30 @@ function renderSkills(user) {
   const ctx = canvas.getContext('2d');
   background(ctx, W, H, '#c77dff');
 
-  panel(ctx, 32, 32, W - 64, 110, 24, 'rgba(255,255,255,0.08)', '#c77dff');
-  text(ctx, '🎯  SKILL TREE  🎯', 72, 88, 44, '#ffffff');
-  text(ctx, String(user.name || 'Player').slice(0, 24), 72, 126, 28, '#e8f4fd');
+  // Avatar
+  const pic = await fetchProfilePic(user.id, 80);
+  if (pic) {
+    const img = await c.loadImage(pic);
+    ctx.save();
+    roundRect(ctx, 32, 150, 100, 100, 50);
+    ctx.clip();
+    ctx.drawImage(img, 32, 150, 100, 100);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = 'rgba(255,255,255,0.2)';
+    ctx.beginPath(); ctx.arc(82, 200, 50, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 32px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(user.name || 'U')[0], 82, 205);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  }
+
+  panel(ctx, 150, 32, W - 182, 110, 24, 'rgba(255,255,255,0.08)', '#c77dff');
+  text(ctx, '🎯  SKILL TREE  🎯', 190, 88, 44, '#ffffff');
+  text(ctx, String(user.name || 'Player').slice(0, 24), 190, 126, 28, '#e8f4fd');
+
+  const gx = 150; const gw = W - 300;
 
   const skillInfo = {
     hunt: { emoji: '🏹', label: 'Hunting' },
@@ -917,7 +1109,6 @@ function renderSkills(user) {
     rpg: { emoji: '⚔️', label: 'RPG' },
   };
 
-  const gx = 72; const gw = W - 144;
   const startY = 174;
   const rowH = 64;
   Object.entries(user.skills || {}).slice(0, 6).forEach(([skill, xp], i) => {
@@ -940,7 +1131,7 @@ function renderSkills(user) {
 
 /* ---------- GARAGE / DRIVE — black/red garage ---------- */
 
-function renderGarage(user) {
+async function renderGarage(user) {
   const c = lib();
   if (!c) return null;
   const gta = require('./services/gta');
@@ -949,13 +1140,30 @@ function renderGarage(user) {
   const canvas = c.createCanvas(W, H);
   const ctx = canvas.getContext('2d');
   background(ctx, W, H, '#1a1a1a');
+  // Avatar
+  const pic = await fetchProfilePic(user.id, 80);
+  if (pic) {
+    const img = await c.loadImage(pic);
+    ctx.save();
+    roundRect(ctx, 32, 150, 100, 100, 50);
+    ctx.clip();
+    ctx.drawImage(img, 32, 150, 100, 100);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = 'rgba(255,255,255,0.2)';
+    ctx.beginPath(); ctx.arc(82, 200, 50, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 32px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(user.name || 'U')[0], 82, 205);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  }
 
-  panel(ctx, 32, 32, W - 64, 110, 24, 'rgba(255,255,255,0.08)', '#ef476f');
-  text(ctx, '🚗  GARAGE  🚗', 72, 88, 44, '#ef476f');
-  text(ctx, String(user.name || 'Player').slice(0, 24), 72, 126, 28, '#ffffff');
+  panel(ctx, 150, 32, W - 182, 110, 24, 'rgba(255,255,255,0.08)', '#ef476f');
+  text(ctx, '🚗  GARAGE  🚗', 190, 88, 44, '#ef476f');
+  text(ctx, String(user.name || 'Player').slice(0, 24), 190, 126, 28, '#ffffff');
 
-  const gx = 72; const gw = W - 144;
-  const car = s.car ? gta.CARS[s.car] : null;
+  const gx = 150; const gw = W - 300;
   const weapon = s.weapon ? gta.WEAPONS[s.weapon] : null;
   const armor = user.armor ? gta.ARMOR[user.armor] : null;
 
@@ -998,11 +1206,30 @@ async function renderCrime(user, result) {
   const accent = result.success ? '#06d6a0' : '#ef476f';
   const title = result.success ? '🚨 CRIME PAYS! 🚨' : '🚔 BUSTED 🚔';
 
-  panel(ctx, 32, 32, W - 64, 128, 24, 'rgba(255,255,255,0.08)', accent);
-  text(ctx, title, 72, 86, 44, accent);
-  text(ctx, String(user.name || 'Player').slice(0, 24), 72, 130, 30, '#ffffff');
+  // Avatar
+  const pic = await fetchProfilePic(user.id, 80);
+  if (pic) {
+    const img = await c.loadImage(pic);
+    ctx.save();
+    roundRect(ctx, 32, 170, 100, 100, 50);
+    ctx.clip();
+    ctx.drawImage(img, 32, 170, 100, 100);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = 'rgba(255,255,255,0.2)';
+    ctx.beginPath(); ctx.arc(82, 220, 50, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 32px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(user.name || 'U')[0], 82, 225);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  }
 
-  const gx = 72; const gw = W - 144;
+  panel(ctx, 150, 32, W - 182, 128, 24, 'rgba(255,255,255,0.08)', accent);
+  text(ctx, title, 190, 86, 44, accent);
+  text(ctx, String(user.name || 'Player').slice(0, 24), 190, 130, 30, '#ffffff');
+
+  const gx = 150; const gw = W - 300;
   panel(ctx, gx, 182, gw, 140, 20);
   if (result.success) {
     text(ctx, `Grabbed: +$${result.pay.toLocaleString('en-US')}`, gx + 20, 226, 32, '#06d6a0');
@@ -1037,11 +1264,30 @@ async function renderHeist(user, result) {
   const accent = result.success ? '#ffd166' : '#ef476f';
   const title = result.success ? '💰 HEIST SUCCESS! 💰' : '🚔 HEIST FAILED 🚔';
 
-  panel(ctx, 32, 32, W - 64, 128, 24, 'rgba(255,255,255,0.08)', accent);
-  text(ctx, title, 72, 86, 44, accent);
-  text(ctx, String(user.name || 'Player').slice(0, 24), 72, 130, 30, '#ffffff');
+  // Avatar
+  const pic = await fetchProfilePic(user.id, 80);
+  if (pic) {
+    const img = await c.loadImage(pic);
+    ctx.save();
+    roundRect(ctx, 32, 170, 100, 100, 50);
+    ctx.clip();
+    ctx.drawImage(img, 32, 170, 100, 100);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = 'rgba(255,255,255,0.2)';
+    ctx.beginPath(); ctx.arc(82, 220, 50, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 32px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(user.name || 'U')[0], 82, 225);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  }
 
-  const gx = 72; const gw = W - 144;
+  panel(ctx, 150, 32, W - 182, 128, 24, 'rgba(255,255,255,0.08)', accent);
+  text(ctx, title, 190, 86, 44, accent);
+  text(ctx, String(user.name || 'Player').slice(0, 24), 190, 130, 30, '#ffffff');
+
+  const gx = 150; const gw = W - 300;
   panel(ctx, gx, 182, gw, 140, 20);
   if (result.success) {
     text(ctx, `Payout: +$${result.pay.toLocaleString('en-US')}`, gx + 20, 226, 32, '#ffd166');
@@ -1077,11 +1323,30 @@ async function renderRace(user, result) {
   const accent = result.win ? '#06d6a0' : '#ef476f';
   const title = result.win ? '🏁 RACE WON! 🏁' : '🏁 RACE LOST 🏁';
 
-  panel(ctx, 32, 32, W - 64, 128, 24, 'rgba(255,255,255,0.08)', accent);
-  text(ctx, title, 72, 86, 44, accent);
-  text(ctx, String(user.name || 'Player').slice(0, 24), 72, 130, 30, '#ffffff');
+  // Avatar
+  const pic = await fetchProfilePic(user.id, 80);
+  if (pic) {
+    const img = await c.loadImage(pic);
+    ctx.save();
+    roundRect(ctx, 32, 170, 100, 100, 50);
+    ctx.clip();
+    ctx.drawImage(img, 32, 170, 100, 100);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = 'rgba(255,255,255,0.2)';
+    ctx.beginPath(); ctx.arc(82, 220, 50, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 32px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(user.name || 'U')[0], 82, 225);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  }
 
-  const gx = 72; const gw = W - 144;
+  panel(ctx, 150, 32, W - 182, 128, 24, 'rgba(255,255,255,0.08)', accent);
+  text(ctx, title, 190, 86, 44, accent);
+  text(ctx, String(user.name || 'Player').slice(0, 24), 190, 130, 30, '#ffffff');
+
+  const gx = 150; const gw = W - 300;
   panel(ctx, gx, 182, gw, 140, 20);
   if (result.win) {
     text(ctx, `Payout: +$${result.payout.toLocaleString('en-US')}`, gx + 20, 226, 32, '#06d6a0');
@@ -1105,7 +1370,7 @@ async function renderRace(user, result) {
 
 /* ---------- STATS — warrior red/brown ---------- */
 
-function renderStats(user) {
+async function renderStats(user) {
   const c = lib();
   if (!c) return null;
   const ps = economy.rpg ? economy.rpg.playerStats(user) : null;
@@ -1114,11 +1379,30 @@ function renderStats(user) {
   const ctx = canvas.getContext('2d');
   background(ctx, W, H, '#8b4513');
 
-  panel(ctx, 32, 32, W - 64, 110, 24, 'rgba(255,255,255,0.08)', '#8b4513');
-  text(ctx, '⚔️  RPG STATS  ⚔️', 72, 88, 44, '#ffd166');
-  text(ctx, `${user.name} — Lv.${user.level}`, 72, 126, 32, '#ffffff');
+  // Avatar
+  const pic = await fetchProfilePic(user.id, 100);
+  if (pic) {
+    const img = await c.loadImage(pic);
+    ctx.save();
+    roundRect(ctx, 32, 150, 120, 120, 60);
+    ctx.clip();
+    ctx.drawImage(img, 32, 150, 120, 120);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = 'rgba(255,255,255,0.2)';
+    ctx.beginPath(); ctx.arc(92, 210, 60, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 40px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(user.name || 'U')[0], 92, 215);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  }
 
-  const gx = 72; const gw = W - 144;
+  panel(ctx, 170, 32, W - 202, 110, 24, 'rgba(255,255,255,0.08)', '#8b4513');
+  text(ctx, '⚔️  RPG STATS  ⚔️', 210, 88, 44, '#ffd166');
+  text(ctx, `${user.name} — Lv.${user.level}`, 210, 126, 32, '#ffffff');
+
+  const gx = 170; const gw = W - 340;
   panel(ctx, gx, 162, gw / 2 - 10, 160, 16);
   text(ctx, `❤️ HP`, gx + 20, 192, 24, '#cfd8ff', '400');
   text(ctx, `${Math.floor(ps ? ps.hp : user.hp || 100)} / ${ps ? ps.maxHp : economy.maxHp(user)}`, gx + 20, 226, 32, '#ef476f');
@@ -1153,11 +1437,30 @@ async function renderBattle(user, result) {
   const title = result.win ? '🏆 VICTORY! 🏆' : '💀 DEFEATED 💀';
   const boss = result.boss ? ` — DAILY BOSS` : '';
 
-  panel(ctx, 32, 32, W - 64, 128, 24, 'rgba(255,255,255,0.08)', accent);
-  text(ctx, `${result.monster.emoji} ${result.monster.name} (Lv.${result.monster.level})${boss}`, 72, 86, 40, accent);
-  text(ctx, String(user.name || 'Player').slice(0, 24), 72, 130, 30, '#ffffff');
+  // Avatar
+  const pic = await fetchProfilePic(user.id, 80);
+  if (pic) {
+    const img = await c.loadImage(pic);
+    ctx.save();
+    roundRect(ctx, 32, 170, 100, 100, 50);
+    ctx.clip();
+    ctx.drawImage(img, 32, 170, 100, 100);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = 'rgba(255,255,255,0.2)';
+    ctx.beginPath(); ctx.arc(82, 220, 50, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 32px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(user.name || 'U')[0], 82, 225);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  }
 
-  const gx = 72; const gw = W - 144;
+  panel(ctx, 150, 32, W - 182, 128, 24, 'rgba(255,255,255,0.08)', accent);
+  text(ctx, `${result.monster.emoji} ${result.monster.name} (Lv.${result.monster.level})${boss}`, 190, 86, 40, accent);
+  text(ctx, String(user.name || 'Player').slice(0, 24), 190, 130, 30, '#ffffff');
+
+  const gx = 150; const gw = W - 300;
   panel(ctx, gx, 182, gw, 140, 20);
   text(ctx, `Result: ${result.win ? 'Victory!' : 'Defeated…'}`, gx + 20, 226, 26, result.win ? '#06d6a0' : '#ef476f');
   text(ctx, `+$${result.money.toLocaleString('en-US')}  +${result.xp} XP${result.gems ? `  +${result.gems}💎` : ''}${result.loot ? `  • ${result.loot.name}` : ''}`, gx + 20, 258, 22, '#cfd8ff');
@@ -1185,23 +1488,28 @@ async function renderDuel(user, target, result) {
   const accent = result.win ? '#06d6a0' : '#ef476f';
   const title = result.win ? '🏆 DUEL WON! 🏆' : '💀 DUEL LOST 💀';
 
+  // Avatars
+  const pics = { [user.id]: await fetchProfilePic(user.id, 64), [target.id]: await fetchProfilePic(target.id, 64) };
+
   panel(ctx, 32, 32, W - 64, 110, 24, 'rgba(255,255,255,0.08)', '#c77dff');
   text(ctx, '⚔️  DUEL  ⚔️', 72, 88, 44, '#c77dff');
   text(ctx, `${user.name}  VS  ${target.name}`, (W - measureText(ctx, `${user.name}  VS  ${target.name}`, 36)) / 2, 128, 36, '#ffffff');
 
   const gx = 72; const gw = W - 144;
   panel(ctx, gx, 162, gw / 2 - 10, 160, 16);
-  text(ctx, `❤️ Your HP`, gx + 20, 192, 22, '#cfd8ff', '400');
-  text(ctx, `${Math.floor(result.hpLeft)}/${result.maxHp}`, gx + 20, 226, 28, '#ffffff');
-  bar(ctx, gx + 20, 260, gw / 2 - 40, 16, Math.max(0, Math.min(1, result.hpLeft / result.maxHp)), '#06d6a0');
+  await drawAvatar(ctx, pics[user.id], gx + gw / 4, 240, 56, user.name[0], '#c77dff');
+  text(ctx, `❤️ Your HP`, gx + 20, 330, 22, '#cfd8ff', '400');
+  text(ctx, `${Math.floor(result.hpLeft)}/${result.maxHp}`, gx + 20, 364, 28, '#ffffff');
+  bar(ctx, gx + 20, 398, gw / 2 - 40, 16, Math.max(0, Math.min(1, result.hpLeft / result.maxHp)), '#06d6a0');
 
   panel(ctx, gx + gw / 2 + 10, 162, gw / 2 - 10, 160, 16);
-  text(ctx, `❤️ ${target.name} HP`, gx + gw / 2 + 30, 192, 22, '#cfd8ff', '400');
-  text(ctx, `${Math.floor(result.targetHpLeft)}/${result.maxHp}`, gx + gw / 2 + 30, 226, 28, '#ffffff');
-  bar(ctx, gx + gw / 2 + 30, 260, gw / 2 - 40, 16, Math.max(0, Math.min(1, result.targetHpLeft / result.maxHp)), '#ef476f');
+  await drawAvatar(ctx, pics[target.id], gx + gw * 3 / 4, 240, 56, target.name[0], '#c77dff');
+  text(ctx, `❤️ ${target.name} HP`, gx + gw / 2 + 30, 330, 22, '#cfd8ff', '400');
+  text(ctx, `${Math.floor(result.targetHpLeft)}/${result.maxHp}`, gx + gw / 2 + 30, 364, 28, '#ffffff');
+  bar(ctx, gx + gw / 2 + 30, 398, gw / 2 - 40, 16, Math.max(0, Math.min(1, result.targetHpLeft / result.maxHp)), '#ef476f');
 
-  text(ctx, `${result.win ? `🏆 You won! +$${result.reward}` : '💀 You lost…'}`, gx, 352, 26, accent);
-  text(ctx, `🏆 Arena rating: ${user.arenaRating || 1000}`, gx, 384, 22, '#ffd166');
+  text(ctx, `${result.win ? `🏆 You won! +$${result.reward}` : '💀 You lost…'}`, gx, 440, 26, accent);
+  text(ctx, `🏆 Arena rating: ${user.arenaRating || 1000}`, gx, 472, 22, '#ffd166');
 
   panel(ctx, 32, H - 64, W - 64, 44, 12, 'rgba(0,0,0,0.3)');
   text(ctx, `💬 The arena remembers both victors and vanquished.`, 72, H - 26, 20, '#ffd166', '400');
@@ -1578,11 +1886,30 @@ async function renderClaim(user, result) {
   const ctx = canvas.getContext('2d');
   background(ctx, W, H, '#8b4513');
 
-  panel(ctx, 32, 32, W - 64, 110, 24, 'rgba(255,255,255,0.08)', '#ffd166');
-  text(ctx, '🎁  QUEST COMPLETE  🎁', 72, 88, 44, '#ffd166');
-  text(ctx, String(user.name || 'Player').slice(0, 24), 72, 126, 28, '#ffffff');
+  // Avatar
+  const pic = await fetchProfilePic(user.id, 80);
+  if (pic) {
+    const img = await c.loadImage(pic);
+    ctx.save();
+    roundRect(ctx, 32, 150, 100, 100, 50);
+    ctx.clip();
+    ctx.drawImage(img, 32, 150, 100, 100);
+    ctx.restore();
+  } else {
+    ctx.fillStyle = 'rgba(255,255,255,0.2)';
+    ctx.beginPath(); ctx.arc(82, 200, 50, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 32px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(user.name || 'U')[0], 82, 205);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  }
 
-  const gx = 72; const gw = W - 144;
+  panel(ctx, 150, 32, W - 182, 110, 24, 'rgba(255,255,255,0.08)', '#ffd166');
+  text(ctx, '🎁  QUEST COMPLETE  🎁', 190, 88, 44, '#ffd166');
+  text(ctx, String(user.name || 'Player').slice(0, 24), 190, 126, 28, '#ffffff');
+
+  const gx = 150; const gw = W - 300;
   panel(ctx, gx, 162, gw, 140, 20);
   text(ctx, `Quest: "${result.quest.label}"`, gx + 20, 192, 22, '#cfd8ff', '400');
   text(ctx, `+$${result.rewardMoney.toLocaleString('en-US')}`, gx + 20, 226, 28, '#ffd166');
