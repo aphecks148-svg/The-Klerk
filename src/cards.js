@@ -3898,6 +3898,64 @@ async function renderGoodbye(name, left, goodbyeText) {
 }
 
 /* ------------------------------------------------------------------ */
+/*  BOT PICTURE CARD — shown below the help menu                      */
+/* ------------------------------------------------------------------ */
+
+async function renderBotCard(botName, ownerIds, prefix, stats) {
+  const c = lib();
+  if (!c) return null;
+  const W = 940; const H = 700;
+  const canvas = c.createCanvas(W, H);
+  const ctx = canvas.getContext('2d');
+
+  // Royal blue-to-gold gradient background
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, '#1a2a6c');
+  bg.addColorStop(0.3, '#b21f1f');
+  bg.addColorStop(0.6, '#fdbb2d');
+  bg.addColorStop(1, '#1a2a6c');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Gold border frame
+  ctx.strokeStyle = '#fdbb2d'; ctx.lineWidth = 5;
+  roundRect(ctx, 20, 20, W - 40, H - 40, 24); ctx.stroke();
+
+  // Header
+  panel(ctx, 40, 32, W - 80, 100, 20, 'rgba(253,187,45,0.12)', '#fdbb2d', 3);
+  text(ctx, '🤖  THE KLERK BOT  🤖', 70, 88, 46, '#fdbb2d');
+  text(ctx, `Official Facebook Messenger Bot • Prefix: ${prefix}`, 70, 128, 24, '#ffffff', '400');
+
+  // Bot avatar — large circular portrait (fallback letter since we don't have bot FB ID)
+  const avatarX = 100; const avatarY = 190;
+  panel(ctx, 40, 148, 260, 340, 20, 'rgba(255,255,255,0.08)', '#fdbb2d', 2);
+  await drawAvatar(ctx, null, avatarX, avatarY + 40, 90, botName[0] || 'B', '#fdbb2d');
+  text(ctx, botName, 40, 540, 34, '#ffffff', '700');
+  text(ctx, `${prefix}help to get started`, 40, 582, 20, '#fdbb2d', '400');
+
+  // Owner info panel — right side
+  panel(ctx, 320, 148, W - 360, 340, 20, 'rgba(255,255,255,0.08)', '#fdbb2d', 2);
+  text(ctx, '👑 OWNER(S)', 356, 190, 24, '#fdbb2d');
+  const ownerNames = (ownerIds || []).map((o, i) => `Owner ${i + 1}: ${o}`).join('\n') || 'Not configured';
+  text(ctx, ownerNames, 356, 226, 20, '#ffffff', '400');
+  text(ctx, `💬 Owner commands:`, 356, 280, 18, '#c77dff', '400');
+  text(ctx, `${prefix}maintenance · ${prefix}eval · ${prefix}exec`, 356, 304, 16, '#cfd8ff', '400');
+  text(ctx, `${prefix}broadcast · ${prefix}addmymoney`, 356, 324, 16, '#cfd8ff', '400');
+  text(ctx, `${prefix}block · ${prefix}unblock · ${prefix}addadmin`, 356, 344, 16, '#cfd8ff', '400');
+
+  // Stats panel — bottom
+  panel(ctx, 40, 510, W - 80, 130, 20, 'rgba(255,255,255,0.08)', '#fdbb2d', 2);
+  text(ctx, '📊 BOT STATISTICS', 70, 552, 22, '#fdbb2d');
+  text(ctx, `Commands: ${stats.commands || '—'}  •  Categories: ${stats.categories || '—'}`, 70, 584, 22, '#ffffff', '400');
+  text(ctx, `Prefix: ${prefix}  •  Owner Commands: ${stats.ownerCmds || '—'}`, 70, 612, 22, '#ffffff', '400');
+
+  panel(ctx, 40, H - 60, W - 80, 40, 12, 'rgba(0,0,0,0.3)');
+  text(ctx, '💬 Built for fun, chaos, and savage replies. Type !help to explore.', 70, H - 28, 18, '#fdbb2d', '400');
+
+  return canvas.toBuffer('image/png');
+}
+
+/* ------------------------------------------------------------------ */
 /*  Exports                                                           */
 /* ------------------------------------------------------------------ */
 
@@ -3973,6 +4031,7 @@ module.exports = {
   renderSocialRank,
   renderWelcome,
   renderGoodbye,
+  renderBotCard,
   fetchProfilePic,
   drawAvatar,
   wealthTier,

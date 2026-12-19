@@ -6,6 +6,20 @@ const { formatMoney, bar, duration, moneyOf } = require('../src/core/helpers');
 /** Transient song search results per user — cleared after use or on new search. */
 const songSearchResults = new Map(); // userID -> [{title, artist, url, source}]
 
+/** Send the bot picture card below a help menu. */
+async function sendBotCard(ctx, { botName, owners, p, list, byCat }) {
+  try {
+    const img = await cards.renderBotCard(botName, owners, p, {
+      commands: list.length,
+      categories: byCat.size,
+      ownerCmds: [...byCat.values()].flat().filter((c) => c.permission === 'owner').length,
+    });
+    if (img) {
+      await ctx.replyAttachment(img, `🤖 ${botName} — bot picture card`);
+    }
+  } catch { /* card failures never break help */ }
+}
+
 async function playAudio(ctx, url, title, artist) {
   try {
     const res = await fetch(url, { timeout: 20000 });
@@ -241,6 +255,8 @@ module.exports = [
 
       const p = ctx.prefix;
       const botName = ctx.config.botName || 'The Klerk';
+      const owners = (ctx.config.ownerIds || []).map(String);
+      const ownerLine = owners.length ? `👑 Owner: ${owners.join(', ')}` : '👑 Owner: not configured';
 
       if (wanted) {
         const matched = [...byCat.entries()].filter(([cat]) => cat.toLowerCase() === wanted);
@@ -268,6 +284,9 @@ module.exports = [
         lines.push('└─');
         lines.push('');
         lines.push(`💡 Tip: ${p}help <category> — e.g. ${p}help economy`);
+        lines.push('');
+        lines.push(`🤖 ${botName} · ${ownerLine}`);
+        await sendBotCard(ctx, { botName, owners, p, list, byCat });
         return await ctx.reply(lines.join('\n').slice(0, 12000));
       }
 
@@ -275,6 +294,7 @@ module.exports = [
       const lines = [];
       lines.push(`┌─ ${bold(botName)} ─${'─'.repeat(Math.max(0, 40 - botName.length))}┐`);
       lines.push(`│ ${list.length} commands · ${byCat.size} categories · prefix: ${p} │`);
+      lines.push(`│ ${ownerLine} │`);
       lines.push('├──────────────────────────────────────────┤');
       lines.push(`│ ${bold('📂 CATEGORIES')}                                                │`);
       lines.push('├──────────────────────────────────────────┤');
@@ -288,6 +308,7 @@ module.exports = [
       lines.push(`│ 💡 ${bold('TIP')}: ${p}help <category> — e.g. ${p}help economy                                │`);
       lines.push('│ 🗡️ Don\'t be shy. The commands won\'t bite. Much.                                         │');
       lines.push('└──────────────────────────────────────────┘');
+      await sendBotCard(ctx, { botName, owners, p, list, byCat });
       await ctx.reply(lines.join('\n').slice(0, 12000));
     },
   },
