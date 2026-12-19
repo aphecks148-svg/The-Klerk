@@ -172,10 +172,11 @@ const duels = new Map();         // duelId -> { challenger, target, challengerPe
       if (event.type && event.type !== 'message' && event.type !== 'message_reply') return false;
       if (event.isSelf) return false;
       const senderID = event.senderID != null ? String(event.senderID) : null;
-      // Filter out our own messages, but allow owner IDs (bot may use owner's account)
-      const isOwner = config.ownerIds && config.ownerIds.includes(senderID);
-      if (!senderID || (engine.botID && senderID === String(engine.botID) && !isOwner))
-        return false;
+      // Note: with selfListen: true in ws3-fca options, we intentionally
+      // receive messages from the bot's own account (owner may be same as bot).
+      // Don't filter by botID here — ws3-fca selfListen: false was the source
+      // of missing messages.
+      if (!senderID) return false;
 
       // Globally blocked users cannot run any command.
       if (store.isBlocked && store.isBlocked(senderID)) {
@@ -693,15 +694,12 @@ function connectMessenger(config, engine, { onLogin } = {}) {
   autoMarkRead: false,
   autoMarkDelivery: false,
   updatePresence: false,
-  selfListen: false,
+  selfListen: true,  // Changed from false to true
   online: true,
   logLevel: 'silent',
   forceLogin: false,
   autoReconnect: true,
 };
-
-// Add debug logging
-console.error('[engine] starting connectMessenger...');
 
     fcaLogin({ appState }, options, (err, api) => {
       if (err || !api) {
@@ -709,20 +707,13 @@ console.error('[engine] starting connectMessenger...');
         return;
       }
       try { engine.botID = api.getCurrentUserID ? String(api.getCurrentUserID()) : engine.botID; } catch { /* optional */ }
-      console.error('[engine] botID set:', engine.botID);
       if (onLogin) onLogin(api);
-      console.error('[engine] calling listenMqtt...');
-      const listenResult = api.listenMqtt(async (err, event) => {
-        console.error('[engine] MQTT callback fired! err:', err ? String(err).slice(0,100) : 'null', 'event type:', event ? event.type : 'null');
-        if (err) { console.error('[mqtt] error:', err); return; }
+      api.listenMqtt(async (err, event) => {
         if (!event || event.type !== 'message' && event.type !== 'message_reply') {
-          console.error('[engine] filtering non-message event:', event ? event.type : 'null');
           return;
         }
-        console.error('[engine] passing message event to handleEvent, body:', event.body);
         engine.handleEvent(event, { api }).catch((e) => console.error('[engine] unhandled:', e && e.message));
       });
-      console.error('[engine] listenMqtt returned:', typeof listenResult, listenResult instanceof Promise ? 'Promise' : 'other');
       resolve(api);
     });
   });
