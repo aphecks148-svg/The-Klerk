@@ -172,10 +172,10 @@ const duels = new Map();         // duelId -> { challenger, target, challengerPe
       if (event.type && event.type !== 'message' && event.type !== 'message_reply') return false;
       if (event.isSelf) return false;
       const senderID = event.senderID != null ? String(event.senderID) : null;
-      // Note: with selfListen: true in ws3-fca options, we intentionally
+      // selfListen: true in ws3-fca options means we intentionally
       // receive messages from the bot's own account (owner may be same as bot).
-      // Don't filter by botID here — ws3-fca selfListen: false was the source
-      // of missing messages.
+      // Don't filter by botID here — the source of missing messages was
+      // selfListen: false filtering at ws3-fca level.
       if (!senderID) return false;
 
       // Globally blocked users cannot run any command.
