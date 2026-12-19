@@ -261,8 +261,114 @@ function garageStatus(user, now = Date.now()) {
   };
 }
 
+/* ---------------- Multiplayer heist (up to 10 players, shared payout) ---------------- */
+const HEIST_ENTRY = 2000;
+const HEIST_MAX_PLAYERS = 10;
+const HEIST_START_DELAY_MS = 10000;
+
+function createHeist(user, opts = {}) {
+  const now = opts.now != null ? opts.now : Date.now();
+  assertFree(user, now);
+  economy.spendEnergy(user, 15, opts);
+  economy.spendMoney(user, HEIST_ENTRY, 'multiplayer heist entry fee');
+  user.stats.heists = (user.stats.heists || 0) + 1;
+  return {
+    entry: HEIST_ENTRY,
+    maxPlayers: HEIST_MAX_PLAYERS,
+    startAt: now + HEIST_START_DELAY_MS,
+    participants: [{ id: user.id, name: user.name }],
+  };
+}
+
+function joinMultiHeist(user, heist, opts = {}) {
+  const now = opts.now != null ? opts.now : Date.now();
+  assertFree(user, now);
+  if (heist.participants.length >= HEIST_MAX_PLAYERS) {
+    throw new Error(`Heist is full — ${HEIST_MAX_PLAYERS} players max.`);
+  }
+  if (heist.participants.some((p) => p.id === user.id)) {
+    throw new Error('You already joined this heist.');
+  }
+  economy.spendEnergy(user, 10, opts);
+  economy.spendMoney(user, HEIST_ENTRY, 'multiplayer heist entry fee');
+  heist.participants.push({ id: user.id, name: user.name });
+  user.stats.heists = (user.stats.heists || 0) + 1;
+  return { participants: heist.participants.length, money: user.money };
+}
+
+function resolveMultiHeist(heist, getUser, opts = {}) {
+  const rng = opts.rng || Math.random;
+  const now = opts.now != null ? opts.now : Date.now();
+
+  // Base success chance scales with crew size (more people = better odds, up to a cap)
+  const baseChance = 0.35;
+  const sizeBonus = Math.min(0.35, (heist.participants.length - 1) * 0.04);
+  const successChance = Math.min(0.85, baseChance + sizeBonus);
+
+  const totalPot = HEIST_ENTRY * heist.participants.length;
+  const cut = Math.floor(totalPot / heist.participants.length);
+
+  const results = heist.participants.map((p) => {
+    const u = getUser(p.id, p.name);
+    if (!u) return { id: p.id, name: p.name, paid: 0, jailed: false, jailMs: 0, error: 'user not found' };
+    assertFree(u, now);
+    return { id: u.id, name: u.name, user: u };
+  });
+
+  if (rng() < successChance) {
+    // Success: split the pot evenly among participants
+    for (const r of results) {
+      if (r.user) {
+        economy.addMoney(r.user, cut);
+        economy.addSkillXp(r.user, 'gta', 15);
+        economy.addXP(r.user, 10);
+      }
+    }
+    return {
+      success: true,
+      totalPot,
+      cut,
+      participants: heist.participants.length,
+      jailMs: 0,
+      results: results.filter((r) => r.user),
+    };
+  }
+
+  // Failure: everyone loses entry fee (already spent), 30% go to jail
+  const jailedCount = Math.ceil(heist.participants.length * 0.3);
+  const shuffled = [...results].sort(() => rng() - 0.5);
+  let jailedSoFar = 0;
+  for (const r of results) {
+    if (r.user) {
+      if (jailedSoFar < jailedCount) {
+        const jailMs = sendToJail(r.user, opts, 2);
+        r.user.wanted = Math.min(5, (r.user.wanted || 0) + 1);
+        r.user.stats.jailed = (r.user.stats.jailed || 0) + 1;
+        r.jailed = true;
+        r.jailMs = jailMs;
+        jailedSoFar += 1;
+      } else {
+        r.jailed = false;
+        r.jailMs = 0;
+        r.user.wanted = Math.min(5, (r.user.wanted || 0) + 1);
+      }
+    }
+  }
+  return {
+    success: false,
+    totalPot: 0,
+    cut: 0,
+    participants: heist.participants.length,
+    jailMs: 0,
+    jailedCount,
+    results: results.filter((r) => r.user),
+  };
+}
+
 module.exports = {
   JOBS, CARS, WEAPONS, ARMOR,
   isJailed, assertFree, weaponBonus, weaponAtk, armorDef, crimeChance,
   doJob, crime, heist, race, dragRace, driftRace, bribe, buyCar, buyWeapon, buyArmor, sellCar, garageStatus, criminalRecord,
+  HEIST_ENTRY, HEIST_MAX_PLAYERS, HEIST_START_DELAY_MS,
+  createHeist, joinMultiHeist, resolveMultiHeist,
 };

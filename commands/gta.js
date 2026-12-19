@@ -54,6 +54,61 @@ module.exports = [
     },
   },
   {
+    name: 'startheist', aliases: ['heiststart', 'crewheist'], category: 'GTA', cooldown: 60,
+    description: 'Start a multiplayer heist — up to 10 players can join, starts in 10 seconds', usage: 'startheist',
+    async execute(ctx) {
+      const h = ctx.engine.startHeist(ctx.threadID, ctx.user);
+      const lines = [
+        `💰 Multiplayer heist started by ${ctx.user.name}!`,
+        `💵 Entry fee: $${formatMoney(h.entry)} per player`,
+        `👥 Crew: ${h.participants.length}/${h.maxPlayers}`,
+        `⏳ Heist starts in 10 seconds — use ${ctx.prefix}joinheist to join!`,
+        `🔒 Max ${h.maxPlayers} players. Money is split on success; jail risk on failure.`,
+      ];
+      await ctx.reply(lines.join('\n'));
+    },
+  },
+  {
+    name: 'joinheist', aliases: ['heistjoin', 'crewjoin'], category: 'GTA', cooldown: 10,
+    description: 'Join the forming multiplayer heist in this chat', usage: 'joinheist',
+    async execute(ctx) {
+      const r = ctx.engine.joinHeist(ctx.threadID, ctx.user);
+      const lines = [
+        `👥 ${ctx.user.name} joined the heist crew!`,
+        `💵 Entry fee: $${formatMoney(2000)} paid`,
+        `👥 Crew: ${r.participants}/10`,
+      ];
+      if (r.participants >= 10) {
+        lines.push('🔒 Crew is full — heist will start shortly.');
+      } else {
+        lines.push(`⏳ Waiting for more crew... (${10 - r.participants} more spots)`);
+      }
+      await ctx.reply(lines.join('\n'));
+    },
+  },
+  {
+    name: 'heiststatus', aliases: ['heists', 'crew'], category: 'GTA', cooldown: 3,
+    description: 'Check the current heist lobby status', usage: 'heiststatus',
+    async execute(ctx) {
+      const h = ctx.engine.getHeist(ctx.threadID);
+      if (!h) { await ctx.reply('No heist is forming in this chat. Start one with !startheist.'); return; }
+      const now = Date.now();
+      const secsLeft = Math.ceil((h.startAt - now) / 1000);
+      const lines = [
+        `💰 Heist lobby forming in this chat`,
+        `💵 Entry fee: $${formatMoney(h.entry)} per player`,
+        `👥 Crew: ${h.participants.length}/${h.maxPlayers}`,
+        h.participants.map((p) => `  • ${p.name}`).join('\n'),
+      ];
+      if (secsLeft > 0) {
+        lines.push(`⏳ Starts in ${secsLeft} seconds — use ${ctx.prefix}joinheist to join!`);
+      } else {
+        lines.push(`⏳ Heist should start any moment…`);
+      }
+      await ctx.reply(lines.join('\n'));
+    },
+  },
+  {
     name: 'race', aliases: ['streetrace'], category: 'GTA', cooldown: 10,
     description: 'Street race your car for $350 ($100 entry)', usage: 'race',
     async execute(ctx) {

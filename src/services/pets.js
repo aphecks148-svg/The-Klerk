@@ -91,12 +91,84 @@ const TRICKS = [
   'spins in a circle', 'rolls over', 'gives you a high five', 'fetches the stick',
   'plays dead', 'dances', 'stands guard', 'sits prettily', 'chases its tail', 'does a backflip',
 ];
+
+/* ---------------- Pet Skills ---------------- */
+const PET_SKILLS = {
+  tackle:    { name: 'Tackle',    emoji: '💥', power: 12, type: 'attack',  desc: 'A basic physical attack' },
+  ember:     { name: 'Ember',     emoji: '🔥', power: 15, type: 'attack',  desc: 'A fiery attack' },
+  watergun:  { name: 'Water Gun', emoji: '💧', power: 15, type: 'attack',  desc: 'High-pressure water blast' },
+  quick:     { name: 'Quick',     emoji: '⚡', power: 10, type: 'attack',  desc: 'Strikes first, lower power' },
+  heal:      { name: 'Heal',      emoji: '💚', power: 25, type: 'heal',    desc: 'Restore HP' },
+  growl:     { name: 'Growl',     emoji: '🐺', power: 0,  type: 'buff',    desc: 'Lower opponent attack' },
+};
+
+const SKILL_BOOK_MAP = {
+  skill_book: null, // random skill
+  evolution_stone_fire: 'ember',
+  evolution_stone_water: 'watergun',
+  evolution_stone_thunder: 'quick',
+};
+
+function petPower(pet) {
+  const st = petStats(pet);
+  return st.atk + st.def + (pet.level || 1) * 2 + Math.floor((pet.bond || 0) * 0.5) + (pet.bonusAtk || 0) + Math.floor((pet.bonusHp || 0) / 10);
+}
+
+function learnSkill(pet, skillKey) {
+  const skill = PET_SKILLS[skillKey];
+  if (!skill) throw new Error(`Unknown skill "${skillKey}". Skills: ${Object.keys(PET_SKILLS).join(', ')}.`);
+  if (!pet.skills) pet.skills = [];
+  if (pet.skills.includes(skillKey)) throw new Error(`${pet.name} already knows ${skill.name}!`);
+  pet.skills.push(skillKey);
+  return { pet, skill };
+}
+
+function forgetSkill(pet, skillKey) {
+  if (!pet.skills || !pet.skills.includes(skillKey)) throw new Error(`${pet.name} doesn't know that skill.`);
+  pet.skills = pet.skills.filter((s) => s !== skillKey);
+  return pet;
+}
+
+function useSkill(pet, skillKey, targetPet, rng = Math.random) {
+  const skill = PET_SKILLS[skillKey];
+  if (!skill) throw new Error(`Unknown skill "${skillKey}".`);
+  if (!pet.skills || !pet.skills.includes(skillKey)) throw new Error(`${pet.name} doesn't know ${skill.name}!`);
+
+  const st = petStats(pet);
+  const tst = petStats(targetPet);
+  const result = { skill, usedBy: pet.name, usedAgainst: targetPet.name, damage: 0, heal: 0, message: '' };
+
+  if (skill.type === 'attack') {
+    // Damage = power + atk bonus - def, with random variance
+    const baseDmg = Math.max(1, skill.power + Math.floor(st.atk * 0.5) - Math.floor(tst.def * 0.3));
+    const variance = Math.floor(rng() * 6) - 3; // -3 to +2
+    result.damage = Math.max(1, baseDmg + variance);
+    targetPet.hunger = Math.max(0, (targetPet.hunger || 0) - 5);
+    targetPet.thirst = Math.max(0, (targetPet.thirst || 0) - 5);
+    result.message = `${pet.name} used ${skill.emoji} ${skill.name}! -${result.damage} HP to ${targetPet.name}`;
+  } else if (skill.type === 'heal') {
+    const healAmt = skill.power + Math.floor(st.atk * 0.3);
+    pet.hunger = Math.min(100, (pet.hunger || 0) + 10);
+    pet.mood = Math.min(100, (pet.mood || 0) + 5);
+    result.heal = healAmt;
+    result.message = `${pet.name} used ${skill.emoji} ${skill.name}! +${healAmt} HP restored`;
+  } else if (skill.type === 'buff') {
+    result.message = `${pet.name} used ${skill.emoji} ${skill.name}! ${targetPet.name}'s attack is lowered`;
+  }
+  return result;
+}
 const PET_ITEMS = {
   pet_food: { label: 'Pet Food', emoji: '🍖', price: 500 },
+  premium_food: { label: 'Premium Pet Food', emoji: '🍗', price: 2000 },
   water: { label: 'Water Bottle', emoji: '💧', price: 100 },
   ball: { label: 'Toy Ball', emoji: '🎾', price: 1500 },
   bone: { label: 'Toy Bone', emoji: '🦴', price: 2000 },
   medicine: { label: 'Pet Medicine', emoji: '💊', price: 1200 },
+  evolution_stone_fire: { label: 'Fire Stone', emoji: '🔥', price: 5000 },
+  evolution_stone_water: { label: 'Water Stone', emoji: '💧', price: 5000 },
+  evolution_stone_thunder: { label: 'Thunder Stone', emoji: '⚡', price: 5000 },
+  evolution_stone_leaf: { label: 'Leaf Stone', emoji: '🌿', price: 5000 },
+  skill_book: { label: 'Skill Book', emoji: '📖', price: 10000 },
   hat: { label: 'Tiny Hat', emoji: '🎩', price: 3000, costume: true },
   bowtie: { label: 'Bowtie', emoji: '🎀', price: 2500, costume: true },
   hoodie: { label: 'Hoodie', emoji: '🧥', price: 4000, costume: true },
@@ -131,12 +203,13 @@ function makePet(species, name, opts = {}, extra = {}) {
     tricks: [], costume: null,
     bonusAtk: 0, bonusHp: 0, rebirths: 0, fusions: 0,
     sick: false, shiny: false,
+    dead: false, diedAt: null, hungerZeroAt: null,
     contestDates: {}, lastBredAt: 0, quest: null,
     ...extra,
   };
 }
 
-/** Fill every field old saves are missing + regen pet energy (1/min). */
+/** Fill every field old saves are missing + regen pet energy (1/min). Pets starve to death if left at 0 hunger for 60+ minutes. */
 function ensurePet(pet, now = Date.now()) {
   if (!pet) return pet;
   const d = makePet(pet.species || 'cat', pet.name, { now });
@@ -149,6 +222,21 @@ function ensurePet(pet, now = Date.now()) {
   if (elapsedMin > 0) {
     pet.energy = clamp((pet.energy || 0) + elapsedMin * 1);
     pet.energyUpdatedAt = now;
+  }
+  // Starvation death: if hunger has been 0 for 60+ minutes, the pet dies.
+  if (!pet.dead && (pet.hunger || 0) <= 0) {
+    if (!pet.hungerZeroAt) pet.hungerZeroAt = now;
+    else if (now - pet.hungerZeroAt >= 60 * 60000) {
+      pet.dead = true;
+      pet.diedAt = now;
+      pet.sick = false;
+      pet.hunger = 0;
+      pet.thirst = 0;
+      pet.mood = 0;
+      pet.energy = 0;
+    }
+  } else if ((pet.hunger || 0) > 0) {
+    pet.hungerZeroAt = null;
   }
   return pet;
 }
@@ -185,7 +273,7 @@ function applyDelta(pet, { hunger = 0, thirst = 0, mood = 0, energy = 0 } = {}) 
   if (thirst) pet.thirst = clamp((pet.thirst || 0) + thirst);
   if (mood) pet.mood = clamp((pet.mood || 0) + mood);
   if (energy) pet.energy = clamp((pet.energy || 0) + energy);
-  if (pet.hunger <= 0 || pet.thirst <= 0) pet.sick = true;
+  if ((pet.hunger || 0) <= 0 || (pet.thirst || 0) <= 0) pet.sick = true;
   return pet;
 }
 
@@ -212,6 +300,7 @@ function activePet(user) {
 function requirePet(user) {
   const pet = activePet(user);
   if (!pet) throw new Error("You have no pet yet — adopt one with !adopt <species> (see !pets).");
+  if (pet.dead) throw new Error(`${pet.name} is dead (⚰️). Revive with !petrevive or remove with !petdelete.`);
   return pet;
 }
 
@@ -777,6 +866,138 @@ function release(user, confirm) {
   return { pet, fee };
 }
 
+/* ---------------- death: revive / delete ---------------- */
+const REVIVE_COST = 50000; // cash to bring a dead pet back to life
+
+function revivePet(user, index1, opts = {}) {
+  const now = nowOf(opts);
+  const i = Math.floor(Number(index1)) - 1;
+  if (!user.pets || i < 0 || i >= user.pets.length) {
+    throw new Error(`No pet #${index1} — see !petlist.`);
+  }
+  const pet = ensurePet(user.pets[i], now);
+  if (!pet.dead) throw new Error(`${pet.name} is not dead — no revival needed.`);
+  economy.spendMoney(user, REVIVE_COST, `reviving ${pet.name}`);
+  pet.dead = false;
+  pet.diedAt = null;
+  pet.hungerZeroAt = null;
+  pet.hunger = 50;
+  pet.thirst = 50;
+  pet.mood = 50;
+  pet.energy = 50;
+  pet.sick = false;
+  pet.energyUpdatedAt = now;
+  user.stats.petRevivals = (user.stats.petRevivals || 0) + 1;
+  return { pet };
+}
+
+function deletePet(user, index1) {
+  const i = Math.floor(Number(index1)) - 1;
+  if (!user.pets || i < 0 || i >= user.pets.length) {
+    throw new Error(`No pet #${index1} — see !petlist.`);
+  }
+  const pet = ensurePet(user.pets[i]);
+  if (!pet.dead) throw new Error(`${pet.name} is alive — use !petrelease to release living pets.`);
+  const name = pet.name;
+  removePetAt(user, i);
+  user.stats.petsDeleted = (user.stats.petsDeleted || 0) + 1;
+  return { name };
+}
+
+/* ---------------- PvP pet fight (reply-based, not safe mode) ---------------- */
+function petPower(pet) {
+  const st = petStats(pet);
+  return st.atk + st.def + (pet.level || 1) * 2 + Math.floor((pet.bond || 0) * 0.5) + (pet.bonusAtk || 0) + Math.floor((pet.bonusHp || 0) / 10);
+}
+
+function petFight(user, targetUser, opts = {}) {
+  const rng = rngOf(opts);
+  if (!targetUser || String(targetUser.id) === String(user.id)) throw new Error("Fight a tagged/replied user's pet (not your own).");
+  const mine = requirePet(user);
+  const theirs = activePet(targetUser);
+  if (!theirs) throw new Error(`${targetUser.name} has no active pet to fight.`);
+  if (theirs.dead) throw new Error(`${targetUser.name}'s pet ${theirs.name} is dead — can't fight a dead pet.`);
+  // Safety: can't fight someone with petsafe on
+  if ((targetUser.settings || {}).petsafe) {
+    throw new Error(`${targetUser.name} has pet safety on (!petsafe off to allow fights).`);
+  }
+
+  economy.spendEnergy(user, 10, opts);
+  spendPetEnergy(mine, 15, opts);
+  spendPetEnergy(theirs, 15, opts);
+
+  const myPower = petPower(mine);
+  const theirPower = petPower(theirs);
+  // Base win chance from power ratio, plus small random upset chance
+  const baseChance = myPower / (myPower + theirPower);
+  const win = rng() < Math.min(0.9, Math.max(0.1, baseChance + (rng() - 0.5) * 0.2));
+
+  mine.battles = (mine.battles || 0) + 1;
+  theirs.battles = (theirs.battles || 0) + 1;
+  const winner = win ? mine : theirs;
+  const loser = win ? theirs : mine;
+  winner.wins = (winner.wins || 0) + 1;
+  const xpGain = 25;
+  addPetXp(winner, xpGain);
+  winner.bond = (winner.bond || 0) + 2;
+  applyDelta(winner, { hunger: -8, thirst: -10, mood: 8 });
+  applyDelta(loser, { hunger: -15, thirst: -12, mood: -12 });
+  user.stats.petFights = (user.stats.petFights || 0) + (win ? 1 : 0);
+  targetUser.stats.petFights = (targetUser.stats.petFights || 0) + (win ? 0 : 1);
+
+  return {
+    win, rounds: 1,
+    mine, theirs,
+    opponent: theirs, opponentOwner: targetUser.name,
+    myPower, theirPower,
+    xpGain,
+  };
+}
+
+/* ---------------- Turn-based duel combat ---------------- */
+function duelTurn(attacker, defender, skillKey, rng = Math.random) {
+  const skill = PET_SKILLS[skillKey];
+  if (!skill) throw new Error(`Unknown skill "${skillKey}".`);
+  if (!attacker.skills || !attacker.skills.includes(skillKey)) {
+    throw new Error(`${attacker.name} doesn't know ${skill.name}!`);
+  }
+
+  const result = useSkill(attacker, skillKey, defender, rng);
+
+  if (skill.type === 'attack') {
+    defender.hunger = Math.max(0, (defender.hunger || 0) - 5);
+    defender.thirst = Math.max(0, (defender.thirst || 0) - 5);
+    defender.mood = Math.max(0, (defender.mood || 0) - 5);
+    // Track HP damage on defender (we track via a temporary field)
+    defender._duelHpLost = (defender._duelHpLost || 0) + result.damage;
+    if (defender._duelHpLost >= petStats(defender).maxHp) {
+      defender._duelHpLost = petStats(defender).maxHp;
+    }
+    result.defenderHpLeft = Math.max(0, petStats(defender).maxHp - defender._duelHpLost);
+  } else if (skill.type === 'heal') {
+    attacker._duelHpHealed = (attacker._duelHpHealed || 0) + result.heal;
+    const maxHp = petStats(attacker).maxHp;
+    const totalHealed = Math.min(attacker._duelHpHealed, maxHp);
+    result.attackerHpLeft = Math.min(maxHp, (maxHp - (attacker._duelHpLost || 0)) + totalHealed);
+  }
+
+  result.attacker = attacker.name;
+  result.defender = defender.name;
+  return result;
+}
+
+function duelPetHp(pet) {
+  const maxHp = petStats(pet).maxHp;
+  const lost = pet._duelHpLost || 0;
+  const healed = pet._duelHpHealed || 0;
+  return Math.max(0, Math.min(maxHp, maxHp - lost + healed));
+}
+
+function resetDuelHp(pet) {
+  delete pet._duelHpLost;
+  delete pet._duelHpHealed;
+}
+
 function dexList(user) {
   const dex = ensureDex(user);
   return {
@@ -912,7 +1133,7 @@ function claimPetQuest(user, opts = {}) {
 
 module.exports = {
   SPECIES, EVOLUTIONS, MAX_PETS, PET_FOOD_PRICE, WATER_PRICE, HOTEL_PRICE, VET_PRICE,
-  RENAME_PRICE, BREED_FEE, TRAITS, TRICKS, PET_ITEMS, RESCUE_POOL, PET_QUEST_POOL,
+  RENAME_PRICE, BREED_FEE, REVIVE_COST, TRAITS, TRICKS, PET_ITEMS, PET_SKILLS, SKILL_BOOK_MAP, RESCUE_POOL, PET_QUEST_POOL,
   makePet, ensurePet, ensureDex, recordDex,
   petStats, addPetXp, activePet, adopt, setActive, rename,
   feed, giveWater, play, train, battleWild, walk, trick, toy,
@@ -920,7 +1141,10 @@ module.exports = {
   buyPetItem, petInventory, equip,
   giftPet, tradePets, breed, arena,
   contest, huntWithPet, adventure, legend,
-  rescue, release, dexList, petRank,
+  rescue, release, revivePet, deletePet, dexList, petRank,
   evolve, rebirth, fusion,
+  petPower, petFight,
+  learnSkill, forgetSkill, useSkill,
+  duelTurn, duelPetHp, resetDuelHp,
   ensurePetQuest, bumpPetQuest, petQuestStatus, claimPetQuest,
 };

@@ -264,6 +264,8 @@ function lottery(user, opts = {}) {
   if (payout) addMoney(user, payout);
   user.stats.lotteries = (user.stats.lotteries || 0) + 1;
   if (payout > LOTTERY.cost) user.stats.gambleWins = (user.stats.gambleWins || 0) + 1;
+  if (payout > (user.stats.lotteryBiggestWin || 0)) user.stats.lotteryBiggestWin = payout;
+  user.stats.lotteryTotalWon = (user.stats.lotteryTotalWon || 0) + payout;
   return { cost: LOTTERY.cost, payout, label, win: payout > 0, money: user.money };
 }
 
@@ -324,6 +326,42 @@ function buyGems(user, qty) {
   spendMoney(user, cost, `${n} gem(s)`);
   user.gems = (user.gems || 0) + n;
   return { gems: n, cost, money: user.money, gemsTotal: user.gems };
+}
+
+/* ---------------- coins (premium currency) ---------------- */
+const COIN_BUY_RATE = 100;   // $100 per coin when buying with cash
+const COIN_SELL_RATE = 50;   // $50 per coin when selling for cash (spread = sink)
+
+function addCoins(user, amount) {
+  const n = assertPositiveInt(amount, 'Coins');
+  user.coins = (user.coins || 0) + n;
+  return user.coins;
+}
+
+function spendCoins(user, amount, label = 'That') {
+  const n = assertPositiveInt(amount, 'Coins');
+  if ((user.coins || 0) < n) {
+    throw new Error(`Not enough coins — you have ${user.coins || 0} coins, need ${n} for ${label}.`);
+  }
+  user.coins -= n;
+  return user.coins;
+}
+
+function buyCoins(user, qty) {
+  const n = assertPositiveInt(qty, 'Coins');
+  const cost = n * COIN_BUY_RATE;
+  spendMoney(user, cost, `${n} coin(s)`);
+  user.coins = (user.coins || 0) + n;
+  return { coins: n, cost, money: user.money, coinsTotal: user.coins };
+}
+
+function sellCoins(user, qty) {
+  const n = assertPositiveInt(qty, 'Coins');
+  if ((user.coins || 0) < n) throw new Error(`You only have ${user.coins || 0} coin(s).`);
+  const total = n * COIN_SELL_RATE;
+  user.coins -= n;
+  addMoney(user, total);
+  return { coins: n, total, money: user.money, coinsLeft: user.coins };
 }
 
 /* ---------------- pickpocket (PvP wallet crime) ---------------- */
@@ -424,5 +462,7 @@ module.exports = {
   regen, spendEnergy, daily, weekly, monthly, beg, jackpot, loan, loanpay,
   work, assertPositiveInt, dayString, applyOverdueInterest,
   lottery, scratch, treasure, sellGems, buyGems, pickpocket,
+  addCoins, spendCoins, buyCoins, sellCoins,
   JACKPOT, LOTTERY, SCRATCH, TREASURE, GEM_SELL_PRICE, GEM_BUY_PRICE, PICKPOCKET,
+  COIN_BUY_RATE, COIN_SELL_RATE,
 };
