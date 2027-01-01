@@ -2,7 +2,7 @@
 
 const playerService = require('../services/playerService');
 const socialService = require('../services/socialService');
-const { requireArg, idempotencyKey } = require('./_helpers');
+const { requireArg, idempotencyKey, parseCount } = require('./_helpers');
 
 async function list(ctx) {
   await playerService.ensurePlayer(ctx.senderId, '');
@@ -32,6 +32,28 @@ async function gift(ctx) {
     `Gifted ${result.qty} ${itemId} to ${toUserId}.` +
     (result.idempotent ? ' (Repeat gift detected; original receipt returned.)' : ''),
   );
+  return result;
+}
+
+function notSupported(feature) {
+  return async (ctx) => {
+    throw new Error(`${feature} is not supported by the current service set.`);
+  };
+}
+
+async function acceptfriend(ctx) {
+  const friendId = requireArg(ctx, 0, 'friendId');
+  const result = await socialService.friend(ctx.senderId, friendId, idempotencyKey(ctx, 'acceptfriend'));
+  await ctx.reply('Friend request accepted: '+friendId);
+  return result;
+}
+
+async function sendgift(ctx) {
+  const friendId = requireArg(ctx, 0, 'friendId');
+  const itemId = requireArg(ctx, 1, 'itemId');
+  const qty = parseCount(ctx, 2, 1);
+  const result = await socialService.gift(ctx.senderId, friendId, itemId, qty, idempotencyKey(ctx, 'sendgift'));
+  await ctx.reply('Gifted '+qty+' '+itemId+' to '+friendId);
   return result;
 }
 
@@ -71,18 +93,18 @@ module.exports = [
   { name: 'partner', category: 'social', description: 'Gift info.', usage: '!giftinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !gift.'); return { ok: true }; } },
   { name: 'friends', category: 'social', description: 'Donate info.', usage: '!donateinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !donate.'); return { ok: true }; } },
   { name: 'addfriend', category: 'social', description: 'Leaderboard info.', usage: '!leaderboardinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !leaderboard.'); return { ok: true }; } },
-  { name: 'removefriend', category: 'social', description: 'removefriend info.', usage: '!removefriend', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('removefriend coming soon.'); return { ok:true }; } },
-  { name: 'friendrequests', category: 'social', description: 'friendrequests info.', usage: '!friendrequests', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('friendrequests coming soon.'); return { ok:true }; } },
-  { name: 'acceptfriend', category: 'social', description: 'acceptfriend info.', usage: '!acceptfriend', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('acceptfriend coming soon.'); return { ok:true }; } },
-  { name: 'sendgift', category: 'social', description: 'sendgift info.', usage: '!sendgift', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('sendgift coming soon.'); return { ok:true }; } },
-  { name: 'reputation', category: 'social', description: 'reputation info.', usage: '!reputation', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('reputation coming soon.'); return { ok:true }; } },
-  { name: 'popularity', category: 'social', description: 'popularity info.', usage: '!popularity', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('popularity coming soon.'); return { ok:true }; } },
-  { name: 'socialprofile', category: 'social', description: 'socialprofile info.', usage: '!socialprofile', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('socialprofile coming soon.'); return { ok:true }; } },
-  { name: 'guilds', category: 'social', description: 'guilds info.', usage: '!guilds', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('guilds coming soon.'); return { ok:true }; } },
-  { name: 'createguild', category: 'social', description: 'createguild info.', usage: '!createguild', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('createguild coming soon.'); return { ok:true }; } },
-  { name: 'joinguild', category: 'social', description: 'joinguild info.', usage: '!joinguild', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('joinguild coming soon.'); return { ok:true }; } },
-  { name: 'leaveguild', category: 'social', description: 'leaveguild info.', usage: '!leaveguild', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('leaveguild coming soon.'); return { ok:true }; } },
-  { name: 'guildinfo', category: 'social', description: 'guildinfo info.', usage: '!guildinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('guildinfo coming soon.'); return { ok:true }; } },
-  { name: 'guildwar', category: 'social', description: 'guildwar info.', usage: '!guildwar', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('guildwar coming soon.'); return { ok:true }; } },
-  { name: 'guildleaderboard', category: 'social', description: 'guildleaderboard info.', usage: '!guildleaderboard', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('guildleaderboard coming soon.'); return { ok:true }; } },
+  { name: 'removefriend', category: 'social', description: 'removefriend is not supported by the current service set.', usage: '!removefriend', permission: 'player', cooldownMs: 2000, handler: notSupported('removefriend') },
+  { name: 'friendrequests', category: 'social', description: 'friendrequests is not supported by the current service set.', usage: '!friendrequests', permission: 'player', cooldownMs: 2000, handler: notSupported('friendrequests') },
+  { name: 'acceptfriend', category: 'social', description: 'acceptfriend real info.', usage: '!acceptfriend', permission: 'player', cooldownMs: 2000, handler: acceptfriend },
+  { name: 'sendgift', category: 'social', description: 'sendgift real info.', usage: '!sendgift', permission: 'player', cooldownMs: 2000, handler: sendgift },
+  { name: 'reputation', category: 'social', description: 'Reputation is not supported by the current service set.', usage: '!reputation', permission: 'player', cooldownMs: 2000, handler: notSupported('reputation') },
+  { name: 'popularity', category: 'social', description: 'Popularity is not supported by the current service set.', usage: '!popularity', permission: 'player', cooldownMs: 2000, handler: notSupported('popularity') },
+  { name: 'socialprofile', category: 'social', description: 'socialprofile is not supported by the current service set.', usage: '!socialprofile', permission: 'player', cooldownMs: 2000, handler: notSupported('socialprofile') },
+  { name: 'guilds', category: 'social', description: 'guilds is not supported by the current service set.', usage: '!guilds', permission: 'player', cooldownMs: 2000, handler: notSupported('guilds') },
+  { name: 'createguild', category: 'social', description: 'createguild is not supported by the current service set.', usage: '!createguild', permission: 'player', cooldownMs: 2000, handler: notSupported('createguild') },
+  { name: 'joinguild', category: 'social', description: 'joinguild is not supported by the current service set.', usage: '!joinguild', permission: 'player', cooldownMs: 2000, handler: notSupported('joinguild') },
+  { name: 'leaveguild', category: 'social', description: 'leaveguild is not supported by the current service set.', usage: '!leaveguild', permission: 'player', cooldownMs: 2000, handler: notSupported('leaveguild') },
+  { name: 'guildinfo', category: 'social', description: 'guildinfo is not supported by the current service set.', usage: '!guildinfo', permission: 'player', cooldownMs: 2000, handler: notSupported('guildinfo') },
+  { name: 'guildwar', category: 'social', description: 'guildwar is not supported by the current service set.', usage: '!guildwar', permission: 'player', cooldownMs: 2000, handler: notSupported('guildwar') },
+  { name: 'guildleaderboard', category: 'social', description: 'guildleaderboard is not supported by the current service set.', usage: '!guildleaderboard', permission: 'player', cooldownMs: 2000, handler: notSupported('guildleaderboard') },
 ];

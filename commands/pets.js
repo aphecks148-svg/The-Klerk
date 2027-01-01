@@ -59,6 +59,15 @@ async function feed(ctx) {
   return result;
 }
 
+async function petinventory(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const owned = await petService.ownedPets(ctx.senderId);
+  if (owned.length === 0) { await ctx.reply('You own no pets.'); return { count: 0 }; }
+  const lines = owned.map((pet) => `- ${pet.name} (${pet.id}) L${pet.level} XP ${pet.xp}/${pet.xpToNext}`);
+  await ctx.reply('Your pets:\n' + lines.join('\n'));
+  return { count: owned.length };
+}
+
 module.exports = [
   {
     name: 'pets',
@@ -92,8 +101,7 @@ module.exports = [
   },
   { name: 'pet', category: 'pets', description: 'Tips for caring for pets.', usage: '!petcare', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Feed pets to gain XP. Max level 25.'); return { ok: true }; } },
   { name: 'petlist', category: 'pets', description: 'Train your pet (info).', usage: '!pettrain', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !feedpet <petId> to train.'); return { ok: true }; } },
-  { name: 'petinventory', category: 'pets', description: 'Pet battle info.', usage: '!petbattle', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Pet battles coming soon.'); return { ok: true }; } },
-  { name: 'petinfo', category: 'pets', description: 'Rename a pet (info).', usage: '!petrename <petId> <name>', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Pet rename not yet available.'); return { ok: true }; } },
+  { name: 'petinventory', category: 'pets', description: 'View owned pets.', usage: '!petinventory', permission: 'player', cooldownMs: 2000, handler: petinventory },  { name: 'petinfo', category: 'pets', description: 'Rename a pet (info).', usage: '!petrename <petId> <name>', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Pet rename not yet available.'); return { ok: true }; } },
   { name: 'petheal', category: 'pets', description: 'Release a pet (info).', usage: '!petrelease <petId>', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Pet release not yet available.'); return { ok: true }; } },
   { name: 'petplay', category: 'pets', description: 'Pet status info.', usage: '!petstatus', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !pets.'); return { ok: true }; } },
   { name: 'petlevel', category: 'pets', description: 'Feed info.', usage: '!petfeedinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !feedpet.'); return { ok: true }; } },

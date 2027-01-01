@@ -41,6 +41,26 @@ async function claim(ctx) {
   return result;
 }
 
+function notSupported(feature) {
+  return async (ctx) => {
+    throw new Error(`${feature} is not supported by the current service set.`);
+  };
+}
+
+async function quest(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const quests = await questService.questsForUser(ctx.senderId);
+  await ctx.reply(linesFor(quests));
+  return { quests: quests.length };
+}
+
+async function questboard(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const quests = await questService.questsForUser(ctx.senderId);
+  await ctx.reply(linesFor(quests));
+  return { quests: quests.length };
+}
+
 module.exports = [
   {
     name: 'quests',
@@ -67,17 +87,17 @@ module.exports = [
   { name: 'missionboard', category: 'quests', description: 'Daily quest info.', usage: '!dailyquestinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Daily quests reset daily.'); return { ok: true }; } },
   { name: 'missioninfo', category: 'quests', description: 'Weekly quest info.', usage: '!weeklyquestinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Weekly quests reset weekly.'); return { ok: true }; } },
   { name: 'missionhistory', category: 'quests', description: 'Monthly quest info.', usage: '!monthlyquestinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Monthly quests reset monthly.'); return { ok: true }; } },
-  { name: 'quest', category: 'quests', description: 'quest info.', usage: '!quest', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('quest coming soon.'); return { ok:true }; } },
-  { name: 'questboard', category: 'quests', description: 'questboard info.', usage: '!questboard', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('questboard coming soon.'); return { ok:true }; } },
-  { name: 'acceptquest', category: 'quests', description: 'acceptquest info.', usage: '!acceptquest', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('acceptquest coming soon.'); return { ok:true }; } },
-  { name: 'abandonquest', category: 'quests', description: 'abandonquest info.', usage: '!abandonquest', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('abandonquest coming soon.'); return { ok:true }; } },
-  { name: 'activequests', category: 'quests', description: 'activequests info.', usage: '!activequests', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('activequests coming soon.'); return { ok:true }; } },
-  { name: 'dailyquests', category: 'quests', description: 'dailyquests info.', usage: '!dailyquests', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('dailyquests coming soon.'); return { ok:true }; } },
-  { name: 'weeklyquests', category: 'quests', description: 'weeklyquests info.', usage: '!weeklyquests', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('weeklyquests coming soon.'); return { ok:true }; } },
-  { name: 'story', category: 'quests', description: 'story info.', usage: '!story', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('story coming soon.'); return { ok:true }; } },
-  { name: 'sidequest', category: 'quests', description: 'sidequest info.', usage: '!sidequest', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('sidequest coming soon.'); return { ok:true }; } },
-  { name: 'explore', category: 'quests', description: 'explore info.', usage: '!explore', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('explore coming soon.'); return { ok:true }; } },
-  { name: 'expedition', category: 'quests', description: 'expedition info.', usage: '!expedition', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('expedition coming soon.'); return { ok:true }; } },
-  { name: 'bounty', category: 'quests', description: 'bounty info.', usage: '!bounty', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('bounty coming soon.'); return { ok:true }; } },
-  { name: 'huntquest', category: 'quests', description: 'huntquest info.', usage: '!huntquest', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('huntquest coming soon.'); return { ok:true }; } },
+  { name: 'quest', category: 'quests', description: 'quest real info.', usage: '!quest', permission: 'player', cooldownMs: 2000, handler: quest },
+  { name: 'questboard', category: 'quests', description: 'questboard real info.', usage: '!questboard', permission: 'player', cooldownMs: 2000, handler: questboard },
+  { name: 'acceptquest', category: 'quests', description: 'acceptquest is not supported by the current service set.', usage: '!acceptquest', permission: 'player', cooldownMs: 2000, handler: notSupported('acceptquest') },
+  { name: 'abandonquest', category: 'quests', description: 'abandonquest is not supported by the current service set.', usage: '!abandonquest', permission: 'player', cooldownMs: 2000, handler: notSupported('abandonquest') },
+  { name: 'activequests', category: 'quests', description: 'activequests is not supported by the current service set.', usage: '!activequests', permission: 'player', cooldownMs: 2000, handler: notSupported('activequests') },
+  { name: 'dailyquests', category: 'quests', description: 'dailyquests is not supported by the current service set.', usage: '!dailyquests', permission: 'player', cooldownMs: 2000, handler: notSupported('dailyquests') },
+  { name: 'weeklyquests', category: 'quests', description: 'weeklyquests is not supported by the current service set.', usage: '!weeklyquests', permission: 'player', cooldownMs: 2000, handler: notSupported('weeklyquests') },
+  { name: 'story', category: 'quests', description: 'story is not supported by the current service set.', usage: '!story', permission: 'player', cooldownMs: 2000, handler: notSupported('story') },
+  { name: 'sidequest', category: 'quests', description: 'sidequest is not supported by the current service set.', usage: '!sidequest', permission: 'player', cooldownMs: 2000, handler: notSupported('sidequest') },
+  { name: 'explore', category: 'quests', description: 'explore is not supported by the current service set.', usage: '!explore', permission: 'player', cooldownMs: 2000, handler: notSupported('explore') },
+  { name: 'expedition', category: 'quests', description: 'expedition is not supported by the current service set.', usage: '!expedition', permission: 'player', cooldownMs: 2000, handler: notSupported('expedition') },
+  { name: 'bounty', category: 'quests', description: 'bounty is not supported by the current service set.', usage: '!bounty', permission: 'player', cooldownMs: 2000, handler: notSupported('bounty') },
+  { name: 'huntquest', category: 'quests', description: 'huntquest is not supported by the current service set.', usage: '!huntquest', permission: 'player', cooldownMs: 2000, handler: notSupported('huntquest') },
 ];
