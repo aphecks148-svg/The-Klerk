@@ -142,9 +142,9 @@ test('production registry has exactly 15 categories and no duplicate identities'
   assert.equal(registry.byCategory('inventory').length, 27);
   assert.equal(registry.byCategory('marketplace').length, 20);
   assert.equal(registry.byCategory('rpg').length, 40);
-  assert.equal(registry.byCategory('system').length, 29);
+  assert.equal(registry.byCategory('system').length, 14);
   assert.equal(registry.byCategory('pets').length, 23);
-  assert.equal(registry.byCategory('business').length, 9);
+  assert.equal(registry.byCategory('business').length, 24);
   assert.equal(registry.byCategory('property').length, 9);
   assert.equal(registry.byCategory('nature').length, 7);
   assert.equal(registry.byCategory('gta').length, 37);
