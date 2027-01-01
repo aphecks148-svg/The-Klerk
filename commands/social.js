@@ -57,6 +57,42 @@ async function sendgift(ctx) {
   return result;
 }
 
+async function reputation(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const stats = await socialService.socialStats(ctx.senderId);
+  await ctx.reply('Reputation: '+stats.friends+' friend(s).');
+  return stats;
+}
+
+async function popularity(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const stats = await socialService.socialStats(ctx.senderId);
+  await ctx.reply('Popularity: '+stats.friends+' friend(s).');
+  return stats;
+}
+
+async function socialprofile(ctx) {
+  const target = ctx.args[0] || ctx.senderId;
+  const profile = await playerService.getProfile(target);
+  if (!profile) throw new Error('Unknown player: '+target);
+  await ctx.reply('Profile: '+profile.userId+' level '+profile.level+' xp '+profile.xp);
+  return profile;
+}
+
+async function friendrequests(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const stats = await socialService.socialStats(ctx.senderId);
+  await ctx.reply('Friend links: '+stats.links);
+  return stats;
+}
+
+async function removefriend(ctx) {
+  const friendId = requireArg(ctx, 0, 'friendId');
+  const result = await socialService.removeFriend(ctx.senderId, friendId, idempotencyKey(ctx, 'removefriend'));
+  await ctx.reply(result.removed ? 'Removed '+friendId : 'Not friends with '+friendId);
+  return result;
+}
+
 module.exports = [
   {
     name: 'social',
@@ -93,13 +129,13 @@ module.exports = [
   { name: 'partner', category: 'social', description: 'Gift info.', usage: '!giftinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !gift.'); return { ok: true }; } },
   { name: 'friends', category: 'social', description: 'Donate info.', usage: '!donateinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !donate.'); return { ok: true }; } },
   { name: 'addfriend', category: 'social', description: 'Leaderboard info.', usage: '!leaderboardinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !leaderboard.'); return { ok: true }; } },
-  { name: 'removefriend', category: 'social', description: 'removefriend is not supported by the current service set.', usage: '!removefriend', permission: 'player', cooldownMs: 2000, handler: notSupported('removefriend') },
-  { name: 'friendrequests', category: 'social', description: 'friendrequests is not supported by the current service set.', usage: '!friendrequests', permission: 'player', cooldownMs: 2000, handler: notSupported('friendrequests') },
+  { name: 'removefriend', category: 'social', description: 'Remove a friend.', usage: '!removefriend <playerId>', permission: 'player', cooldownMs: 2000, handler: removefriend },
+  { name: 'friendrequests', category: 'social', description: 'View friend requests.', usage: '!friendrequests', permission: 'player', cooldownMs: 2000, handler: friendrequests },
   { name: 'acceptfriend', category: 'social', description: 'acceptfriend real info.', usage: '!acceptfriend', permission: 'player', cooldownMs: 2000, handler: acceptfriend },
   { name: 'sendgift', category: 'social', description: 'sendgift real info.', usage: '!sendgift', permission: 'player', cooldownMs: 2000, handler: sendgift },
-  { name: 'reputation', category: 'social', description: 'Reputation is not supported by the current service set.', usage: '!reputation', permission: 'player', cooldownMs: 2000, handler: notSupported('reputation') },
-  { name: 'popularity', category: 'social', description: 'Popularity is not supported by the current service set.', usage: '!popularity', permission: 'player', cooldownMs: 2000, handler: notSupported('popularity') },
-  { name: 'socialprofile', category: 'social', description: 'socialprofile is not supported by the current service set.', usage: '!socialprofile', permission: 'player', cooldownMs: 2000, handler: notSupported('socialprofile') },
+  { name: 'reputation', category: 'social', description: 'View reputation.', usage: '!reputation', permission: 'player', cooldownMs: 2000, handler: reputation },
+  { name: 'popularity', category: 'social', description: 'View popularity.', usage: '!popularity', permission: 'player', cooldownMs: 2000, handler: popularity },
+  { name: 'socialprofile', category: 'social', description: 'View a social profile.', usage: '!socialprofile [playerId]', permission: 'player', cooldownMs: 2000, handler: socialprofile },
   { name: 'guilds', category: 'social', description: 'guilds is not supported by the current service set.', usage: '!guilds', permission: 'player', cooldownMs: 2000, handler: notSupported('guilds') },
   { name: 'createguild', category: 'social', description: 'createguild is not supported by the current service set.', usage: '!createguild', permission: 'player', cooldownMs: 2000, handler: notSupported('createguild') },
   { name: 'joinguild', category: 'social', description: 'joinguild is not supported by the current service set.', usage: '!joinguild', permission: 'player', cooldownMs: 2000, handler: notSupported('joinguild') },

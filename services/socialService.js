@@ -78,4 +78,14 @@ async function gift(userId, toUserId, itemId, qty, idempotencyKey) {
   });
 }
 
-module.exports = { SocialError, socialStats, friend, gift };
+async function removeFriend(userId, friendId, idempotencyKey) {
+  assertUserId(userId);
+  assertIdempotencyKey(idempotencyKey);
+  if (userId === friendId) throw new SocialError('SELF_FRIEND', 'You cannot remove yourself.');
+  const [a, b] = [userId, friendId].sort();
+  const doc = await SocialLink.findOneAndDelete({ userA: a, userB: b });
+  return { removed: Boolean(doc), friendId };
+}
+
+module.exports = {
+  removeFriend, SocialError, socialStats, friend, gift };
