@@ -9,6 +9,7 @@ async function loadBaileys() {
   return {
     makeWASocket: baileys.makeWASocket || baileys.default,
     useMultiFileAuthState: baileys.useMultiFileAuthState || (baileys.default && baileys.default.useMultiFileAuthState),
+    Browsers: baileys.Browsers || (baileys.default && baileys.default.Browsers),
   };
 }
 
@@ -113,10 +114,13 @@ async function createConnection({
       const auth = authStateLoader
         ? await authStateLoader(authDir)
         : await defaultAuthState(authDir);
-      const make = socketFactory || (await loadBaileys()).makeWASocket;
+      const loaded = await loadBaileys();
+      const make = socketFactory || loaded.makeWASocket;
       if (typeof make !== 'function') throw new Error('Baileys makeWASocket is unavailable');
+      const browsers = loaded.Browsers;
+      const browser = (browsers && typeof browsers.ubuntu === 'function') ? browsers.ubuntu('Chrome') : ['Ubuntu', 'Chrome', '20.0.04'];
 
-      sock = make({ auth: auth.state, printQRInTerminal: false });
+      sock = make({ auth: auth.state, printQRInTerminal: false, browser });
       const detach = attachEvents(sock, {
         onMessage,
         onConnection: handleConnection,
@@ -137,9 +141,22 @@ async function createConnection({
             log.info('PAIRING CODE: ' + code);
             if (onConnection) onConnection({ status: 'pairing', code });
           } catch (err) {
-            log.warn('Pairing code request failed', { error: err.message, attempt });
+            log.warn('Pairing code request failed', { error: err.message, attempt, stack: err.stack });
             if (attempt < 3) {
               setTimeout(() => requestPairing(attempt + 1), 3000);
+            } else if (!auth.state.creds?.registered) {
+              try {
+                const entries = fs.readdirSync(authDir);
+                for (const e of entries) {
+                  const full = require('path').join(authDir, e);
+                  const stat = fs.statSync(full);
+                  if (stat.isDirectory()) fs.rmSync(full, { recursive: true, force: true });
+                  else fs.unlinkSync(full);
+                }
+                log.warn('Cleared auth directory after pairing failure', { authDir });
+              } catch (cleanErr) {
+                log.error('Failed to clear auth directory', { error: cleanErr.message });
+              }
             }
           }
         };
