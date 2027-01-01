@@ -131,13 +131,15 @@ async function createConnection({
       log.info('WhatsApp socket started');
 
       if (waNumber && !auth.state.creds?.registered) {
-        try {
-          const code = await sock.requestPairingCode(waNumber.replace(/\\D/g, ''));
-          log.info('PAIRING CODE: ' + code);
-          if (onConnection) onConnection({ status: 'pairing', code });
-        } catch (err) {
-          log.warn('Pairing code request failed', { error: err.message });
-        }
+        setTimeout(async () => {
+          try {
+            const code = await sock.requestPairingCode(waNumber.replace(/\\D/g, ''));
+            log.info('PAIRING CODE: ' + code);
+            if (onConnection) onConnection({ status: 'pairing', code });
+          } catch (err) {
+            log.warn('Pairing code request failed', { error: err.message });
+          }
+        }, 3000);
       }
     } catch (err) {
       log.error('Failed to start WhatsApp connection', { error: err.message });
