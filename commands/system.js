@@ -81,6 +81,34 @@ async function version(ctx) {
   return { version: '0.2.0' };
 }
 
+async function echo(ctx) {
+  const text = ctx.args.join(' ');
+  await ctx.reply(text || '(empty)');
+  return { text };
+}
+
+async function now(ctx) {
+  await ctx.reply(new Date().toISOString());
+  return { now: new Date().toISOString() };
+}
+
+async function whoami(ctx) {
+  await ctx.reply(ctx.senderId);
+  return { userId: ctx.senderId };
+}
+
+async function uptime(ctx) {
+  await ctx.reply(`${Math.floor(process.uptime())}s`);
+  return { uptime: process.uptime() };
+}
+
+async function randomnumber(ctx) {
+  const max = parseInt(ctx.args[0], 10) || 100;
+  const n = Math.floor(Math.random() * max) + 1;
+  await ctx.reply(String(n));
+  return { number: n };
+}
+
 module.exports = [
   {
     name: 'help',
@@ -121,5 +149,54 @@ module.exports = [
     permission: 'player',
     cooldownMs: 1000,
     handler: version,
+  },
+  {
+    name: 'echo',
+    aliases: ['say'],
+    category: 'system',
+    description: 'Echo the provided text.',
+    usage: '!echo <text>',
+    permission: 'player',
+    cooldownMs: 500,
+    handler: echo,
+  },
+  {
+    name: 'now',
+    aliases: ['time', 'date'],
+    category: 'system',
+    description: 'Show the current server time.',
+    usage: '!now',
+    permission: 'player',
+    cooldownMs: 500,
+    handler: now,
+  },
+  {
+    name: 'whoami',
+    aliases: ['id'],
+    category: 'system',
+    description: 'Show your user ID.',
+    usage: '!whoami',
+    permission: 'player',
+    cooldownMs: 500,
+    handler: whoami,
+  },
+  {
+    name: 'uptime',
+    category: 'system',
+    description: 'Show process uptime.',
+    usage: '!uptime',
+    permission: 'player',
+    cooldownMs: 500,
+    handler: uptime,
+  },
+  {
+    name: 'randomnumber',
+    aliases: ['rand', 'random'],
+    category: 'system',
+    description: 'Generate a random number up to N.',
+    usage: '!randomnumber [max]',
+    permission: 'player',
+    cooldownMs: 500,
+    handler: randomnumber,
   },
 ];
