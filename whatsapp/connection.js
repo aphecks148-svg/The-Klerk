@@ -67,8 +67,6 @@ async function createConnection({
       } catch (err) {
         log.warn('QR printing unavailable', { error: err.message });
       }
-    } else {
-      log.info('WhatsApp pairing required: scan the QR code with your phone (set WA_PRINT_QR=true to print it).');
     }
     if (onQr) onQr(qr);
     emit('qr');
@@ -131,15 +129,20 @@ async function createConnection({
       log.info('WhatsApp socket started');
 
       if (waNumber && !auth.state.creds?.registered) {
-        setTimeout(async () => {
+        const requestPairing = async (attempt = 1) => {
           try {
+            await new Promise((r) => setTimeout(r, 4000));
             const code = await sock.requestPairingCode(waNumber.replace(/\\D/g, ''));
             log.info('PAIRING CODE: ' + code);
             if (onConnection) onConnection({ status: 'pairing', code });
           } catch (err) {
-            log.warn('Pairing code request failed', { error: err.message });
+            log.warn('Pairing code request failed', { error: err.message, attempt });
+            if (attempt < 3) {
+              setTimeout(() => requestPairing(attempt + 1), 3000);
+            }
           }
-        }, 3000);
+        };
+        requestPairing();
       }
     } catch (err) {
       log.error('Failed to start WhatsApp connection', { error: err.message });
