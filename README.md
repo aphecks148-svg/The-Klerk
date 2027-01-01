@@ -1,4 +1,4 @@
-# iKON-WHATSAPP — Stage 5
+# iKON-WHATSAPP — Stage 6
 
 A separate WhatsApp RPG/social bot, built from the gameplay ideas in the existing
 Facebook Messenger bot `aphecks148-svg/iKON-BOT-v25-Ultra-`.
@@ -8,11 +8,13 @@ Facebook Messenger bot `aphecks148-svg/iKON-BOT-v25-Ultra-`.
 **Stage 3 status: single item catalog, one inventory per player, atomic item operations, and idempotent transfers (complete and tested).**
 **Stage 4 status: Central Marketplace product registry and atomic idempotent checkout (complete and tested).**
 **Stage 5 status: 15-category command registry, permissions, cooldowns, neutral router/gateway, and working commands wired to economy/inventory/marketplace (complete and tested).**
+**Stage 6 status: Business Empire and Properties & Real Estate service layers, level-50 ceilings, atomic purchases/upgrades, and capped/idempotent income collection (complete and tested).**
 
-Quests, business, property, casino, social, and media gameplay are Stage 6+ and
-will be built with tests, not as placeholder commands presented as finished
-features. The 15-category registry is in place from Stage 5; categories without
-commands yet report zero counts through `!help`/`!commands`.
+Quests, casino, social, and media gameplay, plus the Business/Property commands
+that expose the Stage 6 services, are Stage 7+ and will be built with tests, not
+as placeholder commands presented as finished features. The 15-category registry
+is in place from Stage 5; categories without commands yet report zero counts
+through `!help`/`!commands`.
 
 ## Transport disclaimer
 
@@ -31,6 +33,7 @@ config/                  environment-only configuration
 core/logger.js           redacted structured logging
 core/errorHandler.js     async failure boundary
 core/money.js             shared integer minor-unit formatter and K-Cash parser (10k, 500k, 1m, 5b, 2t)
+core/assetMath.js         level-50 asset cost/income math and catalog validation
 core/transactions.js      shared MongoDB transaction runner
 core/permissions.js       role ranks (player/moderator/admin/owner) and permission checks
 core/cooldowns.js         injectable per-sender/per-command cooldown store
@@ -40,6 +43,8 @@ core/gateway.js           WhatsApp-event -> router adapter with a transport send
 commands/                 command definitions and handlers (economy, inventory, marketplace, rpg, system)
 data/itemCatalog.js       single catalog: names, values, stacks, routes, trade rules
 data/marketplaceCatalog.js central product registry (bundles, prices, limits)
+data/businessCatalog.js    five business types, level-50 costs/incomes, formatted listings
+data/propertyCatalog.js     four property types, level-50 costs/incomes, formatted listings
 db/mongo.js              Mongo connect/disconnect/ready state
 models/User.js           one profile per WhatsApp participant (wallet/bank)
 models/Transaction.js    append-only money ledger with unique idempotency keys
@@ -48,10 +53,17 @@ models/InventoryItem.js  one row per player/item, unique (userId, itemId)
 models/ItemTransfer.js   append-only idempotent item-transfer ledger
 models/Purchase.js       one document per checkout, _id is the idempotency key
 models/MoneyTransfer.js   one document per player-to-player transfer, _id is the idempotency key
+models/Business.js        one owned business per player/type, level 1-50, invested, last collection
+models/Property.js        one owned property per player/type, level 1-50, invested, last collection
+models/IncomeClaim.js     one settled income interval per asset/start/end, _id is the idempotency key
 services/playerService.js  ensure/get player profiles (never overwrite money/name)
 services/economyService.js atomic credit/debit/move/claim with idempotency
 services/inventoryService.js atomic add/remove/use/repair/refuel, valued view, transfers
 services/marketplaceService.js atomic idempotent checkout + purchase history
+services/assetService.js    generic atomic asset purchase/upgrade/ownership/listing
+services/incomeService.js   capped, atomic, claim-idempotent income settlement
+services/businessService.js Business Empire catalog operations and commands boundary
+services/propertyService.js Properties & Real Estate catalog operations and command boundary
 whatsapp/
   connection.js          Baileys lifecycle, reconnect, QR
   adapter.js             Baileys -> neutral event
@@ -127,7 +139,18 @@ per-sender cooldowns, balance/deposit/withdraw/transfer idempotency and rollback
 invalid amounts and missing arguments, inventory use/repair/drop, marketplace buy
 and history with duplicate and insufficient-funds cases, K-Cash amount parsing,
 and gateway dispatch of normalized WhatsApp events while ignoring non-commands and
-own messages. Full suite: **79 tests passing**.
+own messages. Full suite: **86 tests passing**.
+
+The estate suite runs against the same in-memory replica set and covers: five
+business and four property catalog entries with level-50 ceilings and safe
+level-50 costs/incomes, atomic business/property purchases and upgrades,
+duplicate/concurrent idempotency, asset-level idempotency for a repeated buy,
+insufficient-funds/unknown-asset/max-level rollbacks with no writes, collection
+of exact intervals, the 12-hour per-call cap with remainder collection across
+multiple calls, claim IDs that include the interval end (regression for a
+backwards timer reset), concurrent duplicate collections settling once,
+isolation from inventory and the Central Marketplace, and wallet-ledger balance
+after purchases, upgrades, and income.
 
 ## Commands (Stage 5)
 
@@ -155,6 +178,55 @@ Working commands:
 
 The other ten categories are registered but have no gameplay commands yet; that
 is Stage 6+ work and will be added with tests.
+
+## Business & Property (Stage 6)
+
+Business Empire and Properties & Real Estate are service-owned asset systems.
+They are separate from the single player inventory and from the Central
+Marketplace: no business or property is an `InventoryItem`, a catalog item, or a
+Marketplace product, and they cannot be bought or sold by product/item ID.
+
+Each player can own one of each business type (5) and one of each property type
+(4). Every asset has a level from 1 to 50. Purchase and upgrade costs are
+exponential, and income scales with level:
+
+| Asset | Entry cost (K-Cash) | Cost growth | Level-1 income/hour | Income growth |
+| --- | ---: | ---: | ---: | ---: |
+| Mining Franchise | 50k | 1.30x | 600 | 1.25x |
+| Agricultural Collective | 80k | 1.32x | 900 | 1.26x |
+| Restaurant Group | 120k | 1.31x | 1,500 | 1.27x |
+| Manufacturing Plant | 200k | 1.35x | 2,500 | 1.28x |
+| Logistics Network | 350k | 1.38x | 5,000 | 1.30x |
+| Land Parcel | 60k | 1.30x | 400 | 1.22x |
+| Apartment Building | 150k | 1.33x | 1,200 | 1.26x |
+| House Portfolio | 250k | 1.36x | 2,200 | 1.28x |
+| Commercial Tower | 600k | 1.45x | 7,000 | 1.32x |
+
+Costs are integer minor units internally (100 minor = 1 K-Cash). The level-50
+upgrade costs are deliberately enormous (for example, the Commercial Tower's
+final upgrade is about 4.84e15 minor, the Logistics Network's is about
+2.50e14 minor, and the Manufacturing Plant's is about 4.87e13 minor), while
+level-1 income is small relative to entry cost. That makes
+early ownership expensive but approachable, mid-game upgrades a real commitment,
+and max-level upgrades effectively end-game goals. Catalog validation rejects
+any config whose level-50 cost/income is not a safe integer or whose ceiling is
+not 50, so the ceiling cannot be accidentally widened.
+
+Purchases and upgrades are one MongoDB transaction: conditional wallet debit,
+append-only `Transaction` ledger row, and the ownership document with the new
+level/invested total. Duplicate and concurrent duplicates with the same
+idempotency key return the original result; buying an asset the player already
+owns is idempotent even with a new key. Insufficient funds, unknown assets, and
+level-50 upgrades leave all balances, ledgers, and ownership unchanged.
+
+Income is settled on demand. A collection is one transaction: wallet credit,
+asset `lastCollectedAt` advance, and an `IncomeClaim` record. The claim ID
+includes both the interval start and end, so a repeated or retrying collection
+cannot double-credit, and a backwards timer correction cannot collide with an
+older claim that started at the same timestamp. One collection covers at most
+12 hours; longer absence is collected in 12-hour chunks on subsequent calls, so
+time is neither lost nor paid as one enormous lump. Unowned assets, invalid
+assets, and unknown players return errors without writes.
 
 ## Data guarantees
 
@@ -197,6 +269,17 @@ is Stage 6+ work and will be added with tests.
   and write exactly two ledger rows.
 - Command mutations are idempotent per WhatsApp message ID; the router also
   enforces role permissions and per-sender cooldowns before running a handler.
+- Business Empire and Properties & Real Estate are separate per-player/per-type
+  asset collections with levels 1-50, cumulative investment, and last-collection
+  timestamps. They are not inventory rows, catalog items, or Marketplace products.
+- Asset purchase/upgrade is one transaction: conditional wallet debit, append-only
+  ledger row, and ownership document with the new level/invested total. Duplicate
+  and concurrent duplicates return the original result; owning an asset already
+  is idempotent even with a new key. Level 50 upgrades are rejected without writes.
+- Income settlement is one transaction: wallet credit, asset timer advance, and
+  an `IncomeClaim` whose `_id` includes the interval start and end. One call covers
+  at most 12 hours; longer absence is collected in 12-hour chunks on later calls.
+  Duplicate/concurrent collections for one interval cannot double-credit.
 
 ## Environment
 
@@ -206,7 +289,7 @@ be committed.
 
 ## What is deliberately not here yet
 
-Quests, business, property, casino, social, and media gameplay are Stage 6+.
-Commands, permissions, cooldowns, and the 15-category registry are Stage 5 and
-are implemented; categories without gameplay commands report zero counts rather
-than pretending features exist.
+Quests, casino, social, and media gameplay are Stage 7+. Business/Property
+services are Stage 6 and complete, but their commands are Stage 7; the ten
+remaining categories are registered with zero command counts rather than
+pretending features exist.

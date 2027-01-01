@@ -95,66 +95,72 @@ async function runIdempotent(userId, keys, fn) {
   throw new EconomyError('DUPLICATE_IN_PROGRESS', 'The idempotency key is still being processed; retry shortly.');
 }
 
-async function credit(userId, amountMinor, options = {}) {
+async function creditWithinSession(userId, amountMinor, session, options = {}) {
   assertMinorAmount(amountMinor);
   const { action = 'credit', idempotencyKey, metadata = {}, balanceField = 'wallet' } = options;
   requireIdempotencyKey(idempotencyKey);
   if (!['wallet', 'bank'].includes(balanceField)) throw new EconomyError('INVALID_FIELD', 'Unknown balance field.');
 
-  return runIdempotent(userId, idempotencyKey, async (session) => {
-    const user = await User.findOneAndUpdate(
-      { userId },
-      { $inc: { [balanceField]: amountMinor } },
-      { new: true, session },
-    );
-    if (!user) throw new EconomyError('USER_NOT_FOUND', `Unknown player: ${userId}`);
+  const user = await User.findOneAndUpdate(
+    { userId },
+    { $inc: { [balanceField]: amountMinor } },
+    { new: true, session },
+  );
+  if (!user) throw new EconomyError('USER_NOT_FOUND', `Unknown player: ${userId}`);
 
-    const [entry] = await Transaction.create([buildEntry({
-      userId,
-      kind: 'credit',
-      action,
-      amount: amountMinor,
-      balanceAfter: user[balanceField],
-      balanceField,
-      idempotencyKey,
-      metadata,
-    })], { session });
+  const [entry] = await Transaction.create([buildEntry({
+    userId,
+    kind: 'credit',
+    action,
+    amount: amountMinor,
+    balanceAfter: user[balanceField],
+    balanceField,
+    idempotencyKey,
+    metadata,
+  })], { session });
 
-    return { ok: true, idempotent: false, balanceAfter: user[balanceField], transactionId: String(entry._id) };
-  });
+  return { ok: true, idempotent: false, balanceAfter: user[balanceField], transactionId: String(entry._id) };
 }
 
-async function debit(userId, amountMinor, options = {}) {
+async function debitWithinSession(userId, amountMinor, session, options = {}) {
   assertMinorAmount(amountMinor);
   const { action = 'debit', idempotencyKey, metadata = {}, balanceField = 'wallet' } = options;
   requireIdempotencyKey(idempotencyKey);
   if (!['wallet', 'bank'].includes(balanceField)) throw new EconomyError('INVALID_FIELD', 'Unknown balance field.');
 
-  return runIdempotent(userId, idempotencyKey, async (session) => {
-    const user = await User.findOneAndUpdate(
-      { userId, [balanceField]: { $gte: amountMinor } },
-      { $inc: { [balanceField]: -amountMinor } },
-      { new: true, session },
-    );
-    if (!user) {
-      const exists = await User.exists({ userId });
-      if (!exists) throw new EconomyError('USER_NOT_FOUND', `Unknown player: ${userId}`);
-      throw new EconomyError('INSUFFICIENT_FUNDS', `Not enough ${balanceField} balance.`);
-    }
+  const user = await User.findOneAndUpdate(
+    { userId, [balanceField]: { $gte: amountMinor } },
+    { $inc: { [balanceField]: -amountMinor } },
+    { new: true, session },
+  );
+  if (!user) {
+    const exists = await User.exists({ userId }).session(session);
+    if (!exists) throw new EconomyError('USER_NOT_FOUND', `Unknown player: ${userId}`);
+    throw new EconomyError('INSUFFICIENT_FUNDS', `Not enough ${balanceField} balance.`);
+  }
 
-    const [entry] = await Transaction.create([buildEntry({
-      userId,
-      kind: 'debit',
-      action,
-      amount: -amountMinor,
-      balanceAfter: user[balanceField],
-      balanceField,
-      idempotencyKey,
-      metadata,
-    })], { session });
+  const [entry] = await Transaction.create([buildEntry({
+    userId,
+    kind: 'debit',
+    action,
+    amount: -amountMinor,
+    balanceAfter: user[balanceField],
+    balanceField,
+    idempotencyKey,
+    metadata,
+  })], { session });
 
-    return { ok: true, idempotent: false, balanceAfter: user[balanceField], transactionId: String(entry._id) };
-  });
+  return { ok: true, idempotent: false, balanceAfter: user[balanceField], transactionId: String(entry._id) };
+}
+
+async function credit(userId, amountMinor, options = {}) {
+  return runIdempotent(userId, options.idempotencyKey, async (session) =>
+    creditWithinSession(userId, amountMinor, session, options));
+}
+
+async function debit(userId, amountMinor, options = {}) {
+  return runIdempotent(userId, options.idempotencyKey, async (session) =>
+    debitWithinSession(userId, amountMinor, session, options));
 }
 
 /**
@@ -471,6 +477,8 @@ module.exports = {
   EconomyError,
   credit,
   debit,
+  creditWithinSession,
+  debitWithinSession,
   move,
   transferTo,
   claimReward,
