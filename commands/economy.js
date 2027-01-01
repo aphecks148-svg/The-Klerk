@@ -1,9 +1,13 @@
 'use strict';
 
 const economy = require('../services/economyService');
+const economyQueries = require('../services/economyQueries');
+const loanService = require('../services/loanService');
+const fundService = require('../services/fundService');
 const playerService = require('../services/playerService');
 const {
   requireArg,
+  optionalArg,
   parseAmount,
   parseCount,
   idempotencyKey,
@@ -131,6 +135,106 @@ async function leaderboard(ctx) {
   return { count: rows.length };
 }
 
+async function loan(ctx) {
+  const amount = parseAmount(ctx, 0);
+  const result = await loanService.takeLoan(ctx.senderId, amount, idempotencyKey(ctx, 'loan'));
+  const lines = [
+    `Loan principal: ${formatMoney(result.principalMinor)}.`,
+    `Interest: ${formatMoney(result.interestMinor)}.`,
+    `Outstanding: ${formatMoney(result.outstandingMinor)}.`,
+    `Wallet now: ${formatMoney(result.balanceAfter)}.`,
+    'Repay with !repay [amount]; the loan closes when fully repaid.',
+  ];
+  if (result.idempotent) lines.unshift('Repeat loan request detected; original loan returned (no double credit).');
+  await ctx.reply(lines.join('\n'));
+  return result;
+}
+
+async function repay(ctx) {
+  const raw = optionalArg(ctx, 0, '');
+  const active = await loanService.activeLoan(ctx.senderId);
+  // With no amount, repay the active loan in full. If none is active, use a
+  // sentinel so a duplicate of a past full repayment still replays from the
+  // ledger instead of erroring before the idempotency check.
+  const amount = raw === '' ? (active ? active.outstandingMinor : 1) : parseAmount(ctx, 0);
+  const result = await loanService.repayLoan(ctx.senderId, amount, idempotencyKey(ctx, 'repay'));
+  const lines = [
+    `Repaid ${formatMoney(result.repaidMinor)}.`,
+    `Remaining outstanding: ${formatMoney(result.outstandingMinor)}.`,
+    `Wallet now: ${formatMoney(result.balanceAfter)}.`,
+  ];
+  if (result.fullyRepaid) lines.push('Loan closed.');
+  if (result.idempotent) lines.unshift('Repeat repayment detected; original receipt returned.');
+  await ctx.reply(lines.join('\n'));
+  return result;
+}
+
+async function ledger(ctx) {
+  const limit = parseCount(ctx, 0, 20, 50);
+  const entries = await economyQueries.ledger(ctx.senderId, limit);
+  if (entries.length === 0) {
+    await ctx.reply('Your ledger is empty. Use !balance to see your current holdings.');
+    return { count: 0 };
+  }
+  const lines = [`Ledger (newest first, ${entries.length} entries):`];
+  for (const entry of entries) {
+    const when = entry.createdAt instanceof Date ? entry.createdAt.toISOString().slice(0, 10) : String(entry.createdAt).slice(0, 10);
+    const signed = entry.amount >= 0 ? `+${formatMinor(entry.amount)}` : formatMinor(entry.amount);
+    lines.push(`- ${when} ${signed} ${entry.kind} (${entry.action}) — ${entry.balanceField} ${formatMoney(entry.balanceAfter)}`);
+  }
+  await ctx.reply(lines.join('\n'));
+  return { count: entries.length };
+}
+
+async function interest(ctx) {
+  const result = await loanService.claimInterest(ctx.senderId, idempotencyKey(ctx, 'interest'));
+  const profile = await playerService.getProfile(ctx.senderId);
+  const lines = [
+    `Bank interest claimed: ${formatMoney(result.interestMinor)}.`,
+    `Bank now: ${formatMoney(profile.bank)}.`,
+  ];
+  if (result.idempotent) lines.unshift('Repeat interest claim detected; original receipt returned.');
+  await ctx.reply(lines.join('\n'));
+  return { interestMinor: result.interestMinor, bank: profile.bank, idempotent: result.idempotent };
+}
+
+async function donate(ctx) {
+  const raw = optionalArg(ctx, 0, '');
+  if (raw === '') {
+    const summary = await fundService.summary();
+    await ctx.reply(`Community fund: ${summary.total} from ${summary.donorCount} donor(s). Donate with !donate <amount>.`);
+    return summary;
+  }
+  const amount = parseAmount(ctx, 0);
+  const result = await fundService.donate(ctx.senderId, amount, idempotencyKey(ctx, 'donate'));
+  const lines = [
+    `Donated ${formatMoney(amount)} to the community fund.`,
+    `Fund total: ${formatMoney(result.fundTotalMinor)} from ${result.donorCount} donor(s).`,
+    `Wallet now: ${formatMoney(result.balanceAfter)}.`,
+  ];
+  if (result.idempotent) lines.unshift('Repeat donation detected; original receipt returned.');
+  await ctx.reply(lines.join('\n'));
+  return { ...result, amount };
+}
+
+async function nettop(ctx) {
+  const limit = parseCount(ctx, 0, 10, 25);
+  const rows = await economyQueries.netTop(limit);
+  if (rows.length === 0) {
+    await ctx.reply('No players with a wallet yet.');
+    return { count: 0 };
+  }
+  const lines = ['Top players by net worth (wallet + bank + inventory):'];
+  rows.forEach((row, index) => {
+    lines.push(
+      `${index + 1}. ${row.name || row.userId} — ${formatMoney(row.netWorth)} `
+      + `(wallet ${formatMoney(row.wallet)}, bank ${formatMoney(row.bank)}, inventory ${formatMoney(row.inventoryValueMinor)})`,
+    );
+  });
+  await ctx.reply(lines.join('\n'));
+  return { count: rows.length };
+}
+
 module.exports = [
   {
     name: 'balance',
@@ -221,5 +325,65 @@ module.exports = [
     permission: 'player',
     cooldownMs: 3000,
     handler: leaderboard,
+  },
+  {
+    name: 'loan',
+    aliases: ['borrow'],
+    category: 'economy',
+    description: 'Borrow K-Cash from the community bank at 10% interest.',
+    usage: '!loan <amount>',
+    permission: 'player',
+    cooldownMs: 5000,
+    handler: loan,
+  },
+  {
+    name: 'repay',
+    aliases: ['payloan'],
+    category: 'economy',
+    description: 'Repay all or part of your active loan; omitting the amount repays it fully.',
+    usage: '!repay [amount]',
+    permission: 'player',
+    cooldownMs: 5000,
+    handler: repay,
+  },
+  {
+    name: 'ledger',
+    aliases: ['statement'],
+    category: 'economy',
+    description: 'Show your recent wallet, bank, and transaction ledger entries.',
+    usage: '!ledger [count]',
+    permission: 'player',
+    cooldownMs: 1000,
+    handler: ledger,
+  },
+  {
+    name: 'interest',
+    aliases: ['claiminterest'],
+    category: 'economy',
+    description: 'Claim 1% bank interest per full 24h period.',
+    usage: '!interest',
+    permission: 'player',
+    cooldownMs: 5000,
+    handler: interest,
+  },
+  {
+    name: 'donate',
+    aliases: ['tip'],
+    category: 'economy',
+    description: 'Donate K-Cash to the community fund; without an amount it shows the fund summary.',
+    usage: '!donate [amount]',
+    permission: 'player',
+    cooldownMs: 3000,
+    handler: donate,
+  },
+  {
+    name: 'nettop',
+    aliases: ['rich'],
+    category: 'economy',
+    description: 'Show the richest players by wallet, bank, and inventory value.',
+    usage: '!nettop [count]',
+    permission: 'player',
+    cooldownMs: 3000,
+    handler: nettop,
   },
 ];

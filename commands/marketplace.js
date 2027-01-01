@@ -1,9 +1,11 @@
 'use strict';
 
 const marketplace = require('../services/marketplaceService');
+const marketplaceBrowse = require('../services/marketplaceBrowseService');
 const playerService = require('../services/playerService');
 const {
   requireArg,
+  optionalArg,
   parseCount,
   idempotencyKey,
   formatMoney,
@@ -61,6 +63,106 @@ async function history(ctx) {
   return { count: rows.length };
 }
 
+async function search(ctx) {
+  const args = ctx.args.slice();
+  let limit = 20;
+  if (args.length > 1 && /^\d+$/.test(args[args.length - 1])) {
+    limit = parseCount(ctx, args.length - 1, 20, 50);
+    args.pop();
+  }
+  const query = args.join(' ').trim();
+  if (!query) throw new Error(`Usage: ${ctx.command.usage}`);
+
+  const products = marketplaceBrowse.searchProducts(query, limit);
+  if (products.length === 0) {
+    await ctx.reply(`No Marketplace products match "${query}". Use !market for the full catalog.`);
+    return { count: 0 };
+  }
+  const lines = productLines(products);
+  lines.unshift(`Central Marketplace search for "${query}" (${products.length} results):`);
+  await ctx.reply(lines.join('\n'));
+  return { count: products.length };
+}
+
+async function wishlist(ctx) {
+  const productId = optionalArg(ctx, 0, '');
+  if (productId === '') {
+    const entries = await marketplaceBrowse.listWishlist(ctx.senderId);
+    if (entries.length === 0) {
+      await ctx.reply('Your wishlist is empty. Add products with !wishlist <productId>.');
+      return { count: 0 };
+    }
+    const lines = [`Your wishlist (${entries.length}):`];
+    for (const entry of entries) {
+      const product = entry.product;
+      lines.push(`!${product.productId} — ${product.name} — ${formatMoney(product.priceMinor)} each (max ${product.maxPurchaseQty})`);
+    }
+    await ctx.reply(lines.join('\n'));
+    return { count: entries.length };
+  }
+
+  const result = await marketplaceBrowse.addWishlist(ctx.senderId, productId.toLowerCase());
+  const lines = result.already
+    ? [`!${result.productId} is already on your wishlist.`]
+    : [`Added !${result.productId} to your wishlist.`];
+  await ctx.reply(lines.join('\n'));
+  return result;
+}
+
+async function unwishlist(ctx) {
+  const productId = requireArg(ctx, 0, 'productId').toLowerCase();
+  const result = await marketplaceBrowse.removeWishlist(ctx.senderId, productId);
+  const lines = result.removed
+    ? [`Removed !${productId} from your wishlist.`]
+    : [`!${productId} was not on your wishlist.`];
+  await ctx.reply(lines.join('\n'));
+  return result;
+}
+
+async function limits(ctx) {
+  const products = marketplaceBrowse.productLimits();
+  const lines = ['Central Marketplace purchase limits:'];
+  for (const product of products) {
+    lines.push(
+      `!${product.productId} — ${formatMoney(product.priceMinor)} each, max ${product.maxPurchaseQty}, `
+      + `grants ${product.grantQty}x ${product.itemName} (item stack ${product.itemMaxStack}).`,
+    );
+  }
+  await ctx.reply(lines.join('\n'));
+  return { count: products.length };
+}
+
+async function browse(ctx) {
+  const category = optionalArg(ctx, 0, '');
+  const products = marketplaceBrowse.browseProducts(category);
+  const lines = productLines(products);
+  lines.unshift(
+    category
+      ? `Central Marketplace — ${products.length} products matching "${category}":`
+      : `Central Marketplace — ${products.length} products:`,
+  );
+  await ctx.reply(lines.join('\n'));
+  return { count: products.length, category: category || null };
+}
+
+async function sales(ctx) {
+  const limit = parseCount(ctx, 0, 10, 50);
+  const rows = await marketplaceBrowse.mySales(ctx.senderId, limit);
+  if (rows.length === 0) {
+    await ctx.reply('No sales yet. Sell inventory with !sell <itemId> [qty].');
+    return { count: 0 };
+  }
+  const lines = [`Recent sales (newest first, ${rows.length}):`];
+  for (const row of rows) {
+    lines.push(
+      `- ${row.itemId} x${row.qty} — gross ${formatMoney(row.grossMinor)}, `
+      + `fee ${formatMoney(row.feeMinor)}, net ${formatMoney(row.netMinor)} — wallet ${formatMoney(row.balanceAfter)}`,
+    );
+  }
+  await ctx.reply(lines.join('\n'));
+  return { count: rows.length };
+}
+
 module.exports = [
   {
     name: 'market',
@@ -91,5 +193,65 @@ module.exports = [
     permission: 'player',
     cooldownMs: 1000,
     handler: history,
+  },
+  {
+    name: 'search',
+    aliases: ['find'],
+    category: 'marketplace',
+    description: 'Search Central Marketplace products by name, ID, category, or item ID.',
+    usage: '!search <query> [limit]',
+    permission: 'player',
+    cooldownMs: 1000,
+    handler: search,
+  },
+  {
+    name: 'wishlist',
+    aliases: ['wl'],
+    category: 'marketplace',
+    description: 'Add a product to your wishlist, or list it when no product ID is given.',
+    usage: '!wishlist [productId]',
+    permission: 'player',
+    cooldownMs: 1000,
+    handler: wishlist,
+  },
+  {
+    name: 'unwishlist',
+    aliases: ['removewish'],
+    category: 'marketplace',
+    description: 'Remove a product from your wishlist.',
+    usage: '!unwishlist <productId>',
+    permission: 'player',
+    cooldownMs: 1000,
+    handler: unwishlist,
+  },
+  {
+    name: 'limits',
+    aliases: [],
+    category: 'marketplace',
+    description: 'Show purchase price, quantity cap, grant amount, and item stack for every product.',
+    usage: '!limits',
+    permission: 'player',
+    cooldownMs: 1000,
+    handler: limits,
+  },
+  {
+    name: 'browse',
+    aliases: [],
+    category: 'marketplace',
+    description: 'List Central Marketplace products, optionally filtered by category.',
+    usage: '!browse [category]',
+    permission: 'player',
+    cooldownMs: 1000,
+    handler: browse,
+  },
+  {
+    name: 'sales',
+    aliases: [],
+    category: 'marketplace',
+    description: 'Show recent inventory sales recorded by the Central Marketplace sell path.',
+    usage: '!sales [count]',
+    permission: 'player',
+    cooldownMs: 1000,
+    handler: sales,
   },
 ];

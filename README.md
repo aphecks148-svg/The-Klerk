@@ -1,4 +1,4 @@
-# iKON-WHATSAPP — Stage 8
+# iKON-WHATSAPP — Phase 1 (74 commands)
 
 A separate WhatsApp RPG/social bot, built from the gameplay ideas in the existing
 Facebook Messenger bot `aphecks148-svg/iKON-BOT-v25-Ultra-`.
@@ -11,6 +11,8 @@ Facebook Messenger bot `aphecks148-svg/iKON-BOT-v25-Ultra-`.
 **Stage 6 status: Business Empire and Properties & Real Estate service layers, level-50 ceilings, atomic purchases/upgrades, and capped/idempotent income collection (complete and tested).**
 **Stage 7 status: all fifteen categories have working commands backed by tested services, plus a shared one-roll activity engine (complete and tested).**
 **Stage 8 status: end-to-end gateway journeys, concurrent duplicate-message hardening checks, and process-level startup/shutdown tests (complete and tested).**
+**Stage 9 status: final audit, documentation, and release commit (complete and tested).**
+**Phase 1 status: 23 real, tested commands expand Economy (9→15), Inventory (6→12), Central Marketplace (3→9), and RPG (1→6) to 74 commands, with one economy/inventory/Central Marketplace and Business/Property outside the marketplace (complete and tested).**
 
 All 15 categories now expose commands. Pet adoption/feeding, nature gathering
 with cooldowns, GTA fuel/driving/racing, combat durability and prizes, one-time
@@ -25,7 +27,7 @@ purchase, one activity, one quest claim, one pet, one business/property, one
 income claim per interval, exact wallet deltas), while a separate test fires
 concurrent duplicate messages at the gateway and proves one charge, one roll,
 one durability decrement, and one payout. Process tests boot the real entrypoint,
-verify `/health`, `/health/live`, `/health/ready`, the 51-command/15-category
+verify `/health`, `/health/live`, `/health/ready`, the 74-command/15-category
 registry log, clean SIGTERM shutdown, and the fail-fast guard that refuses to
 start WhatsApp without MongoDB.
 
@@ -81,6 +83,9 @@ models/Pet.js             one owned pet per player/type, level 1-25, XP, last fe
 models/NatureState.js     per-player/resource last-gathered timestamp for cooldowns
 models/QuestClaim.js      one claim per player/quest, unique replay guard
 models/SocialLink.js      undirected unique friendship pair
+models/Loan.js            one active loan per player, principal/interest/outstanding, partial unique index
+models/Fund.js            singleton community donation pool (_id 'community')
+models/Wishlist.js        unique (userId, productId) wishlist entries
 services/playerService.js  ensure/get player profiles (never overwrite money/name)
 services/economyService.js atomic credit/debit/move/claim with idempotency
 services/inventoryService.js atomic add/remove/use/repair/refuel, valued view, transfers
@@ -97,6 +102,15 @@ services/questService.js    one-time quest claims with requirement consumption
 services/casinoService.js   atomic bets/payouts with one roll per spin
 services/socialService.js   undirected friendships and atomic item gifts
 services/mediaService.js    media credit spending, local cards, and utility functions
+services/loanService.js     borrow/repay/24h interest with one-active-loan and idempotent ledger replay
+services/fundService.js     atomic community donations (wallet debit + fund increment)
+services/economyQueries.js  ledger/fund/loan summaries and net-worth rankings
+services/craftingService.js atomic recipe crafting with loss-making recipe validation
+services/sellService.js     catalog sale minus a 50% fee, atomic with item removal and ledger
+services/rpgService.js      XP boost and level-10+ prestige with atomic resets/bonuses
+services/marketplaceBrowseService.js product search/browse/limits/wishlists/sales
+data/recipeCatalog.js       eight recipes priced at or above output value (no arbitrage)
+core/rpgMath.js             XP curve and derived level/progress helpers
 whatsapp/
   connection.js          Baileys lifecycle, reconnect, QR
   adapter.js             Baileys -> neutral event
@@ -166,14 +180,18 @@ writes, invalid products/quantities/keys, newest-first purchase history with lim
 and concurrent different purchases settling atomically.
 
 The command suite runs against the same replica set and covers: the 15-category
-registry shape and 51 commands (every category has at least one command), unique
+registry shape and 74 commands (every category has at least one command), unique
 names/aliases, rejection of malformed definitions, alias routing,
 unknown/non-command input, role permissions, per-sender cooldowns,
 balance/deposit/withdraw/transfer idempotency and rollback, invalid amounts and
 missing arguments, inventory use/repair/drop, marketplace buy and history with
 duplicate and insufficient-funds cases, K-Cash amount parsing, and gateway
 dispatch of normalized WhatsApp events while ignoring non-commands and own
-messages. Full suite: **112 tests passing**.
+messages. The Phase 1 suite adds 10 tests covering recipes/8 loss-making recipes,
+craft/sell atomicity and idempotency (including concurrent duplicate crafts),
+loan limits/partial/full repayment/interest replay, community-fund donations and
+net worth rankings, marketplace search/browse/limits/wishlists/sales, and RPG
+stats/level/rank/boost/prestige with idempotency. Full suite: **122 tests passing**.
 
 The end-to-end suite drives the real gateway with normalized WhatsApp events
 through a full player journey: help, marketplace listing and buy/duplicate
@@ -190,7 +208,7 @@ duplicate surfacing as an error.
 
 The startup suite runs the real `index.js` as a child process: it boots with
 `WA_ENABLED=false`, verifies `/health`, `/health/live`, and `/health/ready`
-(200/ready), checks the registry log (51 commands, 15 categories), verifies a
+(200/ready), checks the registry log (74 commands, 15 categories), verifies a
 clean SIGTERM exit, and verifies that `WA_ENABLED=true` without `MONGODB_URI`
 exits non-zero with the required configuration error instead of accepting
 commands silently.
@@ -260,7 +278,7 @@ transaction as the Activity insert.
   it is not an external AI provider. Utilities cover base64, hex, SHA-256, and
   byte length with local input validation.
 
-## Commands (Stages 5–7)
+## Commands (Stages 5–9 / Phase 1)
 
 The registry enforces exactly 15 categories and rejects duplicate names/aliases
 at startup. `!help` lists all categories; `!help <category>` details one;
@@ -270,17 +288,24 @@ everyone; owner/admin/moderator IDs come from `OWNER_IDS`/`ADMIN_IDS`/
 an idempotency key from the WhatsApp message ID, so a retry of the same message
 cannot double-charge, double-transfer, or double-grant items.
 
-Working commands (51 total):
+Working commands (74 total):
 
-- **Economy & Banking:** `balance`/`bal`/`wallet`, `bank`/`vault`, `deposit`/`dep`,
-  `withdraw`/`wd`, `transfer`/`pay`/`send`, `daily`, `weekly`, `monthly`,
-  `leaderboard`/`top`.
-- **Inventory & Crafting:** `inventory`/`inv`/`i`, `value`/`worth`, `use`/`useitem`,
-  `drop`/`discard`, `repair`/`fix`, `refuel`/`fuel`.
-- **Central Marketplace:** `market`/`shop`/`store`, `buy`/`purchase`,
-  `history`/`purchases`. 19 bundles are listed; Business Empire and Properties &
-  Real Estate are not products.
-- **RPG & Progression:** `profile`/`me`/`player` (level, XP, prestige, stats, balances).
+- **Economy & Banking (15):** the nine core commands plus `loan`/`borrow`,
+  `repay`/`payloan` (partial or full; one active loan per player), `ledger`/
+  `statement`, `interest`/`claiminterest` (1% per 24h), `donate`/`tip` (community
+  fund), and `nettop`/`rich` (wallet + bank + inventory).
+- **Inventory & Crafting (12):** the six core commands plus `craft`/`make`,
+  `recipes`/`blueprints` (8 loss-making recipes), `sellitem`/`sell` (50% fee),
+  `iteminfo`/`info`, `compare`, and `itemsearch`/`finditem` (the catalog search
+  command is named `itemsearch` because `search` is the Marketplace command).
+- **Central Marketplace (9):** `market`/`shop`/`store`, `buy`/`purchase`,
+  `history`/`purchases`, plus `search`/`find`, `wishlist`/`wl`,
+  `unwishlist`/`removewish`, `limits`, `browse [category]`, and `sales [count]`.
+  19 bundles are listed; Business Empire and Properties & Real Estate are not
+  products.
+- **RPG & Progression (6):** `profile`/`me`/`player` plus `stats`/`stat`,
+  `level`/`xp`, `rank`/`ranked`, `boost`/`useboost` (one XP Boost = 2,500 XP),
+  and `prestige`/`rebirth` (level 10+, resets to level 1 and pays a 25% bonus).
 - **Pets & Companions:** `pets`/`companions`, `adoptpet`/`adopt`, `feedpet`/`feed`.
   Five pets cost 50k–500k K-Cash to adopt; feeding costs 100–1,000 K-Cash and
   raises XP toward a hard level-25 ceiling.
@@ -309,6 +334,42 @@ Working commands (51 total):
   local card; utilities are local base64/hex/SHA-256/length operations.
 - **Group, Admin & System:** `help`/`menu`, `commands`/`cmds`, `ping`/`p`,
   `version`/`ver`.
+
+## Phase 1 expansion (74 commands)
+
+Phase 1 adds 23 real commands backed by new services and models, with no new
+categories and no placeholder commands:
+
+- `models/Loan.js` — at most one active loan per player via a partial unique
+  index; principal, 10% interest, outstanding balance, and repaid-at state.
+- `models/Fund.js` — singleton `_id: 'community'` donation pool with donor count.
+- `models/Wishlist.js` — unique `(userId, productId)` wishlist entries.
+- `services/loanService.js` — borrowing/repaying with one-active-loan enforcement,
+  24h bank-interest claims, and idempotent replay from the ledger for duplicate
+  messages. Repayments debit the wallet and reduce the outstanding balance; full
+  repayment closes the loan and frees the slot.
+- `services/fundService.js` — wallet debit plus community fund increment commit
+  together, with a unique ledger key for retries.
+- `services/economyQueries.js` — ledger reads, fund/loan summaries, and net-worth
+  rankings (wallet + bank + catalog inventory value).
+- `data/recipeCatalog.js` — eight recipes, all priced at or above output value to
+  prevent crafting arbitrage; `core/rpgMath.js` derives levels/XP from total XP.
+- `services/craftingService.js` — recipe consumption/output in one `runActivity`
+  transaction; missing materials roll back with no partial writes.
+- `services/sellService.js` — catalog sale minus a 50% fee, with item removal,
+  wallet credit, and ledger commit together.
+- `services/rpgService.js` — XP boosts (one `xp_boost` for 2,500 XP) and
+  prestige at level 10+ (5% of net worth cost, 25% bonus, level/XP reset).
+- `services/marketplaceBrowseService.js` — product search/browse/limits, wishlist
+  add/list/remove, sale history, and recommendations.
+
+All new mutations use the existing transaction/idempotency primitives: loans,
+interest, donations, crafting, selling, boosts, and prestige are atomic and
+duplicate-safe. `loanService` replays full receipts from the ledger for duplicate
+messages. `tests/commandsPhase1.test.js` adds 10 tests; the full suite is 122
+passing. Commands remain restricted to the player role with per-sender
+cooldowns, and the registry still enforces exactly 15 categories and unique
+names/aliases.
 
 ## Business & Property (Stage 6)
 

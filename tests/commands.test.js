@@ -119,7 +119,7 @@ test('production registry has exactly 15 categories and no duplicate identities'
   assert.equal(CATEGORIES.length, 15);
   assert.equal(new Set(CATEGORIES.map((category) => category.id)).size, 15);
   assert.equal(registry.categories().length, 15);
-  assert.equal(registry.list().length, 51);
+  assert.equal(registry.list().length, 74);
   assert.equal(registry.categories().reduce((sum, category) => sum + category.commandCount, 0), registry.list().length);
 
   const names = new Set();
@@ -138,10 +138,10 @@ test('production registry has exactly 15 categories and no duplicate identities'
     assert.equal(typeof command.handler, 'function');
   }
 
-  assert.equal(registry.byCategory('economy').length, 9);
-  assert.equal(registry.byCategory('inventory').length, 6);
-  assert.equal(registry.byCategory('marketplace').length, 3);
-  assert.equal(registry.byCategory('rpg').length, 1);
+  assert.equal(registry.byCategory('economy').length, 15);
+  assert.equal(registry.byCategory('inventory').length, 12);
+  assert.equal(registry.byCategory('marketplace').length, 9);
+  assert.equal(registry.byCategory('rpg').length, 6);
   assert.equal(registry.byCategory('system').length, 4);
   assert.equal(registry.byCategory('pets').length, 3);
   assert.equal(registry.byCategory('business').length, 4);
@@ -418,9 +418,9 @@ test('help and commands expose all categories and category details', async () =>
   assert.match(economyHelp.output, /!deposit/);
 
   const list = await send(router, '!commands', { sender: 'u1' });
-  assert.match(list.output, /economy: 9/);
-  assert.match(list.output, /inventory: 6/);
-  assert.match(list.output, /marketplace: 3/);
+  assert.match(list.output, /economy: 15/);
+  assert.match(list.output, /inventory: 12/);
+  assert.match(list.output, /marketplace: 9/);
 });
 
 test('profile and inventory value commands read live state', async () => {

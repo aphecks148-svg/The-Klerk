@@ -1,7 +1,10 @@
 'use strict';
 
-const { getItem } = require('../data/itemCatalog');
+const { ITEMS, getItem } = require('../data/itemCatalog');
+const { formatMinor } = require('../core/money');
 const playerService = require('../services/playerService');
+const craftingService = require('../services/craftingService');
+const sellService = require('../services/sellService');
 const {
   InventoryError,
   consumeItem,
@@ -12,7 +15,14 @@ const {
   refuel: refuelItem,
   useOnce,
 } = require('../services/inventoryService');
-const { requireArg, parseCount, inventoryLines } = require('./_helpers');
+const {
+  requireArg,
+  optionalArg,
+  parseCount,
+  idempotencyKey,
+  formatMoney,
+  inventoryLines,
+} = require('./_helpers');
 
 async function inventory(ctx) {
   await playerService.ensurePlayer(ctx.senderId, '');
@@ -91,6 +101,117 @@ async function refuel(ctx) {
   return { itemId, fuel: result.fuel, maxFuel: result.maxFuel };
 }
 
+async function craft(ctx) {
+  const recipeId = requireArg(ctx, 0, 'recipeId').toLowerCase();
+  const result = await craftingService.craft(ctx.senderId, recipeId, idempotencyKey(ctx, 'craft'));
+  const consumed = result.consumed.map((entry) => `${entry.qty} ${entry.itemId}`).join(', ');
+  const lines = [
+    `Crafted ${result.output.qty} ${result.output.itemId} (${result.name}).`,
+    `Consumed: ${consumed}.`,
+    `Stack now: ${result.stackQty} ${result.output.itemId}.`,
+  ];
+  if (result.idempotent) lines.unshift('Repeat craft detected; original receipt returned (no double consumption).');
+  await ctx.reply(lines.join('\n'));
+  return result;
+}
+
+async function recipes(ctx) {
+  const query = optionalArg(ctx, 0, '').trim().toLowerCase();
+  const statuses = await craftingService.recipeStatus(ctx.senderId);
+  const filtered = query
+    ? statuses.filter((recipe) =>
+      recipe.recipeId.toLowerCase().includes(query) || recipe.name.toLowerCase().includes(query))
+    : statuses;
+  if (filtered.length === 0) {
+    await ctx.reply('No recipes match that query. Use !recipes for the full list.');
+    return { count: 0 };
+  }
+  const lines = [query ? `Recipes matching "${query}":` : 'Recipes & blueprints:'];
+  for (const recipe of filtered) {
+    const inputs = recipe.inputs.map((entry) => `${entry.qty} ${entry.itemId}`).join(', ');
+    lines.push(`!craft ${recipe.recipeId} — ${recipe.name}`);
+    lines.push(`  Inputs: ${inputs}; output: ${recipe.output.qty} ${recipe.output.itemId}.`);
+    lines.push(
+      `  Value: inputs ${formatMinor(recipe.inputValueMinor)} vs output ${formatMinor(recipe.outputValueMinor)}`
+      + ` — ${recipe.ready ? 'ready to craft' : 'missing materials'}.`,
+    );
+  }
+  await ctx.reply(lines.join('\n'));
+  return { count: filtered.length };
+}
+
+async function sellitem(ctx) {
+  const itemId = requireArg(ctx, 0, 'itemId').toLowerCase();
+  const qty = parseCount(ctx, 1, 1, 999);
+  const result = await sellService.sellItem(ctx.senderId, itemId, qty, idempotencyKey(ctx, 'sellitem'));
+  const lines = [
+    `Sold ${result.qty} ${itemId} for ${formatMoney(result.netMinor)} after a ${formatMoney(result.feeMinor)} fee.`,
+    `Gross ${formatMoney(result.grossMinor)}; wallet now ${formatMoney(result.balanceAfter)}.`,
+  ];
+  if (result.idempotent) lines.unshift('Repeat sale detected; original receipt returned.');
+  await ctx.reply(lines.join('\n'));
+  return result;
+}
+
+async function iteminfo(ctx) {
+  const itemId = requireArg(ctx, 0, 'itemId').toLowerCase();
+  const item = getItem(itemId);
+  if (!item) throw new Error(`Unknown item "${itemId}". Use !itemsearch or !inventory to see valid IDs.`);
+  const lines = [
+    `${item.name} (${itemId})`,
+    `Category: ${item.category} | Rarity: ${item.rarity} | Value: ${formatMinor(item.valueMinor)} K-Cash`,
+    `Stack: ${item.maxStack}`
+      + (item.durable ? ` | Durability: ${item.durability}/${item.maxDurability}` : '')
+      + (item.storage === 'vehicle' ? ` | Fuel: ${item.fuel}/${item.maxFuel}` : ''),
+  ];
+  if (item.description) lines.push(item.description);
+  lines.push(`Acquisition: ${item.acquisition}${item.tradable ? ' | tradable' : ' | non-tradable'}`);
+  await ctx.reply(lines.join('\n'));
+  return { itemId, name: item.name, valueMinor: item.valueMinor };
+}
+
+async function compare(ctx) {
+  const a = requireArg(ctx, 0, 'first itemId').toLowerCase();
+  const b = requireArg(ctx, 1, 'second itemId').toLowerCase();
+  const left = getItem(a);
+  const right = getItem(b);
+  if (!left) throw new Error(`Unknown item "${a}".`);
+  if (!right) throw new Error(`Unknown item "${b}".`);
+  const lines = [
+    `${left.name} vs ${right.name}`,
+    `- ${left.itemId}: ${formatMinor(left.valueMinor)} K-Cash, stack ${left.maxStack}, ${left.category}`,
+    `- ${right.itemId}: ${formatMinor(right.valueMinor)} K-Cash, stack ${right.maxStack}, ${right.category}`,
+  ];
+  if (left.durable || right.durable) {
+    lines.push(
+      `- Durability: ${left.durable ? `${left.durability}/${left.maxDurability}` : 'n/a'}`
+      + ` vs ${right.durable ? `${right.durability}/${right.maxDurability}` : 'n/a'}`,
+    );
+  }
+  lines.push(`- Value difference: ${formatMinor(right.valueMinor - left.valueMinor)} K-Cash (right minus left).`);
+  await ctx.reply(lines.join('\n'));
+  return { a: left.itemId, b: right.itemId, valueDifferenceMinor: right.valueMinor - left.valueMinor };
+}
+
+async function itemsearch(ctx) {
+  const query = ctx.args.join(' ').trim().toLowerCase();
+  if (!query) throw new Error(`Usage: ${ctx.command.usage}`);
+  const matches = Object.values(ITEMS)
+    .filter((item) => `${item.itemId} ${item.name} ${item.category}`.toLowerCase().includes(query))
+    .slice(0, 30);
+  if (matches.length === 0) {
+    await ctx.reply(`No items match "${query}".`);
+    return { count: 0 };
+  }
+  const lines = [`Items matching "${query}":`];
+  for (const item of matches) {
+    lines.push(`!${item.itemId} — ${item.name} — ${formatMinor(item.valueMinor)} K-Cash — ${item.category} (stack ${item.maxStack})`);
+  }
+  if (matches.length === 30) lines.push('... showing the first 30 matches.');
+  await ctx.reply(lines.join('\n'));
+  return { count: matches.length };
+}
+
 module.exports = [
   {
     name: 'inventory',
@@ -151,5 +272,65 @@ module.exports = [
     permission: 'player',
     cooldownMs: 1000,
     handler: refuel,
+  },
+  {
+    name: 'craft',
+    aliases: ['make'],
+    category: 'inventory',
+    description: 'Craft a recipe from inventory materials; recipes are priced at or above output value.',
+    usage: '!craft <recipeId>',
+    permission: 'player',
+    cooldownMs: 3000,
+    handler: craft,
+  },
+  {
+    name: 'recipes',
+    aliases: ['blueprints'],
+    category: 'inventory',
+    description: 'List recipes, their inputs/outputs, values, and whether materials are ready.',
+    usage: '!recipes [query]',
+    permission: 'player',
+    cooldownMs: 1000,
+    handler: recipes,
+  },
+  {
+    name: 'sellitem',
+    aliases: ['sell'],
+    category: 'inventory',
+    description: 'Sell inventory at catalog value minus a 50% fee.',
+    usage: '!sell <itemId> [qty]',
+    permission: 'player',
+    cooldownMs: 3000,
+    handler: sellitem,
+  },
+  {
+    name: 'iteminfo',
+    aliases: ['info'],
+    category: 'inventory',
+    description: 'Show an item catalog entry: value, stack, durability/fuel, and acquisition rules.',
+    usage: '!iteminfo <itemId>',
+    permission: 'player',
+    cooldownMs: 1000,
+    handler: iteminfo,
+  },
+  {
+    name: 'compare',
+    aliases: [],
+    category: 'inventory',
+    description: 'Compare two catalog items by value, stack, category, and durability/fuel.',
+    usage: '!compare <itemA> <itemB>',
+    permission: 'player',
+    cooldownMs: 1000,
+    handler: compare,
+  },
+  {
+    name: 'itemsearch',
+    aliases: ['finditem'],
+    category: 'inventory',
+    description: 'Search the item catalog by ID, name, or category.',
+    usage: '!itemsearch <query>',
+    permission: 'player',
+    cooldownMs: 1000,
+    handler: itemsearch,
   },
 ];

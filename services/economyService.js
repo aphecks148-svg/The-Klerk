@@ -475,6 +475,7 @@ module.exports = {
   MINOR_PER_UNIT,
   MAX_MONEY,
   EconomyError,
+  runIdempotent,
   credit,
   debit,
   creditWithinSession,

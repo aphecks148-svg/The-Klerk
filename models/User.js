@@ -32,6 +32,7 @@ const userSchema = new mongoose.Schema({
     dailyClaim: { type: Date, default: null },
     weeklyClaim: { type: Date, default: null },
     monthlyClaim: { type: Date, default: null },
+    bankInterest: { type: Date, default: null },
   },
 
   // Stage 2 leaves gameplay counters empty; later services add their own
