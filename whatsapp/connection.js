@@ -132,7 +132,8 @@ async function createConnection({
         const requestPairing = async (attempt = 1) => {
           try {
             await new Promise((r) => setTimeout(r, 4000));
-            const code = await sock.requestPairingCode(waNumber.replace(/\\D/g, ''));
+            const raw = await sock.requestPairingCode(waNumber.replace(/\\D/g, ''));
+            const code = raw && raw.length === 8 ? raw.slice(0, 4) + '-' + raw.slice(4) : raw;
             log.info('PAIRING CODE: ' + code);
             if (onConnection) onConnection({ status: 'pairing', code });
           } catch (err) {
