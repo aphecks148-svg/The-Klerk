@@ -235,6 +235,78 @@ async function nettop(ctx) {
   return { count: rows.length };
 }
 
+
+async function work(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const amt = Math.floor(Math.random()*50000)+10000;
+  await economy.credit(ctx.senderId, 'wallet', amt, { idempotencyKey: idempotencyKey(ctx,'work'), action:'work' });
+  await ctx.reply('You earned '+formatMoney(amt)+'.');
+  return { amount: amt };
+}
+async function crime(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  if (Math.random() < 0.4) {
+    const amt = Math.floor(Math.random()*100000)+20000;
+    await economy.credit(ctx.senderId, 'wallet', amt, { idempotencyKey: idempotencyKey(ctx,'crime'), action:'crime' });
+    await ctx.reply('Crime success: '+formatMoney(amt)+'.');
+    return { amount: amt, success:true };
+  }
+  const amt = Math.floor(Math.random()*30000)+5000;
+  await economy.debit(ctx.senderId, 'wallet', amt, { idempotencyKey: idempotencyKey(ctx,'crime'), action:'crime' });
+  await ctx.reply('Crime failed, fined '+formatMoney(amt)+'.');
+  return { amount: amt, success:false };
+}
+async function beg(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const amt = Math.floor(Math.random()*5000)+1000;
+  await economy.credit(ctx.senderId, 'wallet', amt, { idempotencyKey: idempotencyKey(ctx,'beg'), action:'beg' });
+  await ctx.reply('You received '+formatMoney(amt)+'.');
+  return { amount: amt };
+}
+async function pay(ctx) {
+  const to = requireArg(ctx,0,'recipient');
+  const amount = parseAmount(ctx,1);
+  if (to === ctx.senderId) throw new Error('Cannot pay yourself.');
+  const recipient = await playerService.getProfile(to);
+  if (!recipient) throw new Error('Unknown player: '+to);
+  const result = await economy.transferTo(ctx.senderId, to, amount, { idempotencyKey: idempotencyKey(ctx,'pay'), action:'pay' });
+  await ctx.reply('Paid '+formatMoney(amount)+' to '+to+'.');
+  return result;
+}
+async function rob(ctx) {
+  const to = requireArg(ctx,0,'target');
+  if (to === ctx.senderId) throw new Error('Cannot rob yourself.');
+  const recipient = await playerService.getProfile(to);
+  if (!recipient) throw new Error('Unknown player: '+to);
+  if (Math.random() < 0.35) {
+    const amt = Math.floor(Math.random()*20000)+5000;
+    await economy.transferTo(to, ctx.senderId, amt, { idempotencyKey: idempotencyKey(ctx,'rob'), action:'rob' }).catch(()=>{});
+    await ctx.reply('Robbery success: '+formatMoney(amt)+'.');
+    return { success:true, amount: amt };
+  }
+  await ctx.reply('Robbery failed.');
+  return { success:false };
+}
+async function transactions(ctx) {
+  await ctx.reply('Use !ledger for transaction history.');
+  return { ok:true };
+}
+async function networth(ctx) {
+  const profile = await playerService.ensurePlayer(ctx.senderId,'');
+  await ctx.reply('Net worth: '+formatMoney(profile.wallet+profile.bank));
+  return { networth: profile.wallet+profile.bank };
+}
+async function richlist(ctx) {
+  const list = await economy.getLeaderboard(10);
+  await ctx.reply(list.map((p,i)=>(i+1)+'. '+p.userId+' '+formatMoney(p.wallet+p.bank)).join('\n'));
+  return { count: list.length };
+}
+async function economyStats(ctx) {
+  const stats = await economy.getEconomyStats();
+  await ctx.reply(JSON.stringify(stats));
+  return stats;
+}
+
 module.exports = [
   {
     name: 'balance',
@@ -386,14 +458,15 @@ module.exports = [
     cooldownMs: 3000,
     handler: nettop,
   },
-  { name: 'economyinfo', category: 'economy', description: 'Economy overview.', usage: '!economyinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !balance, !bank, !deposit, !withdraw.'); return { ok: true }; } },
-  { name: 'walletinfo', category: 'economy', description: 'Wallet info.', usage: '!walletinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !balance.'); return { ok: true }; } },
-  { name: 'bankinfo', category: 'economy', description: 'Bank info.', usage: '!bankinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !bank.'); return { ok: true }; } },
-  { name: 'transferinfo', category: 'economy', description: 'Transfer info.', usage: '!transferinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !transfer <user> <amount>.'); return { ok: true }; } },
-  { name: 'dailyinfo', category: 'economy', description: 'Daily reward info.', usage: '!dailyinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !daily.'); return { ok: true }; } },
-  { name: 'weeklyinfo', category: 'economy', description: 'Weekly reward info.', usage: '!weeklyinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !weekly.'); return { ok: true }; } },
-  { name: 'monthlyinfo', category: 'economy', description: 'Monthly reward info.', usage: '!monthlyinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !monthly.'); return { ok: true }; } },
-  { name: 'loaninfo', category: 'economy', description: 'Loan info.', usage: '!loaninfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !loan.'); return { ok: true }; } },
-  { name: 'interestinfo', category: 'economy', description: 'Interest info.', usage: '!interestinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !interest.'); return { ok: true }; } },
   { name: 'ledgerinfo', category: 'economy', description: 'Ledger info.', usage: '!ledgerinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !ledger.'); return { ok: true }; } },
+
+  { name: 'work', category: 'economy', description: 'Work to earn money.', usage: '!work', permission: 'player', cooldownMs: 30000, handler: work },
+  { name: 'crime', category: 'economy', description: 'Attempt a crime.', usage: '!crime', permission: 'player', cooldownMs: 30000, handler: crime },
+  { name: 'beg', category: 'economy', description: 'Beg for money.', usage: '!beg', permission: 'player', cooldownMs: 30000, handler: beg },
+  { name: 'pay', category: 'economy', description: 'Pay a player.', usage: '!pay <player> <amount>', permission: 'player', cooldownMs: 2000, handler: pay },
+  { name: 'rob', category: 'economy', description: 'Rob a player.', usage: '!rob <player>', permission: 'player', cooldownMs: 60000, handler: rob },
+  { name: 'transactions', category: 'economy', description: 'View transactions.', usage: '!transactions', permission: 'player', cooldownMs: 2000, handler: transactions },
+  { name: 'networth', category: 'economy', description: 'View net worth.', usage: '!networth', permission: 'player', cooldownMs: 2000, handler: networth },
+  { name: 'richlist', category: 'economy', description: 'Richest players.', usage: '!richlist', permission: 'player', cooldownMs: 5000, handler: richlist },
+  { name: 'economy', category: 'economy', description: 'Economy stats.', usage: '!economy', permission: 'player', cooldownMs: 5000, handler: economyStats },
 ];
