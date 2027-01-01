@@ -80,7 +80,7 @@ class CommandRegistry {
     });
 
     this.commands.set(name, record);
-    for (const alias of aliases) this.aliases.set(alias, name);
+    for (const alias of aliases) this.aliases.set(alias, record);
     this.counts.set(definition.category, this.counts.get(definition.category) + 1);
     return record;
   }

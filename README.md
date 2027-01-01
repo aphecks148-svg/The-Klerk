@@ -1,4 +1,4 @@
-# iKON-WHATSAPP — Stage 3
+# iKON-WHATSAPP — Stage 5
 
 A separate WhatsApp RPG/social bot, built from the gameplay ideas in the existing
 Facebook Messenger bot `aphecks148-svg/iKON-BOT-v25-Ultra-`.
@@ -7,10 +7,12 @@ Facebook Messenger bot `aphecks148-svg/iKON-BOT-v25-Ultra-`.
 **Stage 2 status: database, player profiles, and a central atomic economy (complete and tested).**
 **Stage 3 status: single item catalog, one inventory per player, atomic item operations, and idempotent transfers (complete and tested).**
 **Stage 4 status: Central Marketplace product registry and atomic idempotent checkout (complete and tested).**
+**Stage 5 status: 15-category command registry, permissions, cooldowns, neutral router/gateway, and working commands wired to economy/inventory/marketplace (complete and tested).**
 
-Quests, business, property, commands, permissions beyond transport, and the
-15-category registry are Stage 5+ and will be built with tests, not as placeholder
-commands presented as finished features.
+Quests, business, property, casino, social, and media gameplay are Stage 6+ and
+will be built with tests, not as placeholder commands presented as finished
+features. The 15-category registry is in place from Stage 5; categories without
+commands yet report zero counts through `!help`/`!commands`.
 
 ## Transport disclaimer
 
@@ -28,8 +30,14 @@ index.js                 health server + DB/WhatsApp lifecycle
 config/                  environment-only configuration
 core/logger.js           redacted structured logging
 core/errorHandler.js     async failure boundary
-core/money.js             shared integer minor-unit formatter (10k, 500k, 1m, 5b, 2t)
+core/money.js             shared integer minor-unit formatter and K-Cash parser (10k, 500k, 1m, 5b, 2t)
 core/transactions.js      shared MongoDB transaction runner
+core/permissions.js       role ranks (player/moderator/admin/owner) and permission checks
+core/cooldowns.js         injectable per-sender/per-command cooldown store
+core/commandRegistry.js   exactly 15 categories, command/alias uniqueness, metadata validation
+core/router.js            neutral command router: parse, permissions, cooldowns, errors
+core/gateway.js           WhatsApp-event -> router adapter with a transport send callback
+commands/                 command definitions and handlers (economy, inventory, marketplace, rpg, system)
 data/itemCatalog.js       single catalog: names, values, stacks, routes, trade rules
 data/marketplaceCatalog.js central product registry (bundles, prices, limits)
 db/mongo.js              Mongo connect/disconnect/ready state
@@ -39,6 +47,7 @@ models/RewardClaim.js    one document per player/period reward claim
 models/InventoryItem.js  one row per player/item, unique (userId, itemId)
 models/ItemTransfer.js   append-only idempotent item-transfer ledger
 models/Purchase.js       one document per checkout, _id is the idempotency key
+models/MoneyTransfer.js   one document per player-to-player transfer, _id is the idempotency key
 services/playerService.js  ensure/get player profiles (never overwrite money/name)
 services/economyService.js atomic credit/debit/move/claim with idempotency
 services/inventoryService.js atomic add/remove/use/repair/refuel, valued view, transfers
@@ -111,6 +120,42 @@ purchases paying exactly once, insufficient-funds and stack-limit rollback with 
 writes, invalid products/quantities/keys, newest-first purchase history with limits,
 and concurrent different purchases settling atomically.
 
+The command suite runs against the same replica set and covers: the 15-category
+registry shape and 23 commands, unique names/aliases, rejection of malformed
+definitions, alias routing, unknown/non-command input, role permissions,
+per-sender cooldowns, balance/deposit/withdraw/transfer idempotency and rollback,
+invalid amounts and missing arguments, inventory use/repair/drop, marketplace buy
+and history with duplicate and insufficient-funds cases, K-Cash amount parsing,
+and gateway dispatch of normalized WhatsApp events while ignoring non-commands and
+own messages. Full suite: **79 tests passing**.
+
+## Commands (Stage 5)
+
+The registry enforces exactly 15 categories and rejects duplicate names/aliases
+at startup. `!help` lists all categories; `!help <category>` details one;
+`!commands [category]` lists counts or commands. Player commands are available to
+everyone; owner/admin/moderator IDs come from `OWNER_IDS`/`ADMIN_IDS`/
+`MODERATOR_IDS`. Every command has a per-sender cooldown. Mutating commands derive
+an idempotency key from the WhatsApp message ID, so a retry of the same message
+cannot double-charge, double-transfer, or double-grant items.
+
+Working commands:
+
+- **Economy & Banking:** `balance`/`bal`/`wallet`, `bank`/`vault`, `deposit`/`dep`,
+  `withdraw`/`wd`, `transfer`/`pay`/`send`, `daily`, `weekly`, `monthly`,
+  `leaderboard`/`top`.
+- **Inventory & Crafting:** `inventory`/`inv`/`i`, `value`/`worth`, `use`/`useitem`,
+  `drop`/`discard`, `repair`/`fix`, `refuel`/`fuel`.
+- **Central Marketplace:** `market`/`shop`/`store`, `buy`/`purchase`,
+  `history`/`purchases`. 19 bundles are listed; Business Empire and Properties &
+  Real Estate are not products.
+- **RPG & Progression:** `profile`/`me`/`player` (level, XP, prestige, stats, balances).
+- **Group, Admin & System:** `help`/`menu`, `commands`/`cmds`, `ping`/`p`,
+  `version`/`ver`.
+
+The other ten categories are registered but have no gameplay commands yet; that
+is Stage 6+ work and will be added with tests.
+
 ## Data guarantees
 
 - One `User` document per WhatsApp participant ID; chat IDs are never player IDs.
@@ -147,6 +192,11 @@ and concurrent different purchases settling atomically.
   the original receipt without charging or granting twice.
 - Checkouts debit wallet only (never bank) and enforce recipient stack limits at
   grant time, rolling back the charge if the stack would overflow.
+- Player-to-player transfers use a `MoneyTransfer` document whose `_id` is the
+  idempotency key; duplicate and concurrent duplicates move the same units once
+  and write exactly two ledger rows.
+- Command mutations are idempotent per WhatsApp message ID; the router also
+  enforces role permissions and per-sender cooldowns before running a handler.
 
 ## Environment
 
@@ -156,6 +206,7 @@ be committed.
 
 ## What is deliberately not here yet
 
-Quests, business, property, commands, permissions/cooldowns, and the 15-category
-registry are Stage 5+. They will be built in stages with tests, not as placeholder
-commands presented as finished features.
+Quests, business, property, casino, social, and media gameplay are Stage 6+.
+Commands, permissions, cooldowns, and the 15-category registry are Stage 5 and
+are implemented; categories without gameplay commands report zero counts rather
+than pretending features exist.

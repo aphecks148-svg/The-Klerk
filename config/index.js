@@ -32,11 +32,23 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error(`Invalid PORT "${process.env.PORT}": expected an integer 1-65535`);
 }
 
+function idList(name) {
+  return env(name, '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
 const config = {
   NODE_ENV: env('NODE_ENV', 'development'),
   PORT: port,
   HOST: env('HOST', '0.0.0.0'),
   LOG_LEVEL: env('LOG_LEVEL', 'info'),
+
+  // Permission roles. Owner IDs outrank admins, admins outrank moderators.
+  OWNER_IDS: idList('OWNER_IDS'),
+  ADMIN_IDS: idList('ADMIN_IDS'),
+  MODERATOR_IDS: idList('MODERATOR_IDS'),
 
   WA_ENABLED: envBool('WA_ENABLED', true),
   WA_AUTH_DIR: path.resolve(process.cwd(), env('WA_AUTH_DIR', './auth')),

@@ -4,7 +4,11 @@ const { config } = require('./config');
 const { createLogger } = require('./core/logger');
 const { createHealthApp } = require('./server/health');
 const { createConnection } = require('./whatsapp/connection');
+const { sendText } = require('./whatsapp/messages');
 const { connectMongo, disconnectMongo } = require('./db/mongo');
+const { buildCommandRegistry } = require('./commands');
+const { CooldownStore } = require('./core/cooldowns');
+const { createGateway } = require('./core/gateway');
 
 async function main() {
   const logger = createLogger(config.LOG_LEVEL);
@@ -47,19 +51,34 @@ async function main() {
   });
 
   let connection = null;
+  const cooldowns = new CooldownStore();
+  const registry = buildCommandRegistry();
+  const gateway = createGateway({
+    registry,
+    cooldowns,
+    ownerIds: config.OWNER_IDS,
+    adminIds: config.ADMIN_IDS,
+    moderatorIds: config.MODERATOR_IDS,
+    logger,
+    send: async (chatId, text) => {
+      if (!connection || !connection.socket) throw new Error('WhatsApp socket is not ready.');
+      await sendText(connection.socket, chatId, text);
+    },
+  });
+  logger.info('Command registry loaded', {
+    commands: registry.list().length,
+    categories: registry.categories().length,
+  });
 
   if (config.WA_ENABLED) {
     connection = await createConnection({
       authDir: config.WA_AUTH_DIR,
       logger,
       onMessage: (event) => {
-        // Stage 1 transport only: metadata is logged, message bodies are not.
-        logger.info('inbound', {
-          id: event.id,
-          chatType: event.isGroup ? 'group' : 'dm',
-          type: event.type,
-          hasBody: Boolean(event.body),
-          hasMedia: event.hasMedia,
+        // Stage 5: normalized WhatsApp events enter the neutral gateway, which
+        // routes them to the registry and replies through the transport only.
+        gateway.handleEvent(event).catch((err) => {
+          logger.error('gateway failed', { id: event.id, error: err && err.message });
         });
       },
       onConnection: (status) => {
