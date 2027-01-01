@@ -6,9 +6,9 @@ Stage 3 (item catalog, one inventory, atomic operations, idempotent transfers): 
 Stage 4 (Central Marketplace registry and checkout): 12 tests passing.
 Stage 5 (15-category registry, permissions/cooldowns, router/gateway, working commands): 15 tests passing.
 Stage 6 (Business/Property services, level-50 ceilings, atomic purchases/upgrades, capped idempotent income): 7 tests passing.
-Stage 7 (all 15 categories with commands, shared one-roll activity engine, gameplay services/tests): 20 tests passing.
+Stage 7 (all 15 categories with commands, shared one-roll activity engine, gameplay services/tests): 22 tests passing.
 
-Full suite: **106 tests passing** against in-memory MongoDB replica sets where
+Full suite: **108 tests passing** against in-memory MongoDB replica sets where
 transactions are required. Startup smoke with `WA_ENABLED=false` loads 51 commands
 across 15 categories and serves `/health` 200/ready.
 
@@ -73,14 +73,16 @@ Stage 7:
   claims with requirement consumption and replay rejection; casino atomic bets,
   concurrent duplicate settlement, and insufficient-funds rejection; undirected
   friendships and idempotent gifts; media credit spending/duplicate cards and
-  utilities; and the activity engine's single-roll/single-result guarantee.
+  utilities; and the activity engine's single-roll/single-result guarantee,
+  including concurrent quest claims and concurrent pet adoptions for one asset
+  paying exactly once.
 - Stage 7 command suite (9 tests): Business/Property buy/upgrade/collect through
   the router with idempotent redelivery; pet adopt/feed/list; nature cooldown
   through the router; GTA drive/race and wallet arithmetic; combat fight and
   duplicate redelivery; quest list/claim/replay; casino list/spin/duplicate;
   social friend/gift; and media generate/utility.
 - Full suite: 106 passing (19 transport + 16 economy/player + 11 inventory/catalog
-  + 12 marketplace + 15 commands + 7 estate + 11 gameplay + 9 Stage 7 commands).
+  + 12 marketplace + 15 commands + 7 estate + 13 gameplay + 9 Stage 7 commands).
 - Startup smoke: `WA_ENABLED=false` loads 51 commands/15 categories and returns
   200/ready on `/health`.
 

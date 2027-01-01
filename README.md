@@ -162,7 +162,7 @@ balance/deposit/withdraw/transfer idempotency and rollback, invalid amounts and
 missing arguments, inventory use/repair/drop, marketplace buy and history with
 duplicate and insufficient-funds cases, K-Cash amount parsing, and gateway
 dispatch of normalized WhatsApp events while ignoring non-commands and own
-messages. Full suite: **106 tests passing**.
+messages. Full suite: **108 tests passing**.
 
 The Stage 7 gameplay suite covers pet adoption/feeding with idempotency and the
 level-25 ceiling, nature cooldowns and one-roll-per-key behavior, GTA fuel
@@ -170,9 +170,10 @@ accounting and insufficient-fuel rollback, combat durability/payouts and broken
 weapons, one-time quest claims with requirement consumption, casino bets and
 concurrent duplicate settlement, undirected friendships and idempotent gifts,
 media credit spending plus local utilities, and the shared activity engine's
-single-roll/single-result guarantee. The Stage 7 command suite covers routing and
-idempotent redelivery for Business/Property, pets, nature, GTA, combat, quests,
-casino, social, and media commands.
+single-roll/single-result guarantee, including concurrent quest claims and
+concurrent pet adoptions for one asset paying exactly once. The Stage 7 command
+suite covers routing and idempotent redelivery for Business/Property, pets,
+nature, GTA, combat, quests, casino, social, and media commands.
 
 The estate suite runs against the same in-memory replica set and covers: five
 business and four property catalog entries with level-50 ceilings and safe

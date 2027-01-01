@@ -431,3 +431,35 @@ test('gameplay engine guarantees one result per key and safe result objects', as
   assert.equal(rollWeighted(() => 0, [{ weight: 1, value: 'a' }, { weight: 1, value: 'b' }]), 'a');
   assert.equal(rollWeighted(() => 0.9999, [{ weight: 1, value: 'a' }, { weight: 1, value: 'b' }]), 'b');
 });
+
+test('concurrent quest claims for one quest pay exactly once', async () => {
+  await seed('race-quest');
+  await addItem('race-quest', 'wood_log', 5);
+  const start = await wallet('race-quest');
+
+  const results = await Promise.all([
+    questService.claimQuest('race-quest', 'wood_delivery', 'race-quest-1'),
+    questService.claimQuest('race-quest', 'wood_delivery', 'race-quest-2'),
+  ]);
+
+  assert.equal(results.every((result) => result.ok), true);
+  assert.equal(results.filter((result) => result.idempotent === false).length, 1);
+  assert.equal(results.filter((result) => result.alreadyClaimed === true).length, 1);
+  assert.equal(await wallet('race-quest'), start + 1_000_000);
+  assert.equal(await QuestClaim.countDocuments({ userId: 'race-quest', questId: 'wood_delivery' }), 1);
+});
+
+test('concurrent pet adoptions for one pet charge exactly once', async () => {
+  await seed('race-pet');
+  const start = await wallet('race-pet');
+
+  const results = await Promise.all([
+    petService.adoptPet('race-pet', 'kitten', 'race-pet-1'),
+    petService.adoptPet('race-pet', 'kitten', 'race-pet-2'),
+  ]);
+
+  assert.equal(results.every((result) => result.ok), true);
+  assert.equal(results.filter((result) => result.idempotent === false).length, 1);
+  assert.equal(await wallet('race-pet'), start - 8_000_000);
+  assert.equal(await Pet.countDocuments({ userId: 'race-pet', petId: 'kitten' }), 1);
+});
