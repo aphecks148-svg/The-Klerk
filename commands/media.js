@@ -2,6 +2,7 @@
 
 const playerService = require('../services/playerService');
 const mediaService = require('../services/mediaService');
+const groqService = require('../services/groqService');
 const { requireArg, idempotencyKey } = require('./_helpers');
 
 async function list(ctx) {
@@ -42,6 +43,56 @@ function makeUtil(name, kind) {
   };
 }
 
+
+async function ai(ctx) {
+  const prompt = ctx.args.join(' ');
+  if (!prompt) throw new Error('Usage: !ai <prompt>');
+  const reply = await groqService.chat(prompt, 'You are a helpful AI assistant.');
+  await ctx.reply(reply);
+  return { reply };
+}
+
+async function ask(ctx) {
+  const prompt = ctx.args.join(' ');
+  if (!prompt) throw new Error('Usage: !ask <question>');
+  const reply = await groqService.chat(prompt, 'Answer the user question concisely.');
+  await ctx.reply(reply);
+  return { reply };
+}
+
+async function translate(ctx) {
+  const lang = ctx.args[0];
+  const text = ctx.args.slice(1).join(' ');
+  if (!lang || !text) throw new Error('Usage: !translate <lang> <text>');
+  const reply = await groqService.chat('Translate to ' + lang + ': ' + text, 'You are a translator.');
+  await ctx.reply(reply);
+  return { reply };
+}
+
+async function summarize(ctx) {
+  const text = ctx.args.join(' ');
+  if (!text) throw new Error('Usage: !summarize <text>');
+  const reply = await groqService.chat('Summarize: ' + text, 'You are a summarizer.');
+  await ctx.reply(reply);
+  return { reply };
+}
+
+async function rewrite(ctx) {
+  const text = ctx.args.join(' ');
+  if (!text) throw new Error('Usage: !rewrite <text>');
+  const reply = await groqService.chat('Rewrite: ' + text, 'You are a writing assistant.');
+  await ctx.reply(reply);
+  return { reply };
+}
+
+async function grammar(ctx) {
+  const text = ctx.args.join(' ');
+  if (!text) throw new Error('Usage: !grammar <text>');
+  const reply = await groqService.chat('Fix grammar: ' + text, 'You are a grammar checker.');
+  await ctx.reply(reply);
+  return { reply };
+}
+
 module.exports = [
   {
     name: 'media',
@@ -74,10 +125,11 @@ module.exports = [
     handler: utility,
   },
   { name: 'reversewords', category: 'media', description: 'Reverse word order in input.', usage: '!reversewords <text>', permission: 'player', cooldownMs: 500, handler: async (ctx) => { const t = ctx.args.join(' '); const r = t.split(/\\s+/).reverse().join(' '); await ctx.reply(r); return { text: r }; } },
-  { name: 'currency', category: 'media', description: 'Strip HTML tags.', usage: '!striphtml <text>', permission: 'player', cooldownMs: 500, handler: async (ctx) => { const t = ctx.args.join(' '); const r = t.replace(/<[^>]*>/g, ''); await ctx.reply(r); return { text: r }; } },
-  { name: 'calculate', category: 'media', description: 'Escape HTML entities.', usage: '!escapehtml <text>', permission: 'player', cooldownMs: 500, handler: async (ctx) => { const t = ctx.args.join(' '); const r = t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); await ctx.reply(r); return { text: r }; } },
   { name: 'qr', category: 'media', description: 'Count unique words.', usage: '!countunique <text>', permission: 'player', cooldownMs: 500, handler: async (ctx) => { const t = ctx.args.join(' '); const n = new Set((t.toLowerCase().match(/\\w+/g) || [])).size; await ctx.reply(String(n)); return { count: n }; } },
-  { name: 'scanqr', category: 'media', description: 'Find longest word.', usage: '!longestword <text>', permission: 'player', cooldownMs: 500, handler: async (ctx) => { const t = ctx.args.join(' '); const words = t.split(/\\s+/); const r = words.reduce((a, b) => (b.length > a.length ? b : a), ''); await ctx.reply(r); return { word: r }; } },
-  { name: 'remind', category: 'media', description: 'Find shortest word.', usage: '!shortestword <text>', permission: 'player', cooldownMs: 500, handler: async (ctx) => { const t = ctx.args.join(' '); const words = t.split(/\\s+/).filter(Boolean); const r = words.reduce((a, b) => (b.length < a.length ? b : a), words[0] || ''); await ctx.reply(r); return { word: r }; } },
-  { name: 'timer', category: 'media', description: 'ROT13 text.', usage: '!rot13text <text>', permission: 'player', cooldownMs: 500, handler: async (ctx) => { const t = ctx.args.join(' '); await ctx.reply(t.replace(/[a-zA-Z]/g, (c) => String.fromCharCode((c <= 'Z' ? 90 : 122) >= (c.charCodeAt(0) + 13) ? c.charCodeAt(0) + 13 : c.charCodeAt(0) - 13))); return { ok: true }; } },
-  { name: 'morse', category: 'media', description: 'Morse encode.', usage: '!morse <text>', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply(ctx.args.join(' ').toUpperCase()); return { ok: true }; } },];
+  { name: 'ai', category: 'media', description: 'Chat with AI (Groq).', usage: '!ai <prompt>', permission: 'player', cooldownMs: 3000, handler: ai },
+  { name: 'ask', category: 'media', description: 'Ask AI (Groq).', usage: '!ask <question>', permission: 'player', cooldownMs: 3000, handler: ask },
+  { name: 'translate', category: 'media', description: 'Translate text (Groq).', usage: '!translate <lang> <text>', permission: 'player', cooldownMs: 3000, handler: translate },
+  { name: 'summarize', category: 'media', description: 'Summarize text (Groq).', usage: '!summarize <text>', permission: 'player', cooldownMs: 3000, handler: summarize },
+  { name: 'rewrite', category: 'media', description: 'Rewrite text (Groq).', usage: '!rewrite <text>', permission: 'player', cooldownMs: 3000, handler: rewrite },
+  { name: 'grammar', category: 'media', description: 'Fix grammar (Groq).', usage: '!grammar <text>', permission: 'player', cooldownMs: 3000, handler: grammar },
+];
