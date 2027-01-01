@@ -1,15 +1,15 @@
-# iKON-WHATSAPP — Stage 2
+# iKON-WHATSAPP — Stage 3
 
 A separate WhatsApp RPG/social bot, built from the gameplay ideas in the existing
 Facebook Messenger bot `aphecks148-svg/iKON-BOT-v25-Ultra-`.
 
 **Stage 1 status: repository audit + WhatsApp transport skeleton (complete and tested).**
 **Stage 2 status: database, player profiles, and a central atomic economy (complete and tested).**
+**Stage 3 status: single item catalog, one inventory per player, atomic item operations, and idempotent transfers (complete and tested).**
 
-Gameplay, inventory, the Central Marketplace, quests, business, property, commands,
-permissions/cooldowns beyond transport, and the 15-category registry are Stage 3+
-and will be built with tests, not as placeholder commands presented as finished
-features.
+The Central Marketplace, quests, business, property, commands, permissions beyond
+transport, and the 15-category registry are Stage 4+ and will be built with tests,
+not as placeholder commands presented as finished features.
 
 ## Transport disclaimer
 
@@ -27,12 +27,18 @@ index.js                 health server + DB/WhatsApp lifecycle
 config/                  environment-only configuration
 core/logger.js           redacted structured logging
 core/errorHandler.js     async failure boundary
+core/money.js             shared integer minor-unit formatter (10k, 500k, 1m, 5b, 2t)
+core/transactions.js      shared MongoDB transaction runner
+data/itemCatalog.js       single catalog: names, values, stacks, routes, trade rules
 db/mongo.js              Mongo connect/disconnect/ready state
 models/User.js           one profile per WhatsApp participant (wallet/bank)
 models/Transaction.js    append-only money ledger with unique idempotency keys
 models/RewardClaim.js    one document per player/period reward claim
+models/InventoryItem.js  one row per player/item, unique (userId, itemId)
+models/ItemTransfer.js   append-only idempotent item-transfer ledger
 services/playerService.js  ensure/get player profiles (never overwrite money/name)
 services/economyService.js atomic credit/debit/move/claim with idempotency
+services/inventoryService.js atomic add/remove/use/repair/refuel, valued view, transfers
 whatsapp/
   connection.js          Baileys lifecycle, reconnect, QR
   adapter.js             Baileys -> neutral event
@@ -86,6 +92,42 @@ debits, moves, and daily/weekly/monthly claims paying exactly once, invalid
 amounts/keys/periods/fields, leaderboard/stats, UTC period keys, and compact
 `10k`/`500k`/`1m`/`5b`/`2t` formatting.
 
+The inventory suite runs against the same in-memory replica set and covers: catalog
+uniqueness/validation and the Business/Property exclusion, one merged stack per
+player/item, stack limits, conditional removals with empty-stack deletion,
+durability/break/repair, vehicle fuel and refuel, catalog-resolved values and
+routes (inventory/equipment/vehicle), unknown rows valued at zero, atomic and
+idempotent item transfers with recipient stack limits, concurrent adds/removes,
+and concurrent same-item additions creating one row.
+
+## Data guarantees
+
+- One `User` document per WhatsApp participant ID; chat IDs are never player IDs.
+- Money is integer minor units (100 minor = 1 K-Cash); no floats. `formatMinor`
+  emits `10k`, `500k`, `1m`, `5b`, `2t`.
+- Every debit/transfer is conditional on sufficient balance inside a MongoDB
+  transaction, so balances cannot go negative. Every movement writes an append-only
+  `Transaction` row with the resulting balance; unique
+  `(userId, idempotencyKey)` makes duplicate requests idempotent.
+- `move` writes both ledger rows atomically; failures roll back both balances.
+- Daily/weekly/monthly claims use a `RewardClaim` document whose `_id` is the
+  idempotency key, so retries and concurrent duplicates pay once.
+- Profiles are upserted by player ID and never overwrite an existing name or
+  balance.
+- One `InventoryItem` row per `(userId, itemId)` via a unique index; stacks merge
+  and cannot exceed the catalog stack limit. Removal is conditional and deletes
+  empty rows, so quantities never go negative and no duplicate stacks appear.
+- The catalog is the only source of item names, values, stack limits, durability,
+  fuel, and trade rules. Unknown inventory rows render as zero-value unknown items
+  instead of crashing.
+- Durable items use durability, vehicles use fuel, and consumables use quantity;
+  use/repair/refuel/spendFuel are conditional and atomic.
+- Item transfers are one transaction: both balances, the recipient stack check,
+  and the `ItemTransfer` idempotency record commit together. Retries and concurrent
+  duplicates move the same units once.
+- Business Empire and Properties & Real Estate are service-owned assets, not catalog
+  items, inventory rows, or tradable item transfers.
+
 ## Environment
 
 See `.env.example`. All secrets/config come from environment variables. There
@@ -94,7 +136,6 @@ be committed.
 
 ## What is deliberately not here yet
 
-Inventory, the Central Marketplace, quests, business, property, commands,
-permissions beyond transport, and the 15-category registry are Stage 3+. They
-will be built in stages with tests, not as placeholder commands presented as
-finished features.
+The Central Marketplace, quests, business, property, commands, permissions beyond
+transport, and the 15-category registry are Stage 4+. They will be built in stages
+with tests, not as placeholder commands presented as finished features.

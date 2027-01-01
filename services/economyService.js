@@ -1,11 +1,11 @@
 'use strict';
 
-const mongoose = require('mongoose');
 const User = require('../models/User');
 const Transaction = require('../models/Transaction');
 const RewardClaim = require('../models/RewardClaim');
+const { MINOR_PER_UNIT, formatMinor } = require('../core/money');
+const { withTransaction } = require('../core/transactions');
 
-const MINOR_PER_UNIT = 100;
 const MAX_MONEY = Number.MAX_SAFE_INTEGER;
 const MAX_KEY_LENGTH = 200;
 
@@ -35,19 +35,6 @@ function requireIdempotencyKey(key) {
     throw new EconomyError('INVALID_IDEMPOTENCY_KEY', 'A non-empty idempotency key (max 200 chars) is required.');
   }
   return key;
-}
-
-async function withTransaction(fn) {
-  const session = await mongoose.startSession();
-  try {
-    let result;
-    await session.withTransaction(async () => {
-      result = await fn(session);
-    });
-    return result;
-  } finally {
-    await session.endSession();
-  }
 }
 
 function buildEntry({ userId, kind, action, amount, balanceAfter, balanceField = 'wallet', counterparty = null, idempotencyKey, metadata = {} }) {
@@ -356,28 +343,6 @@ async function getEconomyStats() {
     totalMinor: (totals?.wallet || 0) + (totals?.bank || 0),
     transactions,
   };
-}
-
-/** Format minor units as compact K-Cash: 10k, 500k, 1m, 5b, 2t. */
-function formatMinor(minor) {
-  if (!Number.isFinite(Number(minor))) return '0';
-  const units = Number(minor) / MINOR_PER_UNIT;
-  const sign = units < 0 ? '-' : '';
-  const abs = Math.abs(units);
-  const tiers = [
-    [1e12, 't'],
-    [1e9, 'b'],
-    [1e6, 'm'],
-    [1e3, 'k'],
-  ];
-  for (const [base, suffix] of tiers) {
-    if (abs >= base) {
-      const scaled = Math.abs(units) / base;
-      const rounded = Math.round(scaled * 100) / 100;
-      return `${sign}${String(rounded)}${suffix}`;
-    }
-  }
-  return `${sign}${String(Math.round(Math.abs(units) * 100) / 100)}`;
 }
 
 module.exports = {
