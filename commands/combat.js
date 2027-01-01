@@ -44,6 +44,12 @@ async function fight(ctx) {
   return result;
 }
 
+function notSupported(feature) {
+  return async (ctx) => {
+    throw new Error(`${feature} is not supported by the current service set.`);
+  };
+}
+
 module.exports = [
   {
     name: 'combat',
@@ -73,14 +79,14 @@ module.exports = [
   { name: 'equipment', category: 'combat', description: 'equipment info.', usage: '!equipment', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('equipment coming soon.'); return { ok:true }; } },
   { name: 'weapons', category: 'combat', description: 'weapons info.', usage: '!weapons', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('weapons coming soon.'); return { ok:true }; } },
   { name: 'armor', category: 'combat', description: 'armor info.', usage: '!armor', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('armor coming soon.'); return { ok:true }; } },
-  { name: 'equip', category: 'combat', description: 'equip info.', usage: '!equip', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('equip coming soon.'); return { ok:true }; } },
-  { name: 'unequip', category: 'combat', description: 'unequip info.', usage: '!unequip', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('unequip coming soon.'); return { ok:true }; } },
-  { name: 'attack', category: 'combat', description: 'attack info.', usage: '!attack', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('attack coming soon.'); return { ok:true }; } },
-  { name: 'defend', category: 'combat', description: 'defend info.', usage: '!defend', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('defend coming soon.'); return { ok:true }; } },
-  { name: 'heal', category: 'combat', description: 'heal info.', usage: '!heal', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('heal coming soon.'); return { ok:true }; } },
-  { name: 'potion', category: 'combat', description: 'potion info.', usage: '!potion', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('potion coming soon.'); return { ok:true }; } },
+  { name: 'equip', category: 'combat', description: 'equip is not supported by the current service set.', usage: '!equip', permission: 'player', cooldownMs: 2000, handler: notSupported('equip') },
+  { name: 'unequip', category: 'combat', description: 'unequip is not supported by the current service set.', usage: '!unequip', permission: 'player', cooldownMs: 2000, handler: notSupported('unequip') },
+  { name: 'attack', category: 'combat', description: 'attack is not supported by the current service set.', usage: '!attack', permission: 'player', cooldownMs: 2000, handler: notSupported('attack') },
+  { name: 'defend', category: 'combat', description: 'defend is not supported by the current service set.', usage: '!defend', permission: 'player', cooldownMs: 2000, handler: notSupported('defend') },
+  { name: 'heal', category: 'combat', description: 'heal is not supported by the current service set.', usage: '!heal', permission: 'player', cooldownMs: 2000, handler: notSupported('heal') },
+  { name: 'potion', category: 'combat', description: 'potion is not supported by the current service set.', usage: '!potion', permission: 'player', cooldownMs: 2000, handler: notSupported('potion') },
   { name: 'combatstats', category: 'combat', description: 'combatstats info.', usage: '!combatstats', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('combatstats coming soon.'); return { ok:true }; } },
-  { name: 'weaponinfo', category: 'combat', description: 'weaponinfo info.', usage: '!weaponinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('weaponinfo coming soon.'); return { ok:true }; } },
-  { name: 'armorinfo', category: 'combat', description: 'armorinfo info.', usage: '!armorinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('armorinfo coming soon.'); return { ok:true }; } },
-  { name: 'repairgear', category: 'combat', description: 'repairgear info.', usage: '!repairgear', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('repairgear coming soon.'); return { ok:true }; } },
+  { name: 'weaponinfo', category: 'combat', description: 'weaponinfo is not supported by the current service set.', usage: '!weaponinfo', permission: 'player', cooldownMs: 2000, handler: notSupported('weaponinfo') },
+  { name: 'armorinfo', category: 'combat', description: 'armorinfo is not supported by the current service set.', usage: '!armorinfo', permission: 'player', cooldownMs: 2000, handler: notSupported('armorinfo') },
+  { name: 'repairgear', category: 'combat', description: 'repairgear is not supported by the current service set.', usage: '!repairgear', permission: 'player', cooldownMs: 2000, handler: notSupported('repairgear') },
 ];

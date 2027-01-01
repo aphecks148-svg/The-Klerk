@@ -163,6 +163,22 @@ async function sales(ctx) {
   return { count: rows.length };
 }
 
+async function compareitem(ctx) {
+  const ids = ctx.args.filter(Boolean);
+  if (ids.length < 2) throw new Error('Usage: !compareitem <itemId1> <itemId2>');
+  const [a, b] = ids;
+  const [pa, pb] = await Promise.all([marketplace.getProduct(a), marketplace.getProduct(b)]);
+  if (!pa) throw new Error('Unknown item: '+a);
+  if (!pb) throw new Error('Unknown item: '+b);
+  await ctx.reply(`${pa.name}: ${formatMoney(pa.priceMinor)}\n${pb.name}: ${formatMoney(pb.priceMinor)}`);
+  return { a: pa.name, b: pb.name };
+}
+
+async function cancelorder(ctx) {
+  requireArg(ctx, 0, 'orderId');
+  throw new Error('Order cancellation is not supported by the current marketplace service.');
+}
+
 module.exports = [
   {
     name: 'market',
@@ -263,6 +279,6 @@ module.exports = [
   { name: 'marketfeatured', category: 'marketplace', description: 'History info.', usage: '!historyinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !history.'); return { ok: true }; } },
   { name: 'markethistory', category: 'marketplace', description: 'Sales info.', usage: '!salesinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !sales.'); return { ok: true }; } },
   { name: 'marketorders', category: 'marketplace', description: 'Compare info.', usage: '!compareinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !compare.'); return { ok: true }; } },
-  { name: 'cancelorder', category: 'marketplace', description: 'Cancel an order.', usage: '!cancelorder', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Cancel order coming soon.'); return { ok:true }; } },
-  { name: 'compareitem', category: 'marketplace', description: 'Compare items.', usage: '!compareitem', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Compare coming soon.'); return { ok:true }; } },
+  { name: 'cancelorder', category: 'marketplace', description: 'Cancel an order.', usage: '!cancelorder <orderId>', permission: 'player', cooldownMs: 2000, handler: cancelorder },
+  { name: 'compareitem', category: 'marketplace', description: 'Compare two marketplace items.', usage: '!compareitem <itemId1> <itemId2>', permission: 'player', cooldownMs: 2000, handler: compareitem },
 ];
