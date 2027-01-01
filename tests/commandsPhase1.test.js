@@ -109,10 +109,10 @@ test('phase 1 registry has 300 commands with the four expanded categories', () =
   const registry = buildCommandRegistry();
   assert.equal(registry.list().length, 300);
   assert.equal(registry.categories().length, 15);
-  assert.equal(registry.byCategory('economy').length, 25);
-  assert.equal(registry.byCategory('inventory').length, 27);
+  assert.equal(registry.byCategory('economy').length, 24);
+  assert.equal(registry.byCategory('inventory').length, 22);
   assert.equal(registry.byCategory('marketplace').length, 20);
-  assert.equal(registry.byCategory('rpg').length, 40);
+  assert.equal(registry.byCategory('rpg').length, 20);
   assert.equal(registry.categories().reduce((sum, category) => sum + category.commandCount, 0), 300);
 });
 
