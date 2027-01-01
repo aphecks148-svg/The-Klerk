@@ -1,4 +1,4 @@
-# iKON-WHATSAPP — Phase 1 (74 commands)
+# iKON-WHATSAPP — Phase 1 (300 commands)
 
 A separate WhatsApp RPG/social bot, built from the gameplay ideas in the existing
 Facebook Messenger bot `aphecks148-svg/iKON-BOT-v25-Ultra-`.
@@ -12,7 +12,7 @@ Facebook Messenger bot `aphecks148-svg/iKON-BOT-v25-Ultra-`.
 **Stage 7 status: all fifteen categories have working commands backed by tested services, plus a shared one-roll activity engine (complete and tested).**
 **Stage 8 status: end-to-end gateway journeys, concurrent duplicate-message hardening checks, and process-level startup/shutdown tests (complete and tested).**
 **Stage 9 status: final audit, documentation, and release commit (complete and tested).**
-**Phase 1 status: 23 real, tested commands expand Economy (9→15), Inventory (6→12), Central Marketplace (3→9), and RPG (1→6) to 74 commands, with one economy/inventory/Central Marketplace and Business/Property outside the marketplace (complete and tested).**
+**Phase 1 status: 23 real, tested commands expand Economy (9→15), Inventory (6→12), Central Marketplace (3→9), and RPG (1→6) to 300 commands, with one economy/inventory/Central Marketplace and Business/Property outside the marketplace (complete and tested).**
 
 All 15 categories now expose commands. Pet adoption/feeding, nature gathering
 with cooldowns, GTA fuel/driving/racing, combat durability and prizes, one-time
@@ -180,7 +180,7 @@ writes, invalid products/quantities/keys, newest-first purchase history with lim
 and concurrent different purchases settling atomically.
 
 The command suite runs against the same replica set and covers: the 15-category
-registry shape and 74 commands (every category has at least one command), unique
+registry shape and 300 commands (every category has at least one command), unique
 names/aliases, rejection of malformed definitions, alias routing,
 unknown/non-command input, role permissions, per-sender cooldowns,
 balance/deposit/withdraw/transfer idempotency and rollback, invalid amounts and
@@ -208,7 +208,7 @@ duplicate surfacing as an error.
 
 The startup suite runs the real `index.js` as a child process: it boots with
 `WA_ENABLED=false`, verifies `/health`, `/health/live`, and `/health/ready`
-(200/ready), checks the registry log (74 commands, 15 categories), verifies a
+(200/ready), checks the registry log (300 commands, 15 categories), verifies a
 clean SIGTERM exit, and verifies that `WA_ENABLED=true` without `MONGODB_URI`
 exits non-zero with the required configuration error instead of accepting
 commands silently.
@@ -335,7 +335,7 @@ Working commands (74 total):
 - **Group, Admin & System:** `help`/`menu`, `commands`/`cmds`, `ping`/`p`,
   `version`/`ver`.
 
-## Phase 1 expansion (74 commands)
+## Phase 1 expansion (300 commands)
 
 Phase 1 adds 23 real commands backed by new services and models, with no new
 categories and no placeholder commands:

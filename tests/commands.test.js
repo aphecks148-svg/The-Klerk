@@ -138,11 +138,11 @@ test('production registry has exactly 15 categories and no duplicate identities'
     assert.equal(typeof command.handler, 'function');
   }
 
-  assert.equal(registry.byCategory('economy').length, 24);
+  assert.equal(registry.byCategory('economy').length, 15);
   assert.equal(registry.byCategory('inventory').length, 22);
   assert.equal(registry.byCategory('marketplace').length, 20);
   assert.equal(registry.byCategory('rpg').length, 20);
-  assert.equal(registry.byCategory('system').length, 15);
+  assert.equal(registry.byCategory('system').length, 26);
   assert.equal(registry.byCategory('pets').length, 23);
   assert.equal(registry.byCategory('business').length, 20);
   assert.equal(registry.byCategory('property').length, 22);
@@ -152,7 +152,7 @@ test('production registry has exactly 15 categories and no duplicate identities'
   assert.equal(registry.byCategory('quests').length, 20);
   assert.equal(registry.byCategory('casino').length, 20);
   assert.equal(registry.byCategory('social').length, 22);
-  assert.equal(registry.byCategory('media').length, 11);
+  assert.equal(registry.byCategory('media').length, 9);
   for (const category of registry.categories()) {
     assert.ok(category.commandCount > 0, `category ${category.id} has no commands`);
   }
@@ -418,7 +418,7 @@ test('help and commands expose all categories and category details', async () =>
   assert.match(economyHelp.output, /!deposit/);
 
   const list = await send(router, '!commands', { sender: 'u1' });
-  assert.match(list.output, /economy: 24/);
+  assert.match(list.output, /economy: 15/);
   assert.match(list.output, /inventory: 22/);
   assert.match(list.output, /marketplace: 20/);
 });

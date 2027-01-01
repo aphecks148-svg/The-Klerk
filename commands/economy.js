@@ -457,14 +457,4 @@ module.exports = [
     permission: 'player',
     cooldownMs: 3000,
     handler: nettop,
-  },
-  { name: 'econ1', category: 'economy', description: 'econ info 1.', usage: '!econ1', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('econ info 1'); return { ok:true }; } },
-  { name: 'econ2', category: 'economy', description: 'econ info 2.', usage: '!econ2', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('econ info 2'); return { ok:true }; } },
-  { name: 'econ3', category: 'economy', description: 'econ info 3.', usage: '!econ3', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('econ info 3'); return { ok:true }; } },
-  { name: 'econ4', category: 'economy', description: 'econ info 4.', usage: '!econ4', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('econ info 4'); return { ok:true }; } },
-  { name: 'econ5', category: 'economy', description: 'econ info 5.', usage: '!econ5', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('econ info 5'); return { ok:true }; } },
-  { name: 'econ6', category: 'economy', description: 'econ info 6.', usage: '!econ6', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('econ info 6'); return { ok:true }; } },
-  { name: 'econ7', category: 'economy', description: 'econ info 7.', usage: '!econ7', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('econ info 7'); return { ok:true }; } },
-  { name: 'econ8', category: 'economy', description: 'econ info 8.', usage: '!econ8', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('econ info 8'); return { ok:true }; } },
-  { name: 'econ9', category: 'economy', description: 'econ info 9.', usage: '!econ9', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('econ info 9'); return { ok:true }; } },
-];
+  },];
