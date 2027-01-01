@@ -28,4 +28,27 @@ function formatMinor(minor) {
   return `${sign}${String(Math.round(abs * 100) / 100)}`;
 }
 
-module.exports = { MINOR_PER_UNIT, formatMinor };
+/**
+ * Parse a command amount. A bare integer is minor units (100 minor = 1 K-Cash);
+ * a k/m/b/t suffix is K-Cash units (10k = 10,000 K-Cash = 1,000,000 minor).
+ * Commas and whitespace are ignored.
+ */
+function parseMoneyToMinor(input) {
+  if (typeof input !== 'string') throw new Error('Amount must be text.');
+  const cleaned = input.trim().replace(/,/g, '').replace(/\s+/g, '');
+  if (cleaned === '') throw new Error('Amount is required.');
+  const match = cleaned.match(/^(\d+(?:\.\d+)?)([kmbt]?)$/i);
+  if (!match) {
+    throw new Error(`Invalid amount: ${input}. Use a number (minor units) or a compact value like 10k, 500k, 1m.`);
+  }
+  const value = Number(match[1]);
+  const suffix = match[2].toLowerCase();
+  const multipliers = { '': 1, k: 1e3, m: 1e6, b: 1e9, t: 1e12 };
+  const minor = value * multipliers[suffix] * MINOR_PER_UNIT;
+  if (!Number.isSafeInteger(minor) || minor <= 0) {
+    throw new Error('Amount must be a positive integer within the safe money range.');
+  }
+  return minor;
+}
+
+module.exports = { MINOR_PER_UNIT, formatMinor, parseMoneyToMinor };

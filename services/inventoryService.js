@@ -186,6 +186,20 @@ async function useOnce(userId, itemId) {
   });
 }
 
+/**
+ * Consume qty of a non-durable item. Durable items must use useOnce/repair so
+ * their durability state is not silently destroyed.
+ */
+async function consumeItem(userId, itemId, qty = 1) {
+  assertPlayerId(userId);
+  const item = requireItem(itemId);
+  assertQuantity(qty);
+  if (item.durable) {
+    throw new InventoryError('NOT_CONSUMABLE', `${item.name} is durable and cannot be consumed this way.`);
+  }
+  return removeItem(userId, itemId, qty);
+}
+
 /** Repair a durable item to full condition. Never affects qty or fuel. */
 async function repair(userId, itemId) {
   assertPlayerId(userId);
@@ -448,6 +462,7 @@ module.exports = {
   addItem,
   addItemWithinSession,
   removeItem,
+  consumeItem,
   useOnce,
   repair,
   refuel,

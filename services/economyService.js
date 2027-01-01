@@ -3,6 +3,7 @@
 const User = require('../models/User');
 const Transaction = require('../models/Transaction');
 const RewardClaim = require('../models/RewardClaim');
+const MoneyTransfer = require('../models/MoneyTransfer');
 const { MINOR_PER_UNIT, formatMinor } = require('../core/money');
 const { withTransaction } = require('../core/transactions');
 
@@ -224,6 +225,125 @@ async function move(userId, from, to, amountMinor, options = {}) {
   });
 }
 
+/**
+ * Move money between two players' wallets. Both debits/credits and both ledger
+ * rows commit together; the MoneyTransfer _id is the idempotency key.
+ */
+async function transferTo(fromUserId, toUserId, amountMinor, options = {}) {
+  assertMinorAmount(amountMinor);
+  const { action = 'transfer', idempotencyKey } = options;
+  requireIdempotencyKey(idempotencyKey);
+  if (fromUserId === toUserId) {
+    throw new EconomyError('SAME_USER', 'Cannot transfer to the same player.');
+  }
+  if (typeof fromUserId !== 'string' || typeof toUserId !== 'string' ||
+      fromUserId.trim() === '' || toUserId.trim() === '') {
+    throw new EconomyError('INVALID_USER', 'Valid player IDs are required.');
+  }
+
+  const outKey = `${idempotencyKey}:out`;
+  const inKey = `${idempotencyKey}:in`;
+
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      return await withTransaction(async (session) => {
+        const existing = await MoneyTransfer.findById(idempotencyKey).session(session);
+        if (existing) {
+          return {
+            ok: true,
+            idempotent: true,
+            fromBalanceAfter: existing.fromBalanceAfter,
+            toBalanceAfter: existing.toBalanceAfter,
+            transferId: String(existing._id),
+          };
+        }
+
+        const [fromExists, toExists] = await Promise.all([
+          User.exists({ userId: fromUserId }).session(session),
+          User.exists({ userId: toUserId }).session(session),
+        ]);
+        if (!fromExists) throw new EconomyError('USER_NOT_FOUND', `Unknown sender: ${fromUserId}`);
+        if (!toExists) throw new EconomyError('USER_NOT_FOUND', `Unknown recipient: ${toUserId}`);
+
+        const from = await User.findOneAndUpdate(
+          { userId: fromUserId, wallet: { $gte: amountMinor } },
+          { $inc: { wallet: -amountMinor } },
+          { new: true, session },
+        );
+        if (!from) throw new EconomyError('INSUFFICIENT_FUNDS', 'Not enough wallet balance.');
+
+        const to = await User.findOneAndUpdate(
+          { userId: toUserId },
+          { $inc: { wallet: amountMinor } },
+          { new: true, session },
+        );
+        if (!to) throw new EconomyError('USER_NOT_FOUND', `Unknown recipient: ${toUserId}`);
+
+        const [out, inc] = await Transaction.create([
+          buildEntry({
+            userId: fromUserId,
+            kind: 'debit',
+            action,
+            amount: -amountMinor,
+            balanceAfter: from.wallet,
+            balanceField: 'wallet',
+            counterparty: toUserId,
+            idempotencyKey: outKey,
+            metadata: { toUserId, direction: 'out' },
+          }),
+          buildEntry({
+            userId: toUserId,
+            kind: 'credit',
+            action,
+            amount: amountMinor,
+            balanceAfter: to.wallet,
+            balanceField: 'wallet',
+            counterparty: fromUserId,
+            idempotencyKey: inKey,
+            metadata: { fromUserId, direction: 'in' },
+          }),
+        ], { session, ordered: true });
+
+        const transfer = await MoneyTransfer.create([{
+          _id: idempotencyKey,
+          fromUserId,
+          toUserId,
+          amountMinor,
+          fromBalanceAfter: from.wallet,
+          toBalanceAfter: to.wallet,
+          action,
+        }], { session });
+
+        return {
+          ok: true,
+          idempotent: false,
+          fromBalanceAfter: from.wallet,
+          toBalanceAfter: to.wallet,
+          transactionId: String(out._id),
+          creditedTransactionId: String(inc._id),
+          transferId: String(transfer._id),
+        };
+      });
+    } catch (err) {
+      if (err && err.code === 11000) {
+        const existing = await MoneyTransfer.findById(idempotencyKey).lean();
+        if (existing) {
+          return {
+            ok: true,
+            idempotent: true,
+            fromBalanceAfter: existing.fromBalanceAfter,
+            toBalanceAfter: existing.toBalanceAfter,
+            transferId: String(existing._id),
+          };
+        }
+      }
+      throw err;
+    }
+  }
+
+  throw new EconomyError('DUPLICATE_IN_PROGRESS', 'The transfer is still being processed; retry shortly.');
+}
+
 function periodKey(period, now = new Date()) {
   const d = new Date(now);
   if (period === 'daily') return d.toISOString().slice(0, 10);
@@ -352,6 +472,7 @@ module.exports = {
   credit,
   debit,
   move,
+  transferTo,
   claimReward,
   claimDaily,
   claimWeekly,
