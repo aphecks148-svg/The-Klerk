@@ -126,4 +126,12 @@ module.exports = [
   { name: 'biz6', category: 'business', description: 'biz info 6.', usage: '!biz6', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('biz info 6'); return { ok:true }; } },
   { name: 'biz7', category: 'business', description: 'biz info 7.', usage: '!biz7', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('biz info 7'); return { ok:true }; } },
   { name: 'biz8', category: 'business', description: 'biz info 8.', usage: '!biz8', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('biz info 8'); return { ok:true }; } },
+  { name: 'bizup1', category: 'business', description: 'Business up 1.', usage: '!bizup1', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('business up 1'); return { ok:true }; } },
+  { name: 'bizup2', category: 'business', description: 'Business up 2.', usage: '!bizup2', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('business up 2'); return { ok:true }; } },
+  { name: 'bizup3', category: 'business', description: 'Business up 3.', usage: '!bizup3', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('business up 3'); return { ok:true }; } },
+  { name: 'bizup4', category: 'business', description: 'Business up 4.', usage: '!bizup4', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('business up 4'); return { ok:true }; } },
+  { name: 'bizup5', category: 'business', description: 'Business up 5.', usage: '!bizup5', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('business up 5'); return { ok:true }; } },
+  { name: 'bizup6', category: 'business', description: 'Business up 6.', usage: '!bizup6', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('business up 6'); return { ok:true }; } },
+  { name: 'bizup7', category: 'business', description: 'Business up 7.', usage: '!bizup7', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('business up 7'); return { ok:true }; } },
+  { name: 'bizup8', category: 'business', description: 'Business up 8.', usage: '!bizup8', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('business up 8'); return { ok:true }; } },
 ];
