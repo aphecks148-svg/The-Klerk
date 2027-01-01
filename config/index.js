@@ -43,6 +43,10 @@ const config = {
   WA_PRINT_QR: envBool('WA_PRINT_QR', false),
   WA_RECONNECT_BASE_MS: envInt('WA_RECONNECT_BASE_MS', 1000),
   WA_RECONNECT_MAX_MS: envInt('WA_RECONNECT_MAX_MS', 60000),
+
+  // ── Database ────────────────────────────────────────────────────
+  MONGODB_URI: env('MONGODB_URI', ''),
+  DB_NAME: env('DB_NAME', 'ikon-whatsapp'),
 };
 
 module.exports = { config };

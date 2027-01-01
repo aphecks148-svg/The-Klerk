@@ -47,8 +47,12 @@ pets 60, games 40, gta 44, downloader 25, farming 69, admin 6.
 
 - The loader loads all 502 commands and 788 aliases with no duplicate names or
   aliases.
-- `bot/test.js` passes 71 checks at the last complete run and was still running;
-  10 failures were observed at that point (see below).
+- `bot/test.js` passed 71 checks at the last output before the run was stopped
+  (it had gone quiet for minutes and was hung); 10 failures were observed in
+  that output. Those include the join/goodbye announcement failures and a social
+  card PNG check that is likely environmental because the optional canvas binary
+  was missing (`npm install --ignore-scripts`). The suite must be re-run to a
+  clean finish before those are called product defects.
 - `bot/e2e.js` passes the core chain, error boundary, permission refusal, spam
   silence in groups, attachment handling, and several group gate cases.
 - Shared inventory durability round-trips through `bot/inventoryService.js`.

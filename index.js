@@ -4,11 +4,29 @@ const { config } = require('./config');
 const { createLogger } = require('./core/logger');
 const { createHealthApp } = require('./server/health');
 const { createConnection } = require('./whatsapp/connection');
+const { connectMongo, disconnectMongo } = require('./db/mongo');
 
 async function main() {
   const logger = createLogger(config.LOG_LEVEL);
   const startedAt = new Date();
   const waState = { status: config.WA_ENABLED ? 'starting' : 'disabled', paired: false };
+  const dbState = { enabled: Boolean(config.MONGODB_URI), connected: false };
+
+  if (config.WA_ENABLED && !config.MONGODB_URI) {
+    logger.error('MONGODB_URI is required when WA_ENABLED=true');
+    process.exit(1);
+  }
+
+  if (dbState.enabled) {
+    try {
+      await connectMongo(config.MONGODB_URI, config.DB_NAME);
+      dbState.connected = true;
+      logger.info('MongoDB connected', { dbName: config.DB_NAME });
+    } catch (err) {
+      logger.error('MongoDB connection failed', { error: err.message });
+      process.exit(1);
+    }
+  }
 
   const app = createHealthApp({
     getStatus: () => ({
@@ -16,9 +34,12 @@ async function main() {
       version: '0.1.0',
       wa: waState.status,
       paired: waState.paired,
+      db: dbState.connected ? 'connected' : dbState.enabled ? 'connecting' : 'disabled',
       startedAt: startedAt.toISOString(),
     }),
-    ready: () => !config.WA_ENABLED || waState.status === 'online',
+    ready: () =>
+      (!config.WA_ENABLED || waState.status === 'online') &&
+      (!dbState.enabled || dbState.connected),
   });
 
   const server = app.listen(config.PORT, config.HOST, () => {
@@ -62,6 +83,7 @@ async function main() {
     shuttingDown = true;
     logger.info('Shutting down', { signal });
     if (connection) await connection.stop();
+    if (dbState.enabled) await disconnectMongo();
     server.close(() => process.exit(0));
     setTimeout(() => process.exit(1), 5000).unref();
   };
