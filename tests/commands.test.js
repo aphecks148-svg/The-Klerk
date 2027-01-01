@@ -148,11 +148,11 @@ test('production registry has exactly 15 categories and no duplicate identities'
   assert.equal(registry.byCategory('property').length, 9);
   assert.equal(registry.byCategory('nature').length, 7);
   assert.equal(registry.byCategory('gta').length, 37);
-  assert.equal(registry.byCategory('combat').length, 7);
+  assert.equal(registry.byCategory('combat').length, 20);
   assert.equal(registry.byCategory('quests').length, 7);
   assert.equal(registry.byCategory('casino').length, 7);
   assert.equal(registry.byCategory('social').length, 8);
-  assert.equal(registry.byCategory('media').length, 51);
+  assert.equal(registry.byCategory('media').length, 38);
   for (const category of registry.categories()) {
     assert.ok(category.commandCount > 0, `category ${category.id} has no commands`);
   }
