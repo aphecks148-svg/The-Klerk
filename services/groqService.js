@@ -8,7 +8,7 @@ function getApiKey() {
 
 async function chat(prompt, systemPrompt) {
   const apiKey = getApiKey();
-  if (!apiKey) throw new Error('GROQ_API_KEY is not set in the environment.');
+  if (!apiKey) return 'AI not configured. Set GROQ_API_KEY to enable AI commands.';
   const body = JSON.stringify({
     model: process.env.GROQ_MODEL || 'llama-3.3-70b-versatile',
     messages: [

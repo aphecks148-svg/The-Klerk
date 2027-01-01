@@ -51,6 +51,7 @@ const config = {
   MODERATOR_IDS: idList('MODERATOR_IDS'),
 
   WA_ENABLED: envBool('WA_ENABLED', true),
+  WA_NUMBER: env('WA_NUMBER', ''),
   WA_AUTH_DIR: path.resolve(process.cwd(), env('WA_AUTH_DIR', './auth')),
   WA_PRINT_QR: envBool('WA_PRINT_QR', false),
   WA_RECONNECT_BASE_MS: envInt('WA_RECONNECT_BASE_MS', 1000),

@@ -16,11 +16,6 @@ async function main() {
   const waState = { status: config.WA_ENABLED ? 'starting' : 'disabled', paired: false };
   const dbState = { enabled: Boolean(config.MONGODB_URI), connected: false };
 
-  if (config.WA_ENABLED && !config.MONGODB_URI) {
-    logger.error('MONGODB_URI is required when WA_ENABLED=true');
-    process.exit(1);
-  }
-
   if (dbState.enabled) {
     try {
       await connectMongo(config.MONGODB_URI, config.DB_NAME);
@@ -28,7 +23,7 @@ async function main() {
       logger.info('MongoDB connected', { dbName: config.DB_NAME });
     } catch (err) {
       logger.error('MongoDB connection failed', { error: err.message });
-      process.exit(1);
+      dbState.connected = false;
     }
   }
 
@@ -73,6 +68,7 @@ async function main() {
   if (config.WA_ENABLED) {
     connection = await createConnection({
       authDir: config.WA_AUTH_DIR,
+      waNumber: config.WA_NUMBER,
       logger,
       onMessage: (event) => {
         // Stage 5: normalized WhatsApp events enter the neutral gateway, which

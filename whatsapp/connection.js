@@ -29,6 +29,7 @@ async function defaultAuthState(authDir) {
  */
 async function createConnection({
   authDir = './auth',
+  waNumber = '',
   authStateLoader,
   socketFactory,
   onMessage,
@@ -128,6 +129,16 @@ async function createConnection({
       // Expose detach for tests/debugging; stop() is the public shutdown path.
       sock.__detachEvents = detach;
       log.info('WhatsApp socket started');
+
+      if (waNumber && !auth.state.creds?.registered) {
+        try {
+          const code = await sock.requestPairingCode(waNumber.replace(/\\D/g, ''));
+          log.info('PAIRING CODE: ' + code);
+          if (onConnection) onConnection({ status: 'pairing', code });
+        } catch (err) {
+          log.warn('Pairing code request failed', { error: err.message });
+        }
+      }
     } catch (err) {
       log.error('Failed to start WhatsApp connection', { error: err.message });
       emit('error', { message: err.message });

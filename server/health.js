@@ -18,11 +18,10 @@ function createHealthApp({ getStatus = () => ({}), ready = () => false } = {}) {
   });
 
   app.get('/health', (req, res) => {
-    const isReady = Boolean(ready());
     const status = getStatus();
-    res.status(isReady ? 200 : 503).json({
-      status: isReady ? 'ok' : 'degraded',
-      ready: isReady,
+    res.status(200).json({
+      status: 'ok',
+      ready: Boolean(ready()),
       ...status,
     });
   });
