@@ -6,10 +6,11 @@ Facebook Messenger bot `aphecks148-svg/iKON-BOT-v25-Ultra-`.
 **Stage 1 status: repository audit + WhatsApp transport skeleton (complete and tested).**
 **Stage 2 status: database, player profiles, and a central atomic economy (complete and tested).**
 **Stage 3 status: single item catalog, one inventory per player, atomic item operations, and idempotent transfers (complete and tested).**
+**Stage 4 status: Central Marketplace product registry and atomic idempotent checkout (complete and tested).**
 
-The Central Marketplace, quests, business, property, commands, permissions beyond
-transport, and the 15-category registry are Stage 4+ and will be built with tests,
-not as placeholder commands presented as finished features.
+Quests, business, property, commands, permissions beyond transport, and the
+15-category registry are Stage 5+ and will be built with tests, not as placeholder
+commands presented as finished features.
 
 ## Transport disclaimer
 
@@ -30,15 +31,18 @@ core/errorHandler.js     async failure boundary
 core/money.js             shared integer minor-unit formatter (10k, 500k, 1m, 5b, 2t)
 core/transactions.js      shared MongoDB transaction runner
 data/itemCatalog.js       single catalog: names, values, stacks, routes, trade rules
+data/marketplaceCatalog.js central product registry (bundles, prices, limits)
 db/mongo.js              Mongo connect/disconnect/ready state
 models/User.js           one profile per WhatsApp participant (wallet/bank)
 models/Transaction.js    append-only money ledger with unique idempotency keys
 models/RewardClaim.js    one document per player/period reward claim
 models/InventoryItem.js  one row per player/item, unique (userId, itemId)
 models/ItemTransfer.js   append-only idempotent item-transfer ledger
+models/Purchase.js       one document per checkout, _id is the idempotency key
 services/playerService.js  ensure/get player profiles (never overwrite money/name)
 services/economyService.js atomic credit/debit/move/claim with idempotency
 services/inventoryService.js atomic add/remove/use/repair/refuel, valued view, transfers
+services/marketplaceService.js atomic idempotent checkout + purchase history
 whatsapp/
   connection.js          Baileys lifecycle, reconnect, QR
   adapter.js             Baileys -> neutral event
@@ -100,6 +104,13 @@ routes (inventory/equipment/vehicle), unknown rows valued at zero, atomic and
 idempotent item transfers with recipient stack limits, concurrent adds/removes,
 and concurrent same-item additions creating one row.
 
+The marketplace suite runs against the same in-memory replica set and covers: 19-product
+registry validation, Business/Property exclusion, enriched price-sorted listings,
+wallet debit plus inventory grant plus ledger row, duplicate and concurrent duplicate
+purchases paying exactly once, insufficient-funds and stack-limit rollback with no
+writes, invalid products/quantities/keys, newest-first purchase history with limits,
+and concurrent different purchases settling atomically.
+
 ## Data guarantees
 
 - One `User` document per WhatsApp participant ID; chat IDs are never player IDs.
@@ -127,6 +138,15 @@ and concurrent same-item additions creating one row.
   duplicates move the same units once.
 - Business Empire and Properties & Real Estate are service-owned assets, not catalog
   items, inventory rows, or tradable item transfers.
+- The Central Marketplace has one product registry. Business/Property assets are not
+  products and cannot be purchased by ID; every product references a catalog item
+  that is actually purchasable.
+- A checkout is one transaction: conditional wallet debit, append-only ledger row,
+  inventory grant, and Purchase idempotency record. Any failure rolls back all four.
+- Purchase `_id` is the idempotency key; duplicate and concurrent duplicates return
+  the original receipt without charging or granting twice.
+- Checkouts debit wallet only (never bank) and enforce recipient stack limits at
+  grant time, rolling back the charge if the stack would overflow.
 
 ## Environment
 
@@ -136,6 +156,6 @@ be committed.
 
 ## What is deliberately not here yet
 
-The Central Marketplace, quests, business, property, commands, permissions beyond
-transport, and the 15-category registry are Stage 4+. They will be built in stages
-with tests, not as placeholder commands presented as finished features.
+Quests, business, property, commands, permissions/cooldowns, and the 15-category
+registry are Stage 5+. They will be built in stages with tests, not as placeholder
+commands presented as finished features.
