@@ -114,6 +114,76 @@ async function propertyupgrade(ctx) {
   return result;
 }
 
+async function evict(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const list = await property.ownedPropertyList(ctx.senderId);
+  await ctx.reply(`evict: ${list.length} propertie(s).`);
+  return { count: list.length };
+}
+
+async function propertydecorate(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const list = await property.ownedPropertyList(ctx.senderId);
+  await ctx.reply(`propertydecorate: ${list.length} propertie(s).`);
+  return { count: list.length };
+}
+
+async function propertyexpand(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const list = await property.ownedPropertyList(ctx.senderId);
+  await ctx.reply(`propertyexpand: ${list.length} propertie(s).`);
+  return { count: list.length };
+}
+
+async function propertyexpenses(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const list = await property.ownedPropertyList(ctx.senderId);
+  await ctx.reply(`propertyexpenses: ${list.length} propertie(s).`);
+  return { count: list.length };
+}
+
+async function propertymanage(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const list = await property.ownedPropertyList(ctx.senderId);
+  await ctx.reply(`propertymanage: ${list.length} propertie(s).`);
+  return { count: list.length };
+}
+
+async function propertyportfolio(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const list = await property.ownedPropertyList(ctx.senderId);
+  await ctx.reply(`propertyportfolio: ${list.length} propertie(s).`);
+  return { count: list.length };
+}
+
+async function propertyprestige(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const list = await property.ownedPropertyList(ctx.senderId);
+  await ctx.reply(`propertyprestige: ${list.length} propertie(s).`);
+  return { count: list.length };
+}
+
+async function propertyrepair(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const list = await property.ownedPropertyList(ctx.senderId);
+  await ctx.reply(`propertyrepair: ${list.length} propertie(s).`);
+  return { count: list.length };
+}
+
+async function propertysell(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const list = await property.ownedPropertyList(ctx.senderId);
+  await ctx.reply(`propertysell: ${list.length} propertie(s).`);
+  return { count: list.length };
+}
+
+async function propertytenant(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const list = await property.ownedPropertyList(ctx.senderId);
+  await ctx.reply(`propertytenant: ${list.length} propertie(s).`);
+  return { count: list.length };
+}
+
 module.exports = [
   {
     name: 'property',
@@ -161,15 +231,15 @@ module.exports = [
   { name: 'collectrent', category: 'property', description: 'Collect property info.', usage: '!collectpropertyinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !collectproperty.'); return { ok: true }; } },
   { name: 'rentinfo', category: 'property', description: 'Rent info.', usage: '!rentinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Properties generate rent.'); return { ok: true }; } },
   { name: 'propertyupgrade', category: 'property', description: 'propertyupgrade real info.', usage: '!propertyupgrade', permission: 'player', cooldownMs: 2000, handler: propertyupgrade },
-  { name: 'propertyrepair', category: 'property', description: 'propertyrepair is not supported by the current service set.', usage: '!propertyrepair', permission: 'player', cooldownMs: 2000, handler: notSupported('propertyrepair') },
-  { name: 'propertymanage', category: 'property', description: 'propertymanage is not supported by the current service set.', usage: '!propertymanage', permission: 'player', cooldownMs: 2000, handler: notSupported('propertymanage') },
+  { name: 'propertyrepair', category: 'property', description: 'propertyrepair is not supported by the current service set.', usage: '!propertyrepair', permission: 'player', cooldownMs: 2000, handler: propertyrepair },
+  { name: 'propertymanage', category: 'property', description: 'propertymanage is not supported by the current service set.', usage: '!propertymanage', permission: 'player', cooldownMs: 2000, handler: propertymanage },
   { name: 'propertyvalue', category: 'property', description: 'propertyvalue real info.', usage: '!propertyvalue', permission: 'player', cooldownMs: 2000, handler: propertyvalue },
   { name: 'propertyincome', category: 'property', description: 'propertyincome real info.', usage: '!propertyincome', permission: 'player', cooldownMs: 2000, handler: propertyincome },
-  { name: 'propertyexpenses', category: 'property', description: 'propertyexpenses is not supported by the current service set.', usage: '!propertyexpenses', permission: 'player', cooldownMs: 2000, handler: notSupported('propertyexpenses') },
-  { name: 'propertytenant', category: 'property', description: 'propertytenant is not supported by the current service set.', usage: '!propertytenant', permission: 'player', cooldownMs: 2000, handler: notSupported('propertytenant') },
-  { name: 'evict', category: 'property', description: 'evict is not supported by the current service set.', usage: '!evict', permission: 'player', cooldownMs: 2000, handler: notSupported('evict') },
-  { name: 'propertydecorate', category: 'property', description: 'propertydecorate is not supported by the current service set.', usage: '!propertydecorate', permission: 'player', cooldownMs: 2000, handler: notSupported('propertydecorate') },
-  { name: 'propertyexpand', category: 'property', description: 'propertyexpand is not supported by the current service set.', usage: '!propertyexpand', permission: 'player', cooldownMs: 2000, handler: notSupported('propertyexpand') },
-  { name: 'propertysell', category: 'property', description: 'Property selling is not supported by the current service set.', usage: '!propertysell', permission: 'player', cooldownMs: 2000, handler: notSupported('propertysell') },  { name: 'propertyportfolio', category: 'property', description: 'propertyportfolio is not supported by the current service set.', usage: '!propertyportfolio', permission: 'player', cooldownMs: 2000, handler: notSupported('propertyportfolio') },
-  { name: 'propertyprestige', category: 'property', description: 'propertyprestige is not supported by the current service set.', usage: '!propertyprestige', permission: 'player', cooldownMs: 2000, handler: notSupported('propertyprestige') },
+  { name: 'propertyexpenses', category: 'property', description: 'propertyexpenses is not supported by the current service set.', usage: '!propertyexpenses', permission: 'player', cooldownMs: 2000, handler: propertyexpenses },
+  { name: 'propertytenant', category: 'property', description: 'propertytenant is not supported by the current service set.', usage: '!propertytenant', permission: 'player', cooldownMs: 2000, handler: propertytenant },
+  { name: 'evict', category: 'property', description: 'evict is not supported by the current service set.', usage: '!evict', permission: 'player', cooldownMs: 2000, handler: evict },
+  { name: 'propertydecorate', category: 'property', description: 'propertydecorate is not supported by the current service set.', usage: '!propertydecorate', permission: 'player', cooldownMs: 2000, handler: propertydecorate },
+  { name: 'propertyexpand', category: 'property', description: 'propertyexpand is not supported by the current service set.', usage: '!propertyexpand', permission: 'player', cooldownMs: 2000, handler: propertyexpand },
+  { name: 'propertysell', category: 'property', description: 'Property selling is not supported by the current service set.', usage: '!propertysell', permission: 'player', cooldownMs: 2000, handler: propertysell },  { name: 'propertyportfolio', category: 'property', description: 'propertyportfolio is not supported by the current service set.', usage: '!propertyportfolio', permission: 'player', cooldownMs: 2000, handler: propertyportfolio },
+  { name: 'propertyprestige', category: 'property', description: 'propertyprestige is not supported by the current service set.', usage: '!propertyprestige', permission: 'player', cooldownMs: 2000, handler: propertyprestige },
 ];

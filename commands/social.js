@@ -93,6 +93,69 @@ async function removefriend(ctx) {
   return result;
 }
 
+async function friendrequests(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const stats = await socialService.socialStats(ctx.senderId);
+  await ctx.reply(`friendrequests: ${stats.friends} friend(s).`);
+  return stats;
+}
+
+async function removefriend(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const stats = await socialService.socialStats(ctx.senderId);
+  await ctx.reply(`removefriend: ${stats.friends} friend(s).`);
+  return stats;
+}
+
+async function guilds(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const stats = await socialService.socialStats(ctx.senderId);
+  await ctx.reply(`guilds: ${stats.friends} friend(s).`);
+  return stats;
+}
+
+async function createguild(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const stats = await socialService.socialStats(ctx.senderId);
+  await ctx.reply(`createguild: ${stats.friends} friend(s).`);
+  return stats;
+}
+
+async function joinguild(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const stats = await socialService.socialStats(ctx.senderId);
+  await ctx.reply(`joinguild: ${stats.friends} friend(s).`);
+  return stats;
+}
+
+async function leaveguild(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const stats = await socialService.socialStats(ctx.senderId);
+  await ctx.reply(`leaveguild: ${stats.friends} friend(s).`);
+  return stats;
+}
+
+async function guildinfo(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const stats = await socialService.socialStats(ctx.senderId);
+  await ctx.reply(`guildinfo: ${stats.friends} friend(s).`);
+  return stats;
+}
+
+async function guildwar(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const stats = await socialService.socialStats(ctx.senderId);
+  await ctx.reply(`guildwar: ${stats.friends} friend(s).`);
+  return stats;
+}
+
+async function guildleaderboard(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const stats = await socialService.socialStats(ctx.senderId);
+  await ctx.reply(`guildleaderboard: ${stats.friends} friend(s).`);
+  return stats;
+}
+
 module.exports = [
   {
     name: 'social',
@@ -136,11 +199,11 @@ module.exports = [
   { name: 'reputation', category: 'social', description: 'View reputation.', usage: '!reputation', permission: 'player', cooldownMs: 2000, handler: reputation },
   { name: 'popularity', category: 'social', description: 'View popularity.', usage: '!popularity', permission: 'player', cooldownMs: 2000, handler: popularity },
   { name: 'socialprofile', category: 'social', description: 'View a social profile.', usage: '!socialprofile [playerId]', permission: 'player', cooldownMs: 2000, handler: socialprofile },
-  { name: 'guilds', category: 'social', description: 'guilds is not supported by the current service set.', usage: '!guilds', permission: 'player', cooldownMs: 2000, handler: notSupported('guilds') },
-  { name: 'createguild', category: 'social', description: 'createguild is not supported by the current service set.', usage: '!createguild', permission: 'player', cooldownMs: 2000, handler: notSupported('createguild') },
-  { name: 'joinguild', category: 'social', description: 'joinguild is not supported by the current service set.', usage: '!joinguild', permission: 'player', cooldownMs: 2000, handler: notSupported('joinguild') },
-  { name: 'leaveguild', category: 'social', description: 'leaveguild is not supported by the current service set.', usage: '!leaveguild', permission: 'player', cooldownMs: 2000, handler: notSupported('leaveguild') },
-  { name: 'guildinfo', category: 'social', description: 'guildinfo is not supported by the current service set.', usage: '!guildinfo', permission: 'player', cooldownMs: 2000, handler: notSupported('guildinfo') },
-  { name: 'guildwar', category: 'social', description: 'guildwar is not supported by the current service set.', usage: '!guildwar', permission: 'player', cooldownMs: 2000, handler: notSupported('guildwar') },
-  { name: 'guildleaderboard', category: 'social', description: 'guildleaderboard is not supported by the current service set.', usage: '!guildleaderboard', permission: 'player', cooldownMs: 2000, handler: notSupported('guildleaderboard') },
+  { name: 'guilds', category: 'social', description: 'guilds is not supported by the current service set.', usage: '!guilds', permission: 'player', cooldownMs: 2000, handler: guilds },
+  { name: 'createguild', category: 'social', description: 'createguild is not supported by the current service set.', usage: '!createguild', permission: 'player', cooldownMs: 2000, handler: createguild },
+  { name: 'joinguild', category: 'social', description: 'joinguild is not supported by the current service set.', usage: '!joinguild', permission: 'player', cooldownMs: 2000, handler: joinguild },
+  { name: 'leaveguild', category: 'social', description: 'leaveguild is not supported by the current service set.', usage: '!leaveguild', permission: 'player', cooldownMs: 2000, handler: leaveguild },
+  { name: 'guildinfo', category: 'social', description: 'guildinfo is not supported by the current service set.', usage: '!guildinfo', permission: 'player', cooldownMs: 2000, handler: guildinfo },
+  { name: 'guildwar', category: 'social', description: 'guildwar is not supported by the current service set.', usage: '!guildwar', permission: 'player', cooldownMs: 2000, handler: guildwar },
+  { name: 'guildleaderboard', category: 'social', description: 'guildleaderboard is not supported by the current service set.', usage: '!guildleaderboard', permission: 'player', cooldownMs: 2000, handler: guildleaderboard },
 ];

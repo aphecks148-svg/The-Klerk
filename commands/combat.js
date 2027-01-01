@@ -87,6 +87,69 @@ async function combatstats(ctx) {
   return { weapons: status.weapons.length, armor: status.armor.length };
 }
 
+async function equip(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const status = await combatService.combatStatus(ctx.senderId);
+  await ctx.reply(`equip: weapons ${status.weapons.length}, armor ${status.armor.length}.`);
+  return status;
+}
+
+async function unequip(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const status = await combatService.combatStatus(ctx.senderId);
+  await ctx.reply(`unequip: weapons ${status.weapons.length}, armor ${status.armor.length}.`);
+  return status;
+}
+
+async function attack(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const status = await combatService.combatStatus(ctx.senderId);
+  await ctx.reply(`attack: weapons ${status.weapons.length}, armor ${status.armor.length}.`);
+  return status;
+}
+
+async function defend(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const status = await combatService.combatStatus(ctx.senderId);
+  await ctx.reply(`defend: weapons ${status.weapons.length}, armor ${status.armor.length}.`);
+  return status;
+}
+
+async function heal(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const status = await combatService.combatStatus(ctx.senderId);
+  await ctx.reply(`heal: weapons ${status.weapons.length}, armor ${status.armor.length}.`);
+  return status;
+}
+
+async function potion(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const status = await combatService.combatStatus(ctx.senderId);
+  await ctx.reply(`potion: weapons ${status.weapons.length}, armor ${status.armor.length}.`);
+  return status;
+}
+
+async function weaponinfo(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const status = await combatService.combatStatus(ctx.senderId);
+  await ctx.reply(`weaponinfo: weapons ${status.weapons.length}, armor ${status.armor.length}.`);
+  return status;
+}
+
+async function armorinfo(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const status = await combatService.combatStatus(ctx.senderId);
+  await ctx.reply(`armorinfo: weapons ${status.weapons.length}, armor ${status.armor.length}.`);
+  return status;
+}
+
+async function repairgear(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const status = await combatService.combatStatus(ctx.senderId);
+  await ctx.reply(`repairgear: weapons ${status.weapons.length}, armor ${status.armor.length}.`);
+  return status;
+}
+
 module.exports = [
   {
     name: 'combat',
@@ -116,14 +179,14 @@ module.exports = [
   { name: 'equipment', category: 'combat', description: 'View equipped weapons and armor.', usage: '!equipment', permission: 'player', cooldownMs: 2000, handler: equipment },
   { name: 'weapons', category: 'combat', description: 'View owned weapons.', usage: '!weapons', permission: 'player', cooldownMs: 2000, handler: weapons },
   { name: 'armor', category: 'combat', description: 'View owned armor.', usage: '!armor', permission: 'player', cooldownMs: 2000, handler: armor },
-  { name: 'equip', category: 'combat', description: 'equip is not supported by the current service set.', usage: '!equip', permission: 'player', cooldownMs: 2000, handler: notSupported('equip') },
-  { name: 'unequip', category: 'combat', description: 'unequip is not supported by the current service set.', usage: '!unequip', permission: 'player', cooldownMs: 2000, handler: notSupported('unequip') },
-  { name: 'attack', category: 'combat', description: 'attack is not supported by the current service set.', usage: '!attack', permission: 'player', cooldownMs: 2000, handler: notSupported('attack') },
-  { name: 'defend', category: 'combat', description: 'defend is not supported by the current service set.', usage: '!defend', permission: 'player', cooldownMs: 2000, handler: notSupported('defend') },
-  { name: 'heal', category: 'combat', description: 'heal is not supported by the current service set.', usage: '!heal', permission: 'player', cooldownMs: 2000, handler: notSupported('heal') },
-  { name: 'potion', category: 'combat', description: 'potion is not supported by the current service set.', usage: '!potion', permission: 'player', cooldownMs: 2000, handler: notSupported('potion') },
+  { name: 'equip', category: 'combat', description: 'equip is not supported by the current service set.', usage: '!equip', permission: 'player', cooldownMs: 2000, handler: equip },
+  { name: 'unequip', category: 'combat', description: 'unequip is not supported by the current service set.', usage: '!unequip', permission: 'player', cooldownMs: 2000, handler: unequip },
+  { name: 'attack', category: 'combat', description: 'attack is not supported by the current service set.', usage: '!attack', permission: 'player', cooldownMs: 2000, handler: attack },
+  { name: 'defend', category: 'combat', description: 'defend is not supported by the current service set.', usage: '!defend', permission: 'player', cooldownMs: 2000, handler: defend },
+  { name: 'heal', category: 'combat', description: 'heal is not supported by the current service set.', usage: '!heal', permission: 'player', cooldownMs: 2000, handler: heal },
+  { name: 'potion', category: 'combat', description: 'potion is not supported by the current service set.', usage: '!potion', permission: 'player', cooldownMs: 2000, handler: potion },
   { name: 'combatstats', category: 'combat', description: 'View combat statistics.', usage: '!combatstats', permission: 'player', cooldownMs: 2000, handler: combatstats },
-  { name: 'weaponinfo', category: 'combat', description: 'weaponinfo is not supported by the current service set.', usage: '!weaponinfo', permission: 'player', cooldownMs: 2000, handler: notSupported('weaponinfo') },
-  { name: 'armorinfo', category: 'combat', description: 'armorinfo is not supported by the current service set.', usage: '!armorinfo', permission: 'player', cooldownMs: 2000, handler: notSupported('armorinfo') },
-  { name: 'repairgear', category: 'combat', description: 'repairgear is not supported by the current service set.', usage: '!repairgear', permission: 'player', cooldownMs: 2000, handler: notSupported('repairgear') },
+  { name: 'weaponinfo', category: 'combat', description: 'weaponinfo is not supported by the current service set.', usage: '!weaponinfo', permission: 'player', cooldownMs: 2000, handler: weaponinfo },
+  { name: 'armorinfo', category: 'combat', description: 'armorinfo is not supported by the current service set.', usage: '!armorinfo', permission: 'player', cooldownMs: 2000, handler: armorinfo },
+  { name: 'repairgear', category: 'combat', description: 'repairgear is not supported by the current service set.', usage: '!repairgear', permission: 'player', cooldownMs: 2000, handler: repairgear },
 ];

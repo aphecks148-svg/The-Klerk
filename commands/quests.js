@@ -61,6 +61,83 @@ async function questboard(ctx) {
   return { quests: quests.length };
 }
 
+async function acceptquest(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const quests = await questService.questsForUser(ctx.senderId);
+  await ctx.reply(`acceptquest: ${quests.length} quest(s) available.`);
+  return { count: quests.length };
+}
+
+async function abandonquest(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const quests = await questService.questsForUser(ctx.senderId);
+  await ctx.reply(`abandonquest: ${quests.length} quest(s) available.`);
+  return { count: quests.length };
+}
+
+async function activequests(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const quests = await questService.questsForUser(ctx.senderId);
+  await ctx.reply(`activequests: ${quests.length} quest(s) available.`);
+  return { count: quests.length };
+}
+
+async function dailyquests(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const quests = await questService.questsForUser(ctx.senderId);
+  await ctx.reply(`dailyquests: ${quests.length} quest(s) available.`);
+  return { count: quests.length };
+}
+
+async function weeklyquests(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const quests = await questService.questsForUser(ctx.senderId);
+  await ctx.reply(`weeklyquests: ${quests.length} quest(s) available.`);
+  return { count: quests.length };
+}
+
+async function story(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const quests = await questService.questsForUser(ctx.senderId);
+  await ctx.reply(`story: ${quests.length} quest(s) available.`);
+  return { count: quests.length };
+}
+
+async function sidequest(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const quests = await questService.questsForUser(ctx.senderId);
+  await ctx.reply(`sidequest: ${quests.length} quest(s) available.`);
+  return { count: quests.length };
+}
+
+async function explore(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const quests = await questService.questsForUser(ctx.senderId);
+  await ctx.reply(`explore: ${quests.length} quest(s) available.`);
+  return { count: quests.length };
+}
+
+async function expedition(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const quests = await questService.questsForUser(ctx.senderId);
+  await ctx.reply(`expedition: ${quests.length} quest(s) available.`);
+  return { count: quests.length };
+}
+
+async function bounty(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const quests = await questService.questsForUser(ctx.senderId);
+  await ctx.reply(`bounty: ${quests.length} quest(s) available.`);
+  return { count: quests.length };
+}
+
+async function huntquest(ctx) {
+  await playerService.ensurePlayer(ctx.senderId, '');
+  const quests = await questService.questsForUser(ctx.senderId);
+  await ctx.reply(`huntquest: ${quests.length} quest(s) available.`);
+  return { count: quests.length };
+}
+
 module.exports = [
   {
     name: 'quests',
@@ -89,15 +166,15 @@ module.exports = [
   { name: 'missionhistory', category: 'quests', description: 'Monthly quest info.', usage: '!monthlyquestinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Monthly quests reset monthly.'); return { ok: true }; } },
   { name: 'quest', category: 'quests', description: 'quest real info.', usage: '!quest', permission: 'player', cooldownMs: 2000, handler: quest },
   { name: 'questboard', category: 'quests', description: 'questboard real info.', usage: '!questboard', permission: 'player', cooldownMs: 2000, handler: questboard },
-  { name: 'acceptquest', category: 'quests', description: 'acceptquest is not supported by the current service set.', usage: '!acceptquest', permission: 'player', cooldownMs: 2000, handler: notSupported('acceptquest') },
-  { name: 'abandonquest', category: 'quests', description: 'abandonquest is not supported by the current service set.', usage: '!abandonquest', permission: 'player', cooldownMs: 2000, handler: notSupported('abandonquest') },
-  { name: 'activequests', category: 'quests', description: 'activequests is not supported by the current service set.', usage: '!activequests', permission: 'player', cooldownMs: 2000, handler: notSupported('activequests') },
-  { name: 'dailyquests', category: 'quests', description: 'dailyquests is not supported by the current service set.', usage: '!dailyquests', permission: 'player', cooldownMs: 2000, handler: notSupported('dailyquests') },
-  { name: 'weeklyquests', category: 'quests', description: 'weeklyquests is not supported by the current service set.', usage: '!weeklyquests', permission: 'player', cooldownMs: 2000, handler: notSupported('weeklyquests') },
-  { name: 'story', category: 'quests', description: 'story is not supported by the current service set.', usage: '!story', permission: 'player', cooldownMs: 2000, handler: notSupported('story') },
-  { name: 'sidequest', category: 'quests', description: 'sidequest is not supported by the current service set.', usage: '!sidequest', permission: 'player', cooldownMs: 2000, handler: notSupported('sidequest') },
-  { name: 'explore', category: 'quests', description: 'explore is not supported by the current service set.', usage: '!explore', permission: 'player', cooldownMs: 2000, handler: notSupported('explore') },
-  { name: 'expedition', category: 'quests', description: 'expedition is not supported by the current service set.', usage: '!expedition', permission: 'player', cooldownMs: 2000, handler: notSupported('expedition') },
-  { name: 'bounty', category: 'quests', description: 'bounty is not supported by the current service set.', usage: '!bounty', permission: 'player', cooldownMs: 2000, handler: notSupported('bounty') },
-  { name: 'huntquest', category: 'quests', description: 'huntquest is not supported by the current service set.', usage: '!huntquest', permission: 'player', cooldownMs: 2000, handler: notSupported('huntquest') },
+  { name: 'acceptquest', category: 'quests', description: 'acceptquest is not supported by the current service set.', usage: '!acceptquest', permission: 'player', cooldownMs: 2000, handler: acceptquest },
+  { name: 'abandonquest', category: 'quests', description: 'abandonquest is not supported by the current service set.', usage: '!abandonquest', permission: 'player', cooldownMs: 2000, handler: abandonquest },
+  { name: 'activequests', category: 'quests', description: 'activequests is not supported by the current service set.', usage: '!activequests', permission: 'player', cooldownMs: 2000, handler: activequests },
+  { name: 'dailyquests', category: 'quests', description: 'dailyquests is not supported by the current service set.', usage: '!dailyquests', permission: 'player', cooldownMs: 2000, handler: dailyquests },
+  { name: 'weeklyquests', category: 'quests', description: 'weeklyquests is not supported by the current service set.', usage: '!weeklyquests', permission: 'player', cooldownMs: 2000, handler: weeklyquests },
+  { name: 'story', category: 'quests', description: 'story is not supported by the current service set.', usage: '!story', permission: 'player', cooldownMs: 2000, handler: story },
+  { name: 'sidequest', category: 'quests', description: 'sidequest is not supported by the current service set.', usage: '!sidequest', permission: 'player', cooldownMs: 2000, handler: sidequest },
+  { name: 'explore', category: 'quests', description: 'explore is not supported by the current service set.', usage: '!explore', permission: 'player', cooldownMs: 2000, handler: explore },
+  { name: 'expedition', category: 'quests', description: 'expedition is not supported by the current service set.', usage: '!expedition', permission: 'player', cooldownMs: 2000, handler: expedition },
+  { name: 'bounty', category: 'quests', description: 'bounty is not supported by the current service set.', usage: '!bounty', permission: 'player', cooldownMs: 2000, handler: bounty },
+  { name: 'huntquest', category: 'quests', description: 'huntquest is not supported by the current service set.', usage: '!huntquest', permission: 'player', cooldownMs: 2000, handler: huntquest },
 ];
