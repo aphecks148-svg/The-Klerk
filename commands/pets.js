@@ -90,4 +90,9 @@ module.exports = [
     cooldownMs: 2000,
     handler: feed,
   },
+  { name: 'petcare', category: 'pets', description: 'Tips for caring for pets.', usage: '!petcare', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Feed pets to gain XP. Max level 25.'); return { ok: true }; } },
+  { name: 'pettrain', category: 'pets', description: 'Train your pet (info).', usage: '!pettrain', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !feedpet <petId> to train.'); return { ok: true }; } },
+  { name: 'petbattle', category: 'pets', description: 'Pet battle info.', usage: '!petbattle', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Pet battles coming soon.'); return { ok: true }; } },
+  { name: 'petrename', category: 'pets', description: 'Rename a pet (info).', usage: '!petrename <petId> <name>', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Pet rename not yet available.'); return { ok: true }; } },
+  { name: 'petrelease', category: 'pets', description: 'Release a pet (info).', usage: '!petrelease <petId>', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Pet release not yet available.'); return { ok: true }; } },
 ];

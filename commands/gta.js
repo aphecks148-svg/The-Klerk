@@ -82,4 +82,9 @@ module.exports = [
     cooldownMs: 5000,
     handler: race,
   },
+  { name: 'garageinfo', category: 'gta', description: 'GTA garage info.', usage: '!garageinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !gta for garage.'); return { ok: true }; } },
+  { name: 'refuelinfo', category: 'gta', description: 'Refuel info.', usage: '!refuelinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !refuel <vehicleId>.'); return { ok: true }; } },
+  { name: 'raceinfo', category: 'gta', description: 'Race info.', usage: '!raceinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !race <vehicleId>.'); return { ok: true }; } },
+  { name: 'driveinfo', category: 'gta', description: 'Drive info.', usage: '!driveinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !drive <vehicleId>.'); return { ok: true }; } },
+  { name: 'chopshop', category: 'gta', description: 'Chop shop info.', usage: '!chopshop', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Chop shop not available.'); return { ok: true }; } },
 ];

@@ -156,4 +156,9 @@ module.exports = [
     cooldownMs: 10000,
     handler: prestige,
   },
+  { name: 'levelup', category: 'rpg', description: 'Level up info.', usage: '!levelup', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Earn XP to level up.'); return { ok: true }; } },
+  { name: 'prestigeinfo', category: 'rpg', description: 'Prestige info.', usage: '!prestigeinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !prestige at max level.'); return { ok: true }; } },
+  { name: 'rankinfo', category: 'rpg', description: 'Rank info.', usage: '!rankinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !rank.'); return { ok: true }; } },
+  { name: 'statsinfo', category: 'rpg', description: 'Stats info.', usage: '!statsinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !stats.'); return { ok: true }; } },
+  { name: 'xpinfo', category: 'rpg', description: 'XP info.', usage: '!xpinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Earn XP via activities.'); return { ok: true }; } },
 ];

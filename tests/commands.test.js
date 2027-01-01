@@ -119,7 +119,7 @@ test('production registry has exactly 15 categories and no duplicate identities'
   assert.equal(CATEGORIES.length, 15);
   assert.equal(new Set(CATEGORIES.map((category) => category.id)).size, 15);
   assert.equal(registry.categories().length, 15);
-  assert.equal(registry.list().length, 100);
+  assert.equal(registry.list().length, 115);
   assert.equal(registry.categories().reduce((sum, category) => sum + category.commandCount, 0), registry.list().length);
 
   const names = new Set();
@@ -141,13 +141,13 @@ test('production registry has exactly 15 categories and no duplicate identities'
   assert.equal(registry.byCategory('economy').length, 15);
   assert.equal(registry.byCategory('inventory').length, 12);
   assert.equal(registry.byCategory('marketplace').length, 9);
-  assert.equal(registry.byCategory('rpg').length, 6);
+  assert.equal(registry.byCategory('rpg').length, 11);
   assert.equal(registry.byCategory('system').length, 9);
-  assert.equal(registry.byCategory('pets').length, 3);
+  assert.equal(registry.byCategory('pets').length, 8);
   assert.equal(registry.byCategory('business').length, 4);
   assert.equal(registry.byCategory('property').length, 4);
   assert.equal(registry.byCategory('nature').length, 2);
-  assert.equal(registry.byCategory('gta').length, 3);
+  assert.equal(registry.byCategory('gta').length, 8);
   assert.equal(registry.byCategory('combat').length, 2);
   assert.equal(registry.byCategory('quests').length, 2);
   assert.equal(registry.byCategory('casino').length, 2);

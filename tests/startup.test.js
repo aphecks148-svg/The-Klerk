@@ -87,7 +87,7 @@ test('entrypoint boots idle, serves health, logs the registry, and shuts down cl
 
   const logged = output();
   assert.match(logged, /Command registry loaded/);
-  assert.match(logged, /"commands":100/);
+  assert.match(logged, /"commands":115/);
   assert.match(logged, /"categories":15/);
   assert.match(logged, /HTTP server listening/);
 
