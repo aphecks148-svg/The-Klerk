@@ -119,7 +119,7 @@ test('production registry has exactly 15 categories and no duplicate identities'
   assert.equal(CATEGORIES.length, 15);
   assert.equal(new Set(CATEGORIES.map((category) => category.id)).size, 15);
   assert.equal(registry.categories().length, 15);
-  assert.equal(registry.list().length, 23);
+  assert.equal(registry.list().length, 51);
   assert.equal(registry.categories().reduce((sum, category) => sum + category.commandCount, 0), registry.list().length);
 
   const names = new Set();
@@ -143,6 +143,19 @@ test('production registry has exactly 15 categories and no duplicate identities'
   assert.equal(registry.byCategory('marketplace').length, 3);
   assert.equal(registry.byCategory('rpg').length, 1);
   assert.equal(registry.byCategory('system').length, 4);
+  assert.equal(registry.byCategory('pets').length, 3);
+  assert.equal(registry.byCategory('business').length, 4);
+  assert.equal(registry.byCategory('property').length, 4);
+  assert.equal(registry.byCategory('nature').length, 2);
+  assert.equal(registry.byCategory('gta').length, 3);
+  assert.equal(registry.byCategory('combat').length, 2);
+  assert.equal(registry.byCategory('quests').length, 2);
+  assert.equal(registry.byCategory('casino').length, 2);
+  assert.equal(registry.byCategory('social').length, 3);
+  assert.equal(registry.byCategory('media').length, 3);
+  for (const category of registry.categories()) {
+    assert.ok(category.commandCount > 0, `category ${category.id} has no commands`);
+  }
 });
 
 test('marketplace catalog never contains Business Empire or Properties & Real Estate', () => {

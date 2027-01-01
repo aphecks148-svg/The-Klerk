@@ -1,4 +1,4 @@
-# iKON-WHATSAPP — Stage 6
+# iKON-WHATSAPP — Stage 7
 
 A separate WhatsApp RPG/social bot, built from the gameplay ideas in the existing
 Facebook Messenger bot `aphecks148-svg/iKON-BOT-v25-Ultra-`.
@@ -9,12 +9,14 @@ Facebook Messenger bot `aphecks148-svg/iKON-BOT-v25-Ultra-`.
 **Stage 4 status: Central Marketplace product registry and atomic idempotent checkout (complete and tested).**
 **Stage 5 status: 15-category command registry, permissions, cooldowns, neutral router/gateway, and working commands wired to economy/inventory/marketplace (complete and tested).**
 **Stage 6 status: Business Empire and Properties & Real Estate service layers, level-50 ceilings, atomic purchases/upgrades, and capped/idempotent income collection (complete and tested).**
+**Stage 7 status: all fifteen categories have working commands backed by tested services, plus a shared one-roll activity engine (complete and tested).**
 
-Quests, casino, social, and media gameplay, plus the Business/Property commands
-that expose the Stage 6 services, are Stage 7+ and will be built with tests, not
-as placeholder commands presented as finished features. The 15-category registry
-is in place from Stage 5; categories without commands yet report zero counts
-through `!help`/`!commands`.
+All 15 categories now expose commands. Pet adoption/feeding, nature gathering
+with cooldowns, GTA fuel/driving/racing, combat durability and prizes, one-time
+quest claims, controlled casino spins, undirected friendships/item gifts, and
+local media/utility actions are implemented with atomic/idempotent writes and
+covered by tests. Media generation uses a local deterministic template engine,
+not an external AI provider; no provider credentials are required.
 
 ## Transport disclaimer
 
@@ -39,12 +41,19 @@ core/permissions.js       role ranks (player/moderator/admin/owner) and permissi
 core/cooldowns.js         injectable per-sender/per-command cooldown store
 core/commandRegistry.js   exactly 15 categories, command/alias uniqueness, metadata validation
 core/router.js            neutral command router: parse, permissions, cooldowns, errors
+core/gameplayEngine.js    one roll per activity, Activity idempotency record, single-result guarantee
 core/gateway.js           WhatsApp-event -> router adapter with a transport send callback
-commands/                 command definitions and handlers (economy, inventory, marketplace, rpg, system)
+commands/                 command definitions/handlers for all 15 categories
 data/itemCatalog.js       single catalog: names, values, stacks, routes, trade rules
 data/marketplaceCatalog.js central product registry (bundles, prices, limits)
 data/businessCatalog.js    five business types, level-50 costs/incomes, formatted listings
 data/propertyCatalog.js     four property types, level-50 costs/incomes, formatted listings
+data/petCatalog.js          five pets, adoption/feed costs, level-25 ceiling
+data/natureCatalog.js       four resources, weighted yields, per-resource cooldowns
+data/gtacatalog.js          vehicle fuel/cash rates and race prize tables
+data/combatCatalog.js       weapon power/armor defense and prize rates
+data/questCatalog.js        five requirements/rewards and one-time quest definitions
+data/casinoCatalog.js       three games, multipliers, and win chances
 db/mongo.js              Mongo connect/disconnect/ready state
 models/User.js           one profile per WhatsApp participant (wallet/bank)
 models/Transaction.js    append-only money ledger with unique idempotency keys
@@ -56,6 +65,11 @@ models/MoneyTransfer.js   one document per player-to-player transfer, _id is the
 models/Business.js        one owned business per player/type, level 1-50, invested, last collection
 models/Property.js        one owned property per player/type, level 1-50, invested, last collection
 models/IncomeClaim.js     one settled income interval per asset/start/end, _id is the idempotency key
+models/Activity.js        one accepted gameplay roll/reward per (user, activity, idempotency key)
+models/Pet.js             one owned pet per player/type, level 1-25, XP, last fed
+models/NatureState.js     per-player/resource last-gathered timestamp for cooldowns
+models/QuestClaim.js      one claim per player/quest, unique replay guard
+models/SocialLink.js      undirected unique friendship pair
 services/playerService.js  ensure/get player profiles (never overwrite money/name)
 services/economyService.js atomic credit/debit/move/claim with idempotency
 services/inventoryService.js atomic add/remove/use/repair/refuel, valued view, transfers
@@ -64,6 +78,14 @@ services/assetService.js    generic atomic asset purchase/upgrade/ownership/list
 services/incomeService.js   capped, atomic, claim-idempotent income settlement
 services/businessService.js Business Empire catalog operations and commands boundary
 services/propertyService.js Properties & Real Estate catalog operations and command boundary
+services/petService.js      pet adoption/feeding with idempotency and the level-25 ceiling
+services/natureService.js   gated gathering with one rolled reward per activity
+services/gtaService.js      fuel-safe driving/racing with atomic cash/fuel changes
+services/combatService.js   durable weapon fights with rolled prizes and defense
+services/questService.js    one-time quest claims with requirement consumption
+services/casinoService.js   atomic bets/payouts with one roll per spin
+services/socialService.js   undirected friendships and atomic item gifts
+services/mediaService.js    media credit spending, local cards, and utility functions
 whatsapp/
   connection.js          Baileys lifecycle, reconnect, QR
   adapter.js             Baileys -> neutral event
@@ -133,13 +155,24 @@ writes, invalid products/quantities/keys, newest-first purchase history with lim
 and concurrent different purchases settling atomically.
 
 The command suite runs against the same replica set and covers: the 15-category
-registry shape and 23 commands, unique names/aliases, rejection of malformed
-definitions, alias routing, unknown/non-command input, role permissions,
-per-sender cooldowns, balance/deposit/withdraw/transfer idempotency and rollback,
-invalid amounts and missing arguments, inventory use/repair/drop, marketplace buy
-and history with duplicate and insufficient-funds cases, K-Cash amount parsing,
-and gateway dispatch of normalized WhatsApp events while ignoring non-commands and
-own messages. Full suite: **86 tests passing**.
+registry shape and 51 commands (every category has at least one command), unique
+names/aliases, rejection of malformed definitions, alias routing,
+unknown/non-command input, role permissions, per-sender cooldowns,
+balance/deposit/withdraw/transfer idempotency and rollback, invalid amounts and
+missing arguments, inventory use/repair/drop, marketplace buy and history with
+duplicate and insufficient-funds cases, K-Cash amount parsing, and gateway
+dispatch of normalized WhatsApp events while ignoring non-commands and own
+messages. Full suite: **106 tests passing**.
+
+The Stage 7 gameplay suite covers pet adoption/feeding with idempotency and the
+level-25 ceiling, nature cooldowns and one-roll-per-key behavior, GTA fuel
+accounting and insufficient-fuel rollback, combat durability/payouts and broken
+weapons, one-time quest claims with requirement consumption, casino bets and
+concurrent duplicate settlement, undirected friendships and idempotent gifts,
+media credit spending plus local utilities, and the shared activity engine's
+single-roll/single-result guarantee. The Stage 7 command suite covers routing and
+idempotent redelivery for Business/Property, pets, nature, GTA, combat, quests,
+casino, social, and media commands.
 
 The estate suite runs against the same in-memory replica set and covers: five
 business and four property catalog entries with level-50 ceilings and safe
@@ -152,7 +185,50 @@ backwards timer reset), concurrent duplicate collections settling once,
 isolation from inventory and the Central Marketplace, and wallet-ledger balance
 after purchases, upgrades, and income.
 
-## Commands (Stage 5)
+## Gameplay categories (Stage 7)
+
+All fifteen categories now have commands. The remaining categories share
+`core/gameplayEngine.js`, which makes one roll per accepted activity and stores
+the result in an `Activity` document keyed by
+`(userId, activity, idempotencyKey)`. Retries and concurrent duplicates return
+the stored result without re-rolling or re-paying; `apply` runs in the same
+transaction as the Activity insert.
+
+- **Pets & Companions:** `data/petCatalog.js`, `models/Pet.js`, and
+  `services/petService.js`. Five pets, one per type per player, levels 1-25,
+  adoption costs 50k-500k K-Cash, feed costs 100-1,000 K-Cash per meal, and a
+  hard 25-level ceiling. Adoption/feeding are atomic, ledger-backed, and
+  idempotent; max-level feeding is rejected with no writes.
+- **Nature & Resources:** `data/natureCatalog.js`,
+  `models/NatureState.js`, and `services/natureService.js`. Four inventory
+  resources with per-player cooldowns (1h; rare ore 6h), weighted yields, and
+  rare ore deliberately low-weight. A gather adds exactly one rolled quantity and
+  advances the per-resource timer atomically.
+- **GTA & Vehicles:** `data/gtacatalog.js` and `services/gtaService.js`.
+  Vehicles are inventory items with fuel/durability. Driving consumes the
+  computed fuel and pays cash per mile; racing consumes one fuel and pays one
+  weighted prize. Insufficient fuel rolls back without a payout.
+- **Combat & Equipment:** `data/combatCatalog.js` and
+  `services/combatService.js`. Fights use the Iron Sword, consume one durability
+  point, apply Steel Armor defense when owned, and pay a rolled damage prize.
+  Broken/no weapons are rejected with no charge; duplicate fights settle once.
+- **Quests & Missions:** `data/questCatalog.js`, `models/QuestClaim.js`, and
+  `services/questService.js`. Quests consume listed inventory requirements and
+  grant cash/items. The unique `(userId, questId)` claim makes replay impossible
+  even with a new idempotency key; missing requirements write nothing.
+- **Casino & Games:** `data/casinoCatalog.js` and
+  `services/casinoService.js`. One d100 roll per spin, bet debited and payout
+  credited in one transaction, with a built-in house edge (Lucky Seven 35x at
+  1%, Coin Flip/High Low 1.9x at 50%). Concurrent duplicates settle once.
+- **Social & Community:** `models/SocialLink.js`,
+  `services/socialService.js`, and the atomic inventory transfer. Friendships
+  are undirected pairs with a unique index; gifts transfer items exactly once.
+- **AI, Media & Utilities:** `services/mediaService.js`. Media generation spends
+  one `media_credit` and returns a deterministic local card (SHA-256 reference);
+  it is not an external AI provider. Utilities cover base64, hex, SHA-256, and
+  byte length with local input validation.
+
+## Commands (Stages 5–7)
 
 The registry enforces exactly 15 categories and rejects duplicate names/aliases
 at startup. `!help` lists all categories; `!help <category>` details one;
@@ -162,7 +238,7 @@ everyone; owner/admin/moderator IDs come from `OWNER_IDS`/`ADMIN_IDS`/
 an idempotency key from the WhatsApp message ID, so a retry of the same message
 cannot double-charge, double-transfer, or double-grant items.
 
-Working commands:
+Working commands (51 total):
 
 - **Economy & Banking:** `balance`/`bal`/`wallet`, `bank`/`vault`, `deposit`/`dep`,
   `withdraw`/`wd`, `transfer`/`pay`/`send`, `daily`, `weekly`, `monthly`,
@@ -173,11 +249,34 @@ Working commands:
   `history`/`purchases`. 19 bundles are listed; Business Empire and Properties &
   Real Estate are not products.
 - **RPG & Progression:** `profile`/`me`/`player` (level, XP, prestige, stats, balances).
+- **Pets & Companions:** `pets`/`companions`, `adoptpet`/`adopt`, `feedpet`/`feed`.
+  Five pets cost 50k–500k K-Cash to adopt; feeding costs 100–1,000 K-Cash and
+  raises XP toward a hard level-25 ceiling.
+- **Business Empire:** `business`/`biz`, `buybusiness`/`buybiz`,
+  `upgradebusiness`/`upgbiz`, `collectbusiness`/`collectbiz`.
+- **Properties & Real Estate:** `property`/`props`, `buyproperty`/`buyprop`,
+  `upproperty`/`upgradeproperty`, `collectproperty`/`collectprop`.
+- **Nature & Resources:** `nature`/`gatherinfo`, `gather`/`gatherresource`.
+  Four resources have per-player cooldowns (1h, rare ore 6h) and weighted yields;
+  rare ore is low-weight.
+- **GTA & Vehicles:** `gta`/`garage`, `drive`/`drivevehicle`, `race`/`racer`.
+  Vehicles use inventory fuel/durability; driving consumes fuel and pays cash,
+  racing consumes fuel and pays one weighted prize.
+- **Combat & Equipment:** `combat`/`fightinfo`, `fight`/`attack`. Fights consume
+  one Iron Sword durability point and pay a rolled prize; broken swords need
+  `!repair`.
+- **Quests & Missions:** `quests`/`missionlist`, `claimquest`/`claimmission`.
+  Quests consume requirements, grant cash/items once, and cannot be replayed with
+  a new idempotency key.
+- **Casino & Games:** `casino`/`games`, `playcasino`/`spin`. One d100 roll per
+  spin; payouts are profit with a built-in house edge.
+- **Social & Community:** `social`/`friends`, `friend`/`addfriend`, `gift`/`give`.
+  Friendships are undirected pairs; gifts use the atomic inventory transfer.
+- **AI, Media & Utilities:** `media`/`mediainfo`, `generatemedia`/`generate`,
+  `utility`/`util`. Media generation spends one `media_credit` for a deterministic
+  local card; utilities are local base64/hex/SHA-256/length operations.
 - **Group, Admin & System:** `help`/`menu`, `commands`/`cmds`, `ping`/`p`,
   `version`/`ver`.
-
-The other ten categories are registered but have no gameplay commands yet; that
-is Stage 6+ work and will be added with tests.
 
 ## Business & Property (Stage 6)
 
@@ -280,6 +379,30 @@ assets, and unknown players return errors without writes.
   an `IncomeClaim` whose `_id` includes the interval start and end. One call covers
   at most 12 hours; longer absence is collected in 12-hour chunks on later calls.
   Duplicate/concurrent collections for one interval cannot double-credit.
+- `core/gameplayEngine.js` makes one roll per accepted activity and stores the
+  result in an `Activity` document keyed by `(userId, activity, idempotencyKey)`.
+  The Activity insert and all reward/side-effect writes commit together; retries
+  and concurrent duplicates return the stored result without re-rolling.
+- Pets are one document per player/type with a unique index, levels 1-25, XP
+  progress, and cumulative investment. Adoption/feeding are ledger-backed and
+  atomic; max-level feeding is rejected with no writes.
+- Nature gathering enforces a per-player/per-resource cooldown in the same
+  transaction that adds the rolled inventory quantity; a cooldown rejection writes
+  nothing.
+- GTA driving/racing decrements fuel and credits cash in one transaction; a
+  fuel shortfall rolls back both and pays nothing.
+- Combat consumes exactly one weapon durability point and credits the rolled prize
+  in one transaction; missing/broken weapons write nothing.
+- Quest claims consume requirements and grant rewards in one transaction, guarded
+  by a unique `(userId, questId)` claim so replay with a new key cannot pay twice.
+- Casino spins debit the bet and credit the payout in one transaction with one
+  d100 roll; concurrent duplicates settle once and the catalog multipliers carry
+  the house edge.
+- Social friendships use a unique undirected pair; gifts use the atomic inventory
+  transfer, so a duplicate gift moves the same units once.
+- Media generation consumes one `media_credit` and stores the deterministic card
+  in one Activity transaction; duplicate generation returns the stored card.
+  Utilities are local, side-effect-free, and validate their input.
 
 ## Environment
 
@@ -289,7 +412,9 @@ be committed.
 
 ## What is deliberately not here yet
 
-Quests, casino, social, and media gameplay are Stage 7+. Business/Property
-services are Stage 6 and complete, but their commands are Stage 7; the ten
-remaining categories are registered with zero command counts rather than
-pretending features exist.
+All 15 categories have working commands and services. This repository does not
+include external AI/media provider APIs (media generation is a deterministic local
+template, no credentials required), real-world gambling licensing or third-party
+odds beyond the catalog, or any claim that the Baileys transport is an official
+Meta integration. Stage 8 (end-to-end/hardening) and Stage 9 (final audit/docs/
+commit/push) remain.

@@ -149,7 +149,7 @@ async function collectIncome({
           });
           balanceAfterMinor = credited.balanceAfter;
         } else {
-          const player = await User.findOne({ userId }, { projection: { wallet: 1 } }).session(session);
+          const player = await User.findOne({ userId }).select('wallet').session(session);
           if (!player) throw new IncomeError('USER_NOT_FOUND', `Unknown player: ${userId}`);
           balanceAfterMinor = player.wallet;
         }

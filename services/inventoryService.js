@@ -115,35 +115,75 @@ async function addItem(userId, itemId, qty) {
  * Remove qty of an item. The decrement is conditional on enough stock, so an
  * insufficient removal leaves the inventory untouched and writes no partial row.
  */
+async function removeItemWithinSession(userId, itemId, qty, session) {
+  assertPlayerId(userId);
+  const item = requireItem(itemId);
+  assertQuantity(qty);
+
+  await assertUserExists(userId, session);
+
+  const existing = await InventoryItem.findOne({ userId, itemId }).session(session);
+  if (!existing) throw new InventoryError('ITEM_NOT_FOUND', `You do not have ${item.name}.`);
+  if (existing.qty < qty) {
+    throw new InventoryError('INSUFFICIENT_ITEMS', `Not enough ${item.name} (have ${existing.qty}).`);
+  }
+
+  const updated = await InventoryItem.findOneAndUpdate(
+    { _id: existing._id, qty: { $gte: qty } },
+    { $inc: { qty: -qty } },
+    { new: true, session },
+  ).lean();
+
+  if (!updated) throw new InventoryError('INSUFFICIENT_ITEMS', `Not enough ${item.name}.`);
+
+  if (updated.qty === 0) {
+    await InventoryItem.deleteOne({ _id: updated._id }, { session });
+    return { itemId, removed: qty, remaining: 0, deleted: true };
+  }
+
+  return { itemId, removed: qty, remaining: updated.qty, deleted: false };
+}
+
 async function removeItem(userId, itemId, qty) {
   assertPlayerId(userId);
   const item = requireItem(itemId);
   assertQuantity(qty);
 
-  return withTransaction(async (session) => {
-    await assertUserExists(userId, session);
+  return withTransaction((session) => removeItemWithinSession(userId, itemId, qty, session));
+}
 
-    const existing = await InventoryItem.findOne({ userId, itemId }).session(session);
-    if (!existing) throw new InventoryError('ITEM_NOT_FOUND', `You do not have ${item.name}.`);
-    if (existing.qty < qty) {
-      throw new InventoryError('INSUFFICIENT_ITEMS', `Not enough ${item.name} (have ${existing.qty}).`);
-    }
+async function useOnceWithinSession(userId, itemId, session) {
+  assertPlayerId(userId);
+  const item = requireItem(itemId);
+  if (!item.durable) {
+    throw new InventoryError('NOT_DURABLE', `${item.name} is a consumable and cannot be used as a reusable tool.`);
+  }
 
-    const updated = await InventoryItem.findOneAndUpdate(
-      { _id: existing._id, qty: { $gte: qty } },
-      { $inc: { qty: -qty } },
-      { new: true, session },
-    ).lean();
+  await assertUserExists(userId, session);
 
-    if (!updated) throw new InventoryError('INSUFFICIENT_ITEMS', `Not enough ${item.name}.`);
+  const doc = await InventoryItem.findOne({ userId, itemId }).session(session);
+  if (!doc) throw new InventoryError('ITEM_NOT_FOUND', `You do not have ${item.name}.`);
+  if (doc.qty < 1) throw new InventoryError('INSUFFICIENT_ITEMS', `No ${item.name} left.`);
+  if (doc.broken || doc.durability <= 0) {
+    throw new InventoryError('BROKEN', `${item.name} is broken; repair it first.`);
+  }
 
-    if (updated.qty === 0) {
-      await InventoryItem.deleteOne({ _id: updated._id }, { session });
-      return { itemId, removed: qty, remaining: 0, deleted: true };
-    }
+  const nextDurability = doc.durability - 1;
+  const updated = await InventoryItem.findOneAndUpdate(
+    { _id: doc._id, durability: doc.durability, broken: doc.broken },
+    { $set: { durability: nextDurability, broken: nextDurability <= 0 } },
+    { new: true, session },
+  ).lean();
 
-    return { itemId, removed: qty, remaining: updated.qty, deleted: false };
-  });
+  if (!updated) throw new InventoryError('CONFLICT', 'The item changed while being used; retry.');
+
+  return {
+    ok: true,
+    itemId,
+    remaining: updated.durability,
+    broken: updated.broken,
+    qty: updated.qty,
+  };
 }
 
 /**
@@ -257,6 +297,34 @@ async function refuel(userId, itemId) {
   });
 }
 
+async function spendFuelWithinSession(userId, itemId, amount, session) {
+  assertPlayerId(userId);
+  const item = requireItem(itemId);
+  if (item.storage !== 'vehicle') {
+    throw new InventoryError('NOT_VEHICLE', `${item.name} is not a vehicle.`);
+  }
+  assertQuantity(amount);
+
+  await assertUserExists(userId, session);
+
+  const doc = await InventoryItem.findOne({ userId, itemId }).session(session);
+  if (!doc) throw new InventoryError('ITEM_NOT_FOUND', `You do not have ${item.name}.`);
+  if (doc.fuel == null) throw new InventoryError('NOT_VEHICLE', `${item.name} is not a vehicle.`);
+  if (doc.fuel < amount) {
+    throw new InventoryError('INSUFFICIENT_FUEL', `Not enough fuel (have ${doc.fuel}, need ${amount}).`);
+  }
+
+  const updated = await InventoryItem.findOneAndUpdate(
+    { _id: doc._id, fuel: doc.fuel },
+    { $inc: { fuel: -amount } },
+    { new: true, session },
+  ).lean();
+
+  if (!updated) throw new InventoryError('CONFLICT', 'The vehicle changed while fuel was spent; retry.');
+
+  return { ok: true, itemId, fuel: updated.fuel, spent: amount };
+}
+
 /** Spend fuel from a vehicle. Never affects durability or qty. */
 async function spendFuel(userId, itemId, amount = 1) {
   assertPlayerId(userId);
@@ -266,26 +334,7 @@ async function spendFuel(userId, itemId, amount = 1) {
   }
   assertQuantity(amount);
 
-  return withTransaction(async (session) => {
-    await assertUserExists(userId, session);
-
-    const doc = await InventoryItem.findOne({ userId, itemId }).session(session);
-    if (!doc) throw new InventoryError('ITEM_NOT_FOUND', `You do not have ${item.name}.`);
-    if (doc.fuel == null) throw new InventoryError('NOT_VEHICLE', `${item.name} is not a vehicle.`);
-    if (doc.fuel < amount) {
-      throw new InventoryError('INSUFFICIENT_FUEL', `Not enough fuel (have ${doc.fuel}, need ${amount}).`);
-    }
-
-    const updated = await InventoryItem.findOneAndUpdate(
-      { _id: doc._id, fuel: doc.fuel },
-      { $inc: { fuel: -amount } },
-      { new: true, session },
-    ).lean();
-
-    if (!updated) throw new InventoryError('CONFLICT', 'The vehicle changed while fuel was spent; retry.');
-
-    return { ok: true, itemId, fuel: updated.fuel, spent: amount };
-  });
+  return withTransaction((session) => spendFuelWithinSession(userId, itemId, amount, session));
 }
 
 /** Resolve a player's inventory against the catalog, including market value. */
@@ -462,11 +511,14 @@ module.exports = {
   addItem,
   addItemWithinSession,
   removeItem,
+  removeItemWithinSession,
   consumeItem,
   useOnce,
+  useOnceWithinSession,
   repair,
   refuel,
   spendFuel,
+  spendFuelWithinSession,
   getInventory,
   getInventoryValue,
   transferItem,
