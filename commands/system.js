@@ -21,30 +21,48 @@ function findCategory(query) {
   }) || null;
 }
 
+const CATEGORY_EMOJI = {
+  economy: '💰',
+  rpg: '⚔️',
+  pets: '🐾',
+  nature: '🌿',
+  gta: '🚗',
+  combat: '🛡️',
+  quests: '📜',
+  marketplace: '🛒',
+  inventory: '🎒',
+  business: '🏢',
+  property: '🏠',
+  casino: '🎰',
+  social: '👥',
+  media: '🤖',
+  system: '⚙️',
+};
+
 async function help(ctx) {
   const requested = ctx.args[0];
   if (requested) {
     const category = findCategory(requested);
-    if (!category) throw new Error(`Unknown category "${requested}". Try !help for the full list.`);
+    if (!category) throw new Error('Unknown category "' + requested + '". Try !help for the full list.');
     const commands = ctx.registry.byCategory(category.id);
-    const lines = [`${category.name} — ${category.description}`];
+    const emoji = CATEGORY_EMOJI[category.id] || '📌';
+    const lines = [emoji + ' ' + category.name + ' — ' + category.description, ''];
     lines.push(commands.length
-      ? commands.map((command) => `!${command.name} — ${command.description}`).join('\n')
+      ? commands.map((command) => '• !' + command.name + ' — ' + command.description).join('\n')
       : 'No commands in this category yet.');
-    lines.push('Use !commands for the full command list.');
+    lines.push('', 'Use !help for the full category list.');
     await ctx.reply(lines.join('\n'));
     return { category: category.id, count: commands.length };
   }
 
-  const lines = ['iKON-WHATSAPP — 15 command categories.'];
+  const lines = ['✨ iKON-WHATSAPP — 15 command categories ✨', ''];
   CATEGORIES.forEach((category, index) => {
     const commands = ctx.registry.byCategory(category.id);
-    lines.push(
-      `${index + 1}. ${category.name} (${commands.length}) — ${category.description}` +
-      (commands.length ? ` Commands: ${commands.map((command) => `!${command.name}`).join(', ')}` : ' Commands: none yet.'),
-    );
+    const emoji = CATEGORY_EMOJI[category.id] || '📌';
+    lines.push(emoji + ' ' + (index + 1) + '. ' + category.name + ' (' + commands.length + ')');
+    lines.push('   ' + category.description);
   });
-  lines.push('', 'Use !help <category> or !commands [category].');
+  lines.push('', '💡 Use !help <category> or !commands <category> to see commands in a category.');
   await ctx.reply(lines.join('\n'));
   return { categories: CATEGORIES.length };
 }
