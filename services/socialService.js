@@ -3,7 +3,7 @@
 const SocialLink = require('../models/SocialLink');
 const { runActivity } = require('../core/gameplayEngine');
 const { transferItem } = require('./inventoryService');
-const { ensurePlayer, getProfile } = require('./playerService');
+const { getProfile } = require('./playerService');
 
 class SocialError extends Error {
   constructor(code, message) {

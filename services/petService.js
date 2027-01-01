@@ -5,7 +5,7 @@ const Transaction = require('../models/Transaction');
 const Pet = require('../models/Pet');
 const { withTransaction } = require('../core/transactions');
 const { formatMinor } = require('../core/money');
-const { PETS, getPet, xpToNext, MAX_LEVEL, listPets } = require('../data/petCatalog');
+const { getPet, xpToNext, MAX_LEVEL, listPets } = require('../data/petCatalog');
 const { ensurePlayer } = require('./playerService');
 
 class PetError extends Error {

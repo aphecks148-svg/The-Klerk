@@ -2,7 +2,7 @@
 
 const playerService = require('../services/playerService');
 const socialService = require('../services/socialService');
-const { requireArg, idempotencyKey, formatMoney } = require('./_helpers');
+const { requireArg, idempotencyKey } = require('./_helpers');
 
 async function list(ctx) {
   await playerService.ensurePlayer(ctx.senderId, '');

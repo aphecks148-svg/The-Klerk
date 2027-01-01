@@ -1,14 +1,15 @@
-# iKON-WHATSAPP — Stage 7 Gameplay status
+# iKON-WHATSAPP — Stage 8 End-to-End/Hardening status
 
 Stage 1 (audit + WhatsApp transport): 19 tests passing with fake sockets.
-Stage 2 (database, player profiles, central economy): 16 tests passing.
+Stage 2 (database, player profiles, central economy, transfers): 22 tests passing.
 Stage 3 (item catalog, one inventory, atomic operations, idempotent transfers): 11 tests passing.
 Stage 4 (Central Marketplace registry and checkout): 12 tests passing.
 Stage 5 (15-category registry, permissions/cooldowns, router/gateway, working commands): 15 tests passing.
 Stage 6 (Business/Property services, level-50 ceilings, atomic purchases/upgrades, capped idempotent income): 7 tests passing.
-Stage 7 (all 15 categories with commands, shared one-roll activity engine, gameplay services/tests): 22 tests passing.
+Stage 7 (all 15 categories with commands, shared one-roll activity engine, gameplay services/tests): 22 tests passing (13 service + 9 command).
+Stage 8 (end-to-end gateway journeys, concurrent duplicate messages, process startup/shutdown): 4 tests passing.
 
-Full suite: **108 tests passing** against in-memory MongoDB replica sets where
+Full suite: **112 tests passing** against in-memory MongoDB replica sets where
 transactions are required. Startup smoke with `WA_ENABLED=false` loads 51 commands
 across 15 categories and serves `/health` 200/ready.
 
@@ -63,6 +64,23 @@ Stage 7:
 - `services/incomeService.js` — fixed a zero-income collection path that read the
   wallet with an invalid projection argument and could omit `balanceAfterMinor`.
 
+Stage 8:
+- `tests/e2e.test.js` (2 tests) — drives the real gateway through a full player
+  journey across all 15 categories and asserts one Activity/Purchase/QuestClaim/
+  Pet/Business/Property/IncomeClaim per key, exact wallet deltas for spends and
+  capped income, quest/casino/pet/business/property invariants, and that
+  Business/Property never appear as marketplace products.
+- `tests/e2e.test.js` concurrent case — fires duplicate buys and duplicate fights
+  simultaneously through the gateway and asserts one charge, one roll, one
+  durability decrement, and one payout, with no duplicate surfacing as an error.
+- `tests/startup.test.js` (2 tests) — boots the real `index.js` as a child
+  process, checks `/health`, `/health/live`, `/health/ready`, the 51-command/
+  15-category registry log, clean SIGTERM shutdown, and the fail-fast
+  `WA_ENABLED=true` without `MONGODB_URI` guard.
+- Cleanup — removed unused imports/exports surfaced during staging
+  (`PETS` in petService, `ensurePlayer` in socialService, `formatMoney` in the
+  social command).
+
 ## Verification
 
 - Stage 7 gameplay suite (11 tests): pet adoption/feeding/idempotency/level-25
@@ -81,8 +99,15 @@ Stage 7:
   through the router; GTA drive/race and wallet arithmetic; combat fight and
   duplicate redelivery; quest list/claim/replay; casino list/spin/duplicate;
   social friend/gift; and media generate/utility.
-- Full suite: 106 passing (19 transport + 16 economy/player + 11 inventory/catalog
-  + 12 marketplace + 15 commands + 7 estate + 13 gameplay + 9 Stage 7 commands).
+- Stage 8 end-to-end suite (2 tests): full gateway journey across all 15
+  categories with database invariants and duplicate redelivery; concurrent
+  duplicate buys/fights through the gateway with one charge/roll/decrement/payout.
+- Stage 8 startup suite (2 tests): real entrypoint boots idle, serves all health
+  endpoints, logs 51 commands/15 categories, shuts down cleanly on SIGTERM, and
+  refuses WhatsApp without MongoDB with a non-zero exit and clear error.
+- Full suite: 112 passing (19 transport/health/logger + 22 economy/player/
+  transfers + 11 inventory/catalog + 12 marketplace + 15 commands + 7 estate +
+  13 gameplay + 9 Stage 7 commands + 2 end-to-end gateway + 2 startup).
 - Startup smoke: `WA_ENABLED=false` loads 51 commands/15 categories and returns
   200/ready on `/health`.
 
@@ -91,4 +116,5 @@ Stage 7:
 External AI/media provider APIs (media generation is a deterministic local
 template, no credentials), real-world gambling licensing/odds beyond the catalog,
 and any claim that Baileys is an official Meta integration. Stage 8
-(end-to-end/hardening) and Stage 9 (final audit/docs/commit/push) remain.
+(end-to-end/hardening) is complete; Stage 9 (final audit/docs/commit/push) is
+finalized with this release.

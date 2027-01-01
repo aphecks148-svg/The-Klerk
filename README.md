@@ -1,4 +1,4 @@
-# iKON-WHATSAPP — Stage 7
+# iKON-WHATSAPP — Stage 8
 
 A separate WhatsApp RPG/social bot, built from the gameplay ideas in the existing
 Facebook Messenger bot `aphecks148-svg/iKON-BOT-v25-Ultra-`.
@@ -10,6 +10,7 @@ Facebook Messenger bot `aphecks148-svg/iKON-BOT-v25-Ultra-`.
 **Stage 5 status: 15-category command registry, permissions, cooldowns, neutral router/gateway, and working commands wired to economy/inventory/marketplace (complete and tested).**
 **Stage 6 status: Business Empire and Properties & Real Estate service layers, level-50 ceilings, atomic purchases/upgrades, and capped/idempotent income collection (complete and tested).**
 **Stage 7 status: all fifteen categories have working commands backed by tested services, plus a shared one-roll activity engine (complete and tested).**
+**Stage 8 status: end-to-end gateway journeys, concurrent duplicate-message hardening checks, and process-level startup/shutdown tests (complete and tested).**
 
 All 15 categories now expose commands. Pet adoption/feeding, nature gathering
 with cooldowns, GTA fuel/driving/racing, combat durability and prizes, one-time
@@ -17,6 +18,16 @@ quest claims, controlled casino spins, undirected friendships/item gifts, and
 local media/utility actions are implemented with atomic/idempotent writes and
 covered by tests. Media generation uses a local deterministic template engine,
 not an external AI provider; no provider credentials are required.
+
+Stage 8 adds end-to-end coverage through the real gateway: one scripted player
+journey exercises every category and asserts the resulting database state (one
+purchase, one activity, one quest claim, one pet, one business/property, one
+income claim per interval, exact wallet deltas), while a separate test fires
+concurrent duplicate messages at the gateway and proves one charge, one roll,
+one durability decrement, and one payout. Process tests boot the real entrypoint,
+verify `/health`, `/health/live`, `/health/ready`, the 51-command/15-category
+registry log, clean SIGTERM shutdown, and the fail-fast guard that refuses to
+start WhatsApp without MongoDB.
 
 ## Transport disclaimer
 
@@ -162,7 +173,27 @@ balance/deposit/withdraw/transfer idempotency and rollback, invalid amounts and
 missing arguments, inventory use/repair/drop, marketplace buy and history with
 duplicate and insufficient-funds cases, K-Cash amount parsing, and gateway
 dispatch of normalized WhatsApp events while ignoring non-commands and own
-messages. Full suite: **108 tests passing**.
+messages. Full suite: **112 tests passing**.
+
+The end-to-end suite drives the real gateway with normalized WhatsApp events
+through a full player journey: help, marketplace listing and buy/duplicate
+buy, sword purchase and combat fight/duplicate fight, pet adoption/feeding,
+business/property purchase and capped income collection, quest claim/replay,
+casino spin/duplicate, friend/gift/duplicate gift, media generation/duplicate,
+local utilities, inventory, and purchase history. It asserts one Activity per
+key, one Purchase, one QuestClaim, one Pet, one Business/Property, one
+IncomeClaim per interval, exact wallet deltas for spends/income, and that
+Business/Property never appear as marketplace products. A concurrent-duplicate
+test sends two identical buys and two identical fights at the same time and
+asserts one charge, one roll, one durability decrement, and one payout, with no
+duplicate surfacing as an error.
+
+The startup suite runs the real `index.js` as a child process: it boots with
+`WA_ENABLED=false`, verifies `/health`, `/health/live`, and `/health/ready`
+(200/ready), checks the registry log (51 commands, 15 categories), verifies a
+clean SIGTERM exit, and verifies that `WA_ENABLED=true` without `MONGODB_URI`
+exits non-zero with the required configuration error instead of accepting
+commands silently.
 
 The Stage 7 gameplay suite covers pet adoption/feeding with idempotency and the
 level-25 ceiling, nature cooldowns and one-roll-per-key behavior, GTA fuel
@@ -417,5 +448,5 @@ All 15 categories have working commands and services. This repository does not
 include external AI/media provider APIs (media generation is a deterministic local
 template, no credentials required), real-world gambling licensing or third-party
 odds beyond the catalog, or any claim that the Baileys transport is an official
-Meta integration. Stage 8 (end-to-end/hardening) and Stage 9 (final audit/docs/
-commit/push) remain.
+Meta integration. Stage 8 (end-to-end/hardening) is complete; Stage 9
+(final audit/docs/commit/push) is finalized with this release.
