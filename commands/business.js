@@ -119,4 +119,9 @@ module.exports = [
     cooldownMs: 2000,
     handler: collect,
   },
+  { name: 'businessinfo', category: 'business', description: 'Business info.', usage: '!businessinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !business.'); return { ok: true }; } },
+  { name: 'buybusinessinfo', category: 'business', description: 'Buy business info.', usage: '!buybusinessinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !buybusiness.'); return { ok: true }; } },
+  { name: 'collectbusinessinfo', category: 'business', description: 'Collect info.', usage: '!collectbusinessinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !collectbusiness.'); return { ok: true }; } },
+  { name: 'upgradebusinessinfo', category: 'business', description: 'Upgrade info.', usage: '!upgradebusinessinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !upgradebusiness.'); return { ok: true }; } },
+  { name: 'incomeinfo', category: 'business', description: 'Income info.', usage: '!incomeinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Businesses generate income.'); return { ok: true }; } },
 ];

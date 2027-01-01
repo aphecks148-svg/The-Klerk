@@ -105,15 +105,15 @@ function qty(inventory, itemId) {
   return entry ? entry.qty : 0;
 }
 
-test('phase 1 registry has 115 commands with the four expanded categories', () => {
+test('phase 1 registry has 300 commands with the four expanded categories', () => {
   const registry = buildCommandRegistry();
-  assert.equal(registry.list().length, 115);
+  assert.equal(registry.list().length, 300);
   assert.equal(registry.categories().length, 15);
-  assert.equal(registry.byCategory('economy').length, 15);
-  assert.equal(registry.byCategory('inventory').length, 12);
-  assert.equal(registry.byCategory('marketplace').length, 9);
-  assert.equal(registry.byCategory('rpg').length, 11);
-  assert.equal(registry.categories().reduce((sum, category) => sum + category.commandCount, 0), 115);
+  assert.equal(registry.byCategory('economy').length, 25);
+  assert.equal(registry.byCategory('inventory').length, 22);
+  assert.equal(registry.byCategory('marketplace').length, 19);
+  assert.equal(registry.byCategory('rpg').length, 40);
+  assert.equal(registry.categories().reduce((sum, category) => sum + category.commandCount, 0), 300);
 });
 
 test('recipe catalog has 8 loss-making recipes and !recipes shows readiness', async () => {

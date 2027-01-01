@@ -59,4 +59,9 @@ module.exports = [
     cooldownMs: 2000,
     handler: gather,
   },
+  { name: 'natureinfo', category: 'nature', description: 'Nature info.', usage: '!natureinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !nature.'); return { ok: true }; } },
+  { name: 'gatherinfo', category: 'nature', description: 'Gather info.', usage: '!gatherinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !gather <resource>.'); return { ok: true }; } },
+  { name: 'resourceinfo', category: 'nature', description: 'Resource info.', usage: '!resourceinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Resources: wood, stone, etc.'); return { ok: true }; } },
+  { name: 'cooldowninfo', category: 'nature', description: 'Cooldown info.', usage: '!cooldowninfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Gather has cooldowns.'); return { ok: true }; } },
+  { name: 'yieldinfo', category: 'nature', description: 'Yield info.', usage: '!yieldinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Yields vary.'); return { ok: true }; } },
 ];

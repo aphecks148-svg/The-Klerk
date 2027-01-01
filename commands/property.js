@@ -119,4 +119,9 @@ module.exports = [
     cooldownMs: 2000,
     handler: collect,
   },
+  { name: 'propertyinfo', category: 'property', description: 'Property info.', usage: '!propertyinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !property.'); return { ok: true }; } },
+  { name: 'buypropertyinfo', category: 'property', description: 'Buy property info.', usage: '!buypropertyinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !buyproperty.'); return { ok: true }; } },
+  { name: 'uppropertyinfo', category: 'property', description: 'Upgrade property info.', usage: '!uppropertyinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !upproperty.'); return { ok: true }; } },
+  { name: 'collectpropertyinfo', category: 'property', description: 'Collect property info.', usage: '!collectpropertyinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !collectproperty.'); return { ok: true }; } },
+  { name: 'rentinfo', category: 'property', description: 'Rent info.', usage: '!rentinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Properties generate rent.'); return { ok: true }; } },
 ];

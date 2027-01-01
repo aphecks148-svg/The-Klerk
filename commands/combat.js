@@ -65,4 +65,9 @@ module.exports = [
     cooldownMs: 3000,
     handler: fight,
   },
+  { name: 'combatinfo', category: 'combat', description: 'Combat info.', usage: '!combatinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !combat, !fight.'); return { ok: true }; } },
+  { name: 'weaponinfo', category: 'combat', description: 'Weapon info.', usage: '!weaponinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Equip weapons in inventory.'); return { ok: true }; } },
+  { name: 'armorinfo', category: 'combat', description: 'Armor info.', usage: '!armorinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Equip armor in inventory.'); return { ok: true }; } },
+  { name: 'durabilityinfo', category: 'combat', description: 'Durability info.', usage: '!durabilityinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Repair with !repair.'); return { ok: true }; } },
+  { name: 'fightinfo', category: 'combat', description: 'Fight info.', usage: '!fightinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !fight <opponent>.'); return { ok: true }; } },
 ];

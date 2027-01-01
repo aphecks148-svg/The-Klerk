@@ -62,4 +62,9 @@ module.exports = [
     cooldownMs: 3000,
     handler: claim,
   },
+  { name: 'questsinfo', category: 'quests', description: 'Quests info.', usage: '!questsinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !quests.'); return { ok: true }; } },
+  { name: 'claimquestinfo', category: 'quests', description: 'Claim quest info.', usage: '!claimquestinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !claimquest.'); return { ok: true }; } },
+  { name: 'dailyquestinfo', category: 'quests', description: 'Daily quest info.', usage: '!dailyquestinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Daily quests reset daily.'); return { ok: true }; } },
+  { name: 'weeklyquestinfo', category: 'quests', description: 'Weekly quest info.', usage: '!weeklyquestinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Weekly quests reset weekly.'); return { ok: true }; } },
+  { name: 'monthlyquestinfo', category: 'quests', description: 'Monthly quest info.', usage: '!monthlyquestinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Monthly quests reset monthly.'); return { ok: true }; } },
 ];

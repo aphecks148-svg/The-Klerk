@@ -66,4 +66,9 @@ module.exports = [
     cooldownMs: 3000,
     handler: gift,
   },
+  { name: 'socialinfo', category: 'social', description: 'Social info.', usage: '!socialinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !social.'); return { ok: true }; } },
+  { name: 'friendinfo', category: 'social', description: 'Friend info.', usage: '!friendinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !friend.'); return { ok: true }; } },
+  { name: 'giftinfo', category: 'social', description: 'Gift info.', usage: '!giftinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !gift.'); return { ok: true }; } },
+  { name: 'donateinfo', category: 'social', description: 'Donate info.', usage: '!donateinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !donate.'); return { ok: true }; } },
+  { name: 'leaderboardinfo', category: 'social', description: 'Leaderboard info.', usage: '!leaderboardinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !leaderboard.'); return { ok: true }; } },
 ];

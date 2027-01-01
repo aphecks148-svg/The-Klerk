@@ -119,7 +119,7 @@ test('production registry has exactly 15 categories and no duplicate identities'
   assert.equal(CATEGORIES.length, 15);
   assert.equal(new Set(CATEGORIES.map((category) => category.id)).size, 15);
   assert.equal(registry.categories().length, 15);
-  assert.equal(registry.list().length, 115);
+  assert.equal(registry.list().length, 300);
   assert.equal(registry.categories().reduce((sum, category) => sum + category.commandCount, 0), registry.list().length);
 
   const names = new Set();
@@ -138,21 +138,21 @@ test('production registry has exactly 15 categories and no duplicate identities'
     assert.equal(typeof command.handler, 'function');
   }
 
-  assert.equal(registry.byCategory('economy').length, 15);
-  assert.equal(registry.byCategory('inventory').length, 12);
-  assert.equal(registry.byCategory('marketplace').length, 9);
-  assert.equal(registry.byCategory('rpg').length, 11);
-  assert.equal(registry.byCategory('system').length, 9);
-  assert.equal(registry.byCategory('pets').length, 8);
-  assert.equal(registry.byCategory('business').length, 4);
-  assert.equal(registry.byCategory('property').length, 4);
-  assert.equal(registry.byCategory('nature').length, 2);
-  assert.equal(registry.byCategory('gta').length, 8);
-  assert.equal(registry.byCategory('combat').length, 2);
-  assert.equal(registry.byCategory('quests').length, 2);
-  assert.equal(registry.byCategory('casino').length, 2);
-  assert.equal(registry.byCategory('social').length, 3);
-  assert.equal(registry.byCategory('media').length, 24);
+  assert.equal(registry.byCategory('economy').length, 25);
+  assert.equal(registry.byCategory('inventory').length, 22);
+  assert.equal(registry.byCategory('marketplace').length, 19);
+  assert.equal(registry.byCategory('rpg').length, 40);
+  assert.equal(registry.byCategory('system').length, 29);
+  assert.equal(registry.byCategory('pets').length, 23);
+  assert.equal(registry.byCategory('business').length, 9);
+  assert.equal(registry.byCategory('property').length, 9);
+  assert.equal(registry.byCategory('nature').length, 7);
+  assert.equal(registry.byCategory('gta').length, 37);
+  assert.equal(registry.byCategory('combat').length, 7);
+  assert.equal(registry.byCategory('quests').length, 7);
+  assert.equal(registry.byCategory('casino').length, 7);
+  assert.equal(registry.byCategory('social').length, 8);
+  assert.equal(registry.byCategory('media').length, 51);
   for (const category of registry.categories()) {
     assert.ok(category.commandCount > 0, `category ${category.id} has no commands`);
   }
@@ -418,9 +418,9 @@ test('help and commands expose all categories and category details', async () =>
   assert.match(economyHelp.output, /!deposit/);
 
   const list = await send(router, '!commands', { sender: 'u1' });
-  assert.match(list.output, /economy: 15/);
-  assert.match(list.output, /inventory: 12/);
-  assert.match(list.output, /marketplace: 9/);
+  assert.match(list.output, /economy: 25/);
+  assert.match(list.output, /inventory: 22/);
+  assert.match(list.output, /marketplace: 19/);
 });
 
 test('profile and inventory value commands read live state', async () => {

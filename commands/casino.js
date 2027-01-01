@@ -53,4 +53,9 @@ module.exports = [
     cooldownMs: 2000,
     handler: play,
   },
+  { name: 'casinoinfo', category: 'casino', description: 'Casino info.', usage: '!casinoinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !casino.'); return { ok: true }; } },
+  { name: 'playcasinoinfo', category: 'casino', description: 'Play casino info.', usage: '!playcasinoinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Use !playcasino.'); return { ok: true }; } },
+  { name: 'betinfo', category: 'casino', description: 'Betting info.', usage: '!betinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Bet responsibly.'); return { ok: true }; } },
+  { name: 'oddsinfo', category: 'casino', description: 'Odds info.', usage: '!oddsinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Odds vary by game.'); return { ok: true }; } },
+  { name: 'jackpotinfo', category: 'casino', description: 'Jackpot info.', usage: '!jackpotinfo', permission: 'player', cooldownMs: 500, handler: async (ctx) => { await ctx.reply('Jackpots are random.'); return { ok: true }; } },
 ];
